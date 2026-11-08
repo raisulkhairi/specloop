@@ -1,0 +1,139 @@
+import dagre from '@dagrejs/dagre'
+import type { AppEdge, AppNode } from '../types'
+import { nodeSize } from './nodeFactory'
+import { descendants, FRAME_PAD, isContainer, isFrame, parentMap } from './frames'
+import { applyPoolLayout, isSwimlane } from './swimlane'
+
+type Pos = { x: number; y: number }
+
+/** Geser node & seluruh keturunannya (container) sejauh delta. */
+function shiftWithDescendants(nodes: AppNode[], moves: Map<string, Pos>): AppNode[] {
+  if (!moves.size) return nodes
+  const delta = new Map<string, Pos>()
+  for (const [id, d] of moves) {
+    delta.set(id, d)
+    for (const x of descendants(id, nodes)) if (!delta.has(x)) delta.set(x, d)
+  }
+  return nodes.map((n) => { const d = delta.get(n.id); return d && (d.x || d.y) ? ({ ...n, position: { x: n.position.x + d.x, y: n.position.y + d.y } } as AppNode) : n })
+}
+
+/** Susun isi setiap swimlane (lajur dikunci); container di dalam lajur ikut membawa isinya. */
+export function layoutPools(nodes: AppNode[], edges: AppEdge[], only?: string[]): AppNode[] {
+  let out = nodes
+  for (const pool of nodes.filter((n) => isSwimlane(n) && (!only || only.includes(n.id)))) {
+    const before = new Map(out.map((n) => [n.id, n.position]))
+    out = applyPoolLayout(out, edges, pool.id)
+    // layoutPool hanya memindah anggota langsung → isi frame di dalam lajur digeser sejauh frame-nya
+    const kidMoves = new Map<string, Pos>()
+    for (const n of out) {
+      if (!isContainer(n) || n.id === pool.id) continue
+      const b = before.get(n.id)!, d = { x: n.position.x - b.x, y: n.position.y - b.y }
+      if (d.x || d.y) for (const k of descendants(n.id, out)) kidMoves.set(k, d)
+    }
+    out = out.map((n) => { const d = kidMoves.get(n.id); return d ? ({ ...n, position: { x: n.position.x + d.x, y: n.position.y + d.y } } as AppNode) : n })
+  }
+  return out
+}
+
+/**
+ * Rapikan node yang terhubung edge dengan dagre. Frame/grup dipakai sebagai cluster (compound graph)
+ * sehingga anggotanya tetap berkumpul di dalam frame; ukuran frame disesuaikan dengan isinya.
+ * Swimlane disusun di dalam dulu (lajur dikunci), lalu diperlakukan sebagai satu blok kaku.
+ * Node lepas (tanpa edge, mis. code block) disusun di kanan; container lepas ikut bersama isinya.
+ */
+export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' | 'LR' = 'TB'): AppNode[] {
+  const nodes = layoutPools(input, edges)
+  const g = new dagre.graphlib.Graph({ compound: true })
+  g.setGraph({ rankdir: direction, nodesep: 60, ranksep: 70, marginx: 20, marginy: 20 })
+  g.setDefaultEdgeLabel(() => ({}))
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const parents = parentMap(nodes)
+  /** node yang mewakili id di graf luar: swimlane terdekat yang memuatnya, atau dirinya sendiri */
+  const rep = (id: string) => {
+    let r = id, p = parents.get(id)
+    const seen = new Set<string>()
+    while (p && !seen.has(p)) { seen.add(p); if (isSwimlane(byId.get(p)!)) r = p; p = parents.get(p) }
+    return r
+  }
+
+  // node yang ikut graf: ujung edge (bukan frame) + seluruh isi frame yang memuat salah satunya
+  const inGraph = new Set<string>()
+  for (const e of edges) for (const raw of [e.source, e.target]) {
+    if (!byId.has(raw)) continue
+    const id = rep(raw), n = byId.get(id)!
+    if (!isFrame(n) && n.type !== 'arrow') inGraph.add(id)
+  }
+  const frames = new Set<string>()
+  for (const id of [...inGraph]) {
+    let p = parents.get(id)
+    while (p && !frames.has(p) && isFrame(byId.get(p)!)) { frames.add(p); p = parents.get(p) }
+  }
+  for (const f of [...frames]) for (const d of descendants(f, nodes)) {
+    if (rep(d) !== d) continue // isi swimlane ikut swimlane-nya
+    const n = byId.get(d)!
+    if (isFrame(n)) frames.add(d)
+    else if (n.type !== 'arrow') inGraph.add(d)
+  }
+
+  for (const id of inGraph) g.setNode(id, nodeSize(byId.get(id)!))
+  // frame tanpa isi di graf tidak bisa jadi cluster dagre
+  const clusters = [...frames].filter((f) => [...descendants(f, nodes)].some((d) => inGraph.has(d)))
+  for (const f of clusters) g.setNode(f, {})
+  for (const id of [...inGraph, ...clusters]) { const p = parents.get(id); if (p && clusters.includes(p)) g.setParent(id, p) }
+  // dagre tidak mendukung edge ke cluster → edge yang menyentuh frame dilewati; edge di dalam satu swimlane sudah diatur
+  const seenEdge = new Set<string>()
+  for (const e of edges) {
+    if (!byId.has(e.source) || !byId.has(e.target)) continue
+    const s = rep(e.source), t = rep(e.target)
+    if (s === t || !inGraph.has(s) || !inGraph.has(t) || seenEdge.has(`${s}>${t}`)) continue
+    seenEdge.add(`${s}>${t}`)
+    g.setEdge(s, t)
+  }
+  if (inGraph.size) dagre.layout(g)
+
+  const placed = new Map<string, Pos & { width?: number; height?: number }>()
+  let maxX = 0, minY = Infinity
+  for (const id of inGraph) {
+    const p = g.node(id)
+    const { width, height } = nodeSize(byId.get(id)!)
+    const pos = { x: p.x - width / 2, y: p.y - height / 2 }
+    placed.set(id, pos)
+    maxX = Math.max(maxX, pos.x + width)
+    minY = Math.min(minY, pos.y)
+  }
+  // frame: kotak cluster dagre diperluas supaya judul & padding muat (dalam → luar)
+  const depth = (id: string) => { let d = 0, p = parents.get(id); while (p) { d++; p = parents.get(p) } return d }
+  for (const f of [...clusters].sort((a, b) => depth(b) - depth(a))) {
+    const fn = byId.get(f)
+    const kids = fn && isFrame(fn) ? fn.data.members.filter((m) => placed.has(m)) : []
+    if (!kids.length) continue
+    const boxes = kids.map((m) => { const p = placed.get(m)!; const s = p.width !== undefined ? { width: p.width, height: p.height! } : nodeSize(byId.get(m)!); return { x1: p.x, y1: p.y, x2: p.x + s.width, y2: p.y + s.height } })
+    const x1 = Math.min(...boxes.map((b) => b.x1)) - FRAME_PAD.side, y1 = Math.min(...boxes.map((b) => b.y1)) - FRAME_PAD.top
+    const x2 = Math.max(...boxes.map((b) => b.x2)) + FRAME_PAD.side, y2 = Math.max(...boxes.map((b) => b.y2)) + FRAME_PAD.bottom
+    placed.set(f, { x: x1, y: y1, width: x2 - x1, height: y2 - y1 })
+    maxX = Math.max(maxX, x2)
+    minY = Math.min(minY, y1)
+  }
+  if (!isFinite(minY)) minY = 0
+
+  // node/container lepas disusun vertikal di sebelah kanan
+  let y = minY
+  const loose = nodes.filter((n) => !placed.has(n.id) && n.type !== 'arrow' && !parents.has(n.id)) // panah bebas tidak dipindah
+  for (const n of loose) {
+    placed.set(n.id, { x: maxX + (inGraph.size ? 80 : 0), y })
+    y += nodeSize(n).height + 40
+  }
+
+  // swimlane & container lepas: blok kaku — isinya ikut bergeser sejauh blok itu
+  const rigid = new Map<string, Pos>()
+  for (const [id, p] of placed) {
+    const n = byId.get(id)!
+    if (isSwimlane(n) || (isContainer(n) && !clusters.includes(id))) rigid.set(id, { x: p.x - n.position.x, y: p.y - n.position.y })
+  }
+  const laid = nodes.map((n) => {
+    const p = placed.get(n.id)
+    if (!p || rigid.has(n.id)) return n
+    return { ...n, position: { x: p.x, y: p.y }, ...(p.width !== undefined ? { width: p.width, height: p.height } : {}) } as AppNode
+  })
+  return shiftWithDescendants(laid, rigid)
+}

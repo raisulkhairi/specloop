@@ -1,0 +1,135 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+@theme {
+  --color-bg: #0b0f19;
+  --color-surface: #0f131d;
+  --color-panel: #121725;
+  --color-card: #1c1f2a;
+  --color-card-hi: #262a35;
+  --color-line: #252b3a;
+  --color-line-hi: #3a4152;
+  --color-ink: #dfe2f1;
+  --color-muted: #958da1;
+  --color-dim: #7d7a8f;
+  --color-violet: #7c3aed;
+  --color-violet-soft: #d2bbff;
+  --color-blue: #3b82f6;
+  --color-cyan: #4cd7f6;
+  --color-ok: #34d399;
+  --color-bad: #f87171;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.grad { background-color: var(--color-violet); transition: background-color .15s; }
+.grad:hover:not(:disabled) { background-color: #6d28d9; }
+.grad-text { color: var(--color-violet-soft); }
+.glow { box-shadow: none; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #3a4152 transparent; }
+
+/* React Flow dark overrides */
+.react-flow { --xy-background-color: #0b0f19; }
+.react-flow__attribution { display: none; }
+.react-flow__edge-path { stroke: #6b7285; stroke-width: 2; }
+.react-flow__edge.selected .react-flow__edge-path { stroke: #a78bfa; }
+
+/* Panah bebas: kotak node tidak menangkap klik, hanya garisnya */
+.react-flow__node-arrow { pointer-events: none !important; }
+.react-flow__node-arrow .arrow-hit { pointer-events: stroke; cursor: move; }
+.react-flow__node-arrow .react-flow__handle { display: none; }
+
+/* Animasi aliran pada garis */
+@keyframes flow-dash { to { stroke-dashoffset: -24; } }
+.flow-animated { animation: flow-dash 0.9s linear infinite; }
+.react-flow__handle {
+  width: 9px; height: 9px; background: #0f131d; border: 2px solid #a78bfa;
+  opacity: 0; transition: opacity .15s;
+}
+.react-flow__node:hover .react-flow__handle,
+.react-flow__node.selected .react-flow__handle,
+.react-flow.connecting .react-flow__handle { opacity: 1; }
+.react-flow__controls { box-shadow: none; }
+.react-flow__controls-button { background: #1c1f2a; border-bottom: 1px solid #252b3a; fill: #dfe2f1; color: #dfe2f1; }
+.react-flow__controls-button:hover { background: #262a35; }
+.react-flow__minimap { background: #121725; border: 1px solid #252b3a; border-radius: 12px; overflow: hidden; }
+.react-flow__selection { background: rgba(124, 58, 237, .08); border: 1px dashed #7c3aed; }
+.react-flow__resize-control.handle { width: 8px; height: 8px; background: #0f131d; border: 2px solid #a78bfa; border-radius: 2px; }
+.react-flow__resize-control.line { border-color: #7c3aed66; }
+
+.cm-editor { height: 100%; font-size: 12.5px; background: transparent !important; }
+.cm-editor .cm-gutters { background: transparent !important; border-right: 1px solid #252b3a; }
+.cm-editor.cm-focused { outline: none; }
+.cm-scroller { font-family: var(--font-mono) !important; }
+
+.md p { margin: .35em 0; }
+.md ul, .md ol { padding-left: 1.2em; margin: .35em 0; }
+.md ul { list-style: disc; } .md ol { list-style: decimal; }
+.md code { font-family: var(--font-mono); font-size: .85em; background: #262a35; padding: .1em .35em; border-radius: 4px; }
+.md pre { background: #0b0f19; border: 1px solid #252b3a; padding: .6em; border-radius: 8px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md strong { color: #fff; }
+.md h1, .md h2, .md h3, .md h4 { font-weight: 700; color: #fff; line-height: 1.3; margin: 1.1em 0 .45em; }
+.md h1 { font-size: 1.75em; } .md h2 { font-size: 1.4em; } .md h3 { font-size: 1.17em; } .md h4 { font-size: 1em; }
+.md > div > :first-child, .md > :first-child { margin-top: 0; }
+.md a { color: var(--color-violet-soft); text-decoration: underline; }
+.md blockquote { border-left: 3px solid #3a4152; padding-left: .9em; color: var(--color-muted); margin: .6em 0; }
+.md hr { border: 0; border-top: 1px solid #252b3a; margin: 1.2em 0; }
+.md del { color: var(--color-muted); }
+.md table { border-collapse: collapse; margin: .7em 0; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid #252b3a; padding: .35em .7em; text-align: left; }
+.md th { background: #1c1f2a; font-weight: 600; }
+.md li.task-list-item { list-style: none; }
+.md ul.contains-task-list { padding-left: .2em; }
+.md li.task-list-item input { margin-right: .45em; accent-color: var(--color-violet); vertical-align: middle; }
+
+.tb { border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 600; color: #dfe2f1cc; }
+.tb:hover { background: #262a35; color: #fff; }
+
+/* ---- mode presentasi: node/edge diberi kelas pres-* oleh Canvas ---- */
+.presenting .react-flow__node { transition: opacity 0.35s ease, filter 0.35s ease; }
+.presenting .react-flow__node.pres-future { opacity: 0.14; }
+.presenting .react-flow__node.pres-context { opacity: 0.3; }
+.presenting .react-flow__node.pres-frame { opacity: 0.55; }
+.presenting .react-flow__node.pres-past { opacity: 0.6; }
+.presenting .react-flow__node.pres-current { opacity: 1; }
+.presenting .react-flow__node-frame.pres-current { filter: none; }
+.presenting .react-flow__edge { transition: opacity 0.35s ease; }
+.presenting .react-flow__edge.pres-future { opacity: 0.12; }
+.presenting .react-flow__edge.pres-past { opacity: 0.55; }
+.presenting .react-flow__edge.pres-current .react-flow__edge-path { stroke-width: 3 !important; }
+.presenting .react-flow__node { cursor: default; }
+
+/* ── Doc rich-text editor (Tiptap) ── */
+.doc-editor { outline: none; min-height: 60vh; color: var(--color-ink); word-wrap: break-word; }
+.doc-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--color-dim); float: left; height: 0; pointer-events: none; }
+.doc-editor u { text-decoration: underline; }
+.doc-editor s { color: var(--color-muted); }
+.doc-editor mark { border-radius: 2px; padding: 0 .1em; color: #111; }
+.doc-editor a { cursor: text; }
+.doc-editor ul[data-type="taskList"] { list-style: none; padding-left: .2em; }
+.doc-editor ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: .5em; }
+.doc-editor ul[data-type="taskList"] li > label { margin-top: .3em; user-select: none; }
+.doc-editor ul[data-type="taskList"] li > label input { accent-color: var(--color-violet); cursor: pointer; }
+.doc-editor ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+.doc-editor ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--color-muted); text-decoration: line-through; }
+.doc-editor table { display: table; table-layout: fixed; width: 100%; overflow: hidden; }
+.doc-editor td, .doc-editor th { position: relative; vertical-align: top; min-width: 3em; }
+.doc-editor td > p, .doc-editor th > p { margin: 0; }
+.doc-editor .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgb(124 58 237 / .18); pointer-events: none; }
+.doc-editor .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--color-violet); pointer-events: none; }
+.doc-editor.resize-cursor { cursor: col-resize; }
+.doc-editor .tableWrapper { overflow-x: auto; margin: .7em 0; }
+.doc-editor .doc-embed { margin: .8em 0; border-radius: 12px; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .15s; }
+.doc-editor .doc-embed.is-selected { outline-color: var(--color-violet); }
+.doc-editor hr.ProseMirror-selectednode { border-top-color: var(--color-violet); }
+.doc-editor .ProseMirror-gapcursor:after { border-top-color: var(--color-ink); }
