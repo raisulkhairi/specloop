@@ -16,8 +16,6 @@ export type ImportResult =
 type Opts = {
   /** pojok kiri-atas diagram baru; default: di kanan konten yang sudah ada */
   at?: { x: number; y: number }
-  /** ambil snapshot undo (false untuk AI Agent: satu giliran = satu langkah undo) */
-  snapshot?: boolean
 }
 
 const VALID_ID = /^[\w-]+$/
@@ -54,7 +52,7 @@ export function importMermaid(text: string, opts: Opts = {}): ImportResult {
   const st = useDocStore.getState()
   const origin = opts.at ?? originFor(st.nodes)
   const commit = (nodes: AppNode[], edges: AppEdge[]) => {
-    if (opts.snapshot !== false) st.snapshot()
+    st.snapshot()
     st.setGraph([...st.nodes.map((n) => ({ ...n, selected: false }) as AppNode), ...nodes.map((n) => ({ ...n, selected: true }) as AppNode)], [...st.edges, ...edges])
   }
 

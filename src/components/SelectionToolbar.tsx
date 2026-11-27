@@ -1,8 +1,9 @@
 import { NodeToolbar, Position } from '@xyflow/react'
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter,
-  AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, Copy, Group, Trash2, Ungroup,
+  AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, Copy, Group, Link2, Trash2, Ungroup,
 } from 'lucide-react'
+import { copyElementLinks } from './Mention'
 import { useDocStore } from '../store/useDocStore'
 import { arrangeTargets, minFor, type ArrangeOp } from '../lib/align'
 import { isFrame } from '../lib/frames'
@@ -47,6 +48,7 @@ export function SelectionToolbar() {
         <Btn title="Bungkus dalam frame (Ctrl+G)" onClick={() => st().groupSelected()}><span className="flex items-center gap-1 px-0.5 text-xs"><Group size={15} />Grup</span></Btn>
         {frames && <Btn title="Lepas grup (Ctrl+Shift+G) — isi tetap ada" onClick={() => st().ungroupFrames(frames.split(','))}><Ungroup size={15} /></Btn>}
         <Sep />
+        <Btn title="Salin link semua elemen terpilih — tempel di komentar" onClick={() => copyElementLinks(ids)}><Link2 size={15} /></Btn>
         <Btn title="Duplikat (Ctrl+D)" onClick={() => { st().copySelected(); st().paste() }}><Copy size={15} /></Btn>
         <Btn title="Hapus (Delete)" danger onClick={() => st().deleteSelected()}><Trash2 size={15} /></Btn>
       </div>

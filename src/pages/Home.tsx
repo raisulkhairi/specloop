@@ -6,7 +6,6 @@ import { MiniPreview } from '../components/MiniPreview'
 import { alertDialog } from '../lib/dialog'
 import { Logo } from '../components/Logo'
 import { readJsonFile } from '../lib/exporters'
-import { HomePrompt } from '../components/HomePrompt'
 import { ProjectList } from '../components/ProjectList'
 
 type Props = { onOpenProject: (projectId: string, docId?: string) => void }
@@ -39,7 +38,7 @@ export function Home({ onOpenProject }: Props) {
       <main className="mx-auto max-w-[1200px] px-6 pb-16 pt-6">
         <h1 className="sr-only">Syntext — editor flowchart dan code block</h1>
 
-        {/* CTA selebar kolom konten: tepi kiri-kanannya sejajar dengan kotak chat & kartu di bawahnya */}
+        {/* CTA selebar kolom konten: tepi kiri-kanannya sejajar dengan kartu di bawahnya */}
         <button
           onClick={() => create()}
           className="group relative flex h-16 w-full items-center justify-center gap-3 overflow-hidden rounded-[20px] bg-violet text-[18px] font-semibold text-white outline-none transition duration-200 hover:bg-[#6d28d9] focus-visible:ring-2 focus-visible:ring-violet-soft focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
@@ -47,10 +46,6 @@ export function Home({ onOpenProject }: Props) {
           <span className="relative">Mulai</span>
           <ArrowRight size={20} className="relative transition-transform duration-200 group-hover:translate-x-1" />
         </button>
-
-        <div className="mt-6">
-          <HomePrompt onOpenProject={onOpenProject} />
-        </div>
 
         <section className="mt-10">
           <h2 className="text-xl font-semibold">Mulai dari template</h2>

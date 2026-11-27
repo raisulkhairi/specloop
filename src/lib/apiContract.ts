@@ -1,6 +1,6 @@
 /**
  * Elemen "API Contract": satu endpoint HTTP — method, URL, header, query, body request, dan response per status.
- * Data murni + tata letak (tinggi tiap bagian) dipakai bersama oleh node kanvas, export SVG, dan AI agent.
+ * Data murni + tata letak (tinggi tiap bagian) dipakai bersama oleh node kanvas dan export SVG.
  */
 import type { ApiData, ApiResponse, HttpMethod } from '../types'
 
@@ -128,6 +128,17 @@ export function apiLayout(d: Pick<ApiData, 'description' | 'headers' | 'query' |
   }
   return { blocks, height: y + API.BOTTOM }
 }
+
+/** y (relatif node) tengah baris status response `resId`; undefined bila tidak ada. */
+export function responseRow(d: Pick<ApiData, 'description' | 'headers' | 'query' | 'body' | 'responses'>, resId: string | undefined): number | undefined {
+  if (!resId) return undefined
+  const b = apiLayout(d).blocks.find((x) => x.kind === 'response' && x.res.id === resId)
+  return b ? b.y + API.RESP / 2 : undefined
+}
+
+/** id handle titik sambung per response: `res:<id>:l` / `res:<id>:r`. */
+export const responseHandleId = (resId: string, side: 'l' | 'r') => `res:${resId}:${side}`
+export const responseFromHandle = (h?: string | null) => h?.match(/^res:(.+):[lr]$/)?.[1]
 
 export function apiSize(d: ApiData, w: number = API.WIDTH) {
   return { width: Math.max(API.MIN_WIDTH, w), height: apiLayout(d).height }

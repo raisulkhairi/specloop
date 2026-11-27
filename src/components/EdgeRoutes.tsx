@@ -27,9 +27,9 @@ export function EdgeRoutesComputer() {
     }
     return sig
   })
-  const edgeSig = useDocStore((s) => s.edges.map((e) => `${e.id}:${e.source}>${e.target}:${edgeStyleOf(e.data).line}:${typeof e.label === 'string' ? e.label : ''}:${e.data?.sourceColumn ?? ''}>${e.data?.targetColumn ?? ''}`).join(';'))
-  // urutan kolom tabel menentukan baris tempel relasi
-  const columnSig = useDocStore((s) => s.nodes.map((n) => (n.type === 'table' ? `${n.id}:${n.data.columns.map((c) => c.id).join(',')}` : '')).join(';'))
+  const edgeSig = useDocStore((s) => s.edges.map((e) => `${e.id}:${e.source}>${e.target}:${edgeStyleOf(e.data).line}:${typeof e.label === 'string' ? e.label : ''}:${e.data?.sourceColumn ?? ''}>${e.data?.targetColumn ?? ''}:${e.data?.sourceResponse ?? ''}>${e.data?.targetResponse ?? ''}:${e.data?.waypoints?.map((p) => `${p.x},${p.y}`).join(' ') ?? ''}`).join(';'))
+  // urutan kolom tabel / response API menentukan baris tempel panah
+  const columnSig = useDocStore((s) => s.nodes.map((n) => (n.type === 'table' ? `${n.id}:${n.data.columns.map((c) => c.id).join(',')}` : n.type === 'api' ? `${n.id}:${n.data.responses.map((r) => r.id).join(',')}` : '')).join(';'))
   const frame = useRef(0)
 
   useEffect(() => {

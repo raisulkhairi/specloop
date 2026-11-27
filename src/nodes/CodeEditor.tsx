@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import CodeMirror, { type Extension } from '@uiw/react-codemirror'
+import CodeMirror, { EditorView, type Extension } from '@uiw/react-codemirror'
 import { loadLang } from '../lib/codeLang'
 import { tokyoNight } from '@uiw/codemirror-theme-tokyo-night'
 import type { Lang } from '../types'
@@ -20,7 +20,8 @@ export default function CodeEditor({ value, language, onChange }: Props) {
     <CodeMirror
       value={value}
       theme={tokyoNight}
-      extensions={ext ? [ext.ext] : []}
+      // baris lebih panjang dari lebar code block turun ke bawah (tanpa scroll horizontal)
+      extensions={ext ? [ext.ext, EditorView.lineWrapping] : [EditorView.lineWrapping]}
       basicSetup={BASIC}
       onChange={onChange}
       onKeyDown={(e) => e.stopPropagation()}

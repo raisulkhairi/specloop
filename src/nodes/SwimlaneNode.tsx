@@ -9,6 +9,7 @@ import { POOL_TITLE_H } from '../lib/nodeFactory'
 import { addLane, applyPoolLayout, LANE_HEAD, LANE_MIN, laneBands, removeLane, resizeLane } from '../lib/swimlane'
 import { reassignDropped } from '../lib/frames'
 import { uid } from '../lib/id'
+import { Handles } from './Handles'
 
 /** Ubah node dalam satu langkah undo. */
 const commit = (fn: (nodes: AppNode[]) => AppNode[]) => {
@@ -61,6 +62,8 @@ function SwimlaneNodeImpl({ id, data, selected, width, height, positionAbsoluteX
 
   return (
     <>
+      {/* titik sambung tersembunyi: hanya supaya panah lama yang menempel ke pool tetap tergambar (lihat index.css) */}
+      <Handles />
       <FloatingToolbar id={id} selected={selected} color={color}>
         <IconBtn title="Tambah lajur" onClick={() => commit((n) => addLane(n, id, `Lajur ${lanes.length + 1}`, `${id}_${uid('l').slice(2)}`))}>
           <span className="flex items-center gap-1 text-xs"><Plus size={14} />Lajur</span>

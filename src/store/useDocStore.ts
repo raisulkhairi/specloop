@@ -1,9 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { addEdge, applyEdgeChanges, applyNodeChanges, type Connection, type EdgeChange, type NodeChange } from '@xyflow/react'
-import type { AppEdge, AppNode, ChatState, Doc, EdgeStyle, Folder, Loc, Project, TreeData, ApiData } from '../types'
+import type { AppEdge, AppNode, Doc, EdgeStyle, Folder, Loc, Project, TreeData, ApiData } from '../types'
 import { DEFAULT_EDGE_STYLE } from '../types'
-import { deleteChat, saveChat } from '../lib/chatStore'
 import { uid } from '../lib/id'
 import { TEMPLATES, type TemplateId } from '../templates'
 import { sequenceSize, type SequenceData } from '../../shared/sequence'
@@ -14,10 +13,25 @@ import { RELATION_STYLE } from '../lib/erdCanvas'
 import { nodeSize } from '../lib/nodeFactory'
 import { adoptOrphans, canMoveFolder, descendantFolderIds } from '../lib/folders'
 import { treeSize } from '../lib/fileTree'
-import { apiSize } from '../lib/apiContract'
+import { apiSize, responseFromHandle } from '../lib/apiContract'
+import { pruneRefs, removeNodes } from '../lib/integrity'
+import { stripLegacyAi } from '../lib/legacy'
+import { followTargets } from '../lib/comments'
 
 // Rename Canva Flow → Syntext: salin data localStorage lama sekali agar dokumen tidak hilang
 const STORAGE_KEY = 'syntext'
+
+/**
+ * React Flow memanggil onNodesChange & onEdgesChange berurutan untuk satu kali Delete;
+ * snapshot hanya sekali per tugas supaya satu penghapusan = satu langkah undo.
+ */
+let snapshotTaken = false
+function snapshotOnce(snapshot: () => void) {
+  if (snapshotTaken) return
+  snapshot()
+  snapshotTaken = true
+  queueMicrotask(() => { snapshotTaken = false })
+}
 const LEGACY_STORAGE_KEY = 'canva-flow'
 if (typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY) === null) {
   const legacy = localStorage.getItem(LEGACY_STORAGE_KEY)
@@ -146,7 +160,7 @@ export const useDocStore = create<State>()(
         const projects = { ...s.projects }, folders = { ...s.folders }, docs = { ...s.docs }
         delete projects[id]
         for (const f of Object.values(s.folders)) if (f.projectId === id) delete folders[f.id]
-        for (const d of Object.values(s.docs)) if (d.projectId === id) { void deleteChat(d.id); delete docs[d.id] }
+        for (const d of Object.values(s.docs)) if (d.projectId === id) delete docs[d.id]
         return { projects, folders, docs }
       }),
       createDoc: (template = 'blank', name, { projectId, folderId }) => {
@@ -182,7 +196,7 @@ export const useDocStore = create<State>()(
         const folders = { ...s.folders }, docs = { ...s.docs }
         for (const fid of gone) delete folders[fid]
         for (const d of Object.values(s.docs)) {
-          if (d.folderId && gone.has(d.folderId)) { void deleteChat(d.id); delete docs[d.id] }
+          if (d.folderId && gone.has(d.folderId)) delete docs[d.id]
         }
         return { folders, docs }
       }),
@@ -196,7 +210,10 @@ export const useDocStore = create<State>()(
       openDoc: (id) => {
         const d = get().docs[id]
         if (!d) return
-        set({ currentId: id, nodes: clone(d.nodes), edges: clone(d.edges), past: [], future: [] })
+        // dokumen lama mungkin menyimpan id yang sudah tidak ada → dibersihkan saat dibuka
+        // (juga: komentar yang terlanjur jauh dari elemennya didekatkan, sisa fitur AI dibuang)
+        const r = pruneRefs(stripLegacyAi(clone(d.nodes)), clone(d.edges))
+        set({ currentId: id, nodes: followTargets(r.nodes, r.nodes), edges: r.edges, past: [], future: [] })
       },
       saveCurrent: () => {
         const { currentId, docs, nodes, edges } = get()
@@ -213,7 +230,6 @@ export const useDocStore = create<State>()(
         set({ currentId: null, nodes: [], edges: [], past: [], future: [] })
       },
       deleteDoc: (id) => {
-        void deleteChat(id)
         set((s) => {
           const docs = { ...s.docs }
           delete docs[id]
@@ -235,11 +251,21 @@ export const useDocStore = create<State>()(
       }),
 
       onNodesChange: (changes) => {
-        if (changes.some((c) => c.type === 'remove')) get().snapshot()
-        set((s) => ({ nodes: applyNodeChanges(changes, s.nodes) }))
+        const removed = changes.flatMap((c) => (c.type === 'remove' ? [c.id] : []))
+        if (removed.length) {
+          // Delete/Backspace: hapus lewat removeNodes supaya id-nya juga keluar dari lajur/frame/komentar/edge
+          snapshotOnce(get().snapshot)
+          const rest = changes.filter((c) => c.type !== 'remove')
+          set((s) => removeNodes(applyNodeChanges(rest, s.nodes), s.edges, removed))
+          return
+        }
+        // komentar ikut bergeser bersama elemen yang dikomentari & tidak bisa diseret jauh darinya
+        set((s) => ({ nodes: followTargets(s.nodes, applyNodeChanges(changes, s.nodes)) }))
       },
       onEdgesChange: (changes) => {
-        if (changes.some((c) => c.type === 'remove')) get().snapshot()
+        // edge yang sudah ikut terhapus bersama node-nya tidak perlu snapshot lagi
+        const ids = new Set(get().edges.map((e) => e.id))
+        if (changes.some((c) => c.type === 'remove' && ids.has(c.id))) snapshotOnce(get().snapshot)
         set((s) => ({ edges: applyEdgeChanges(changes, s.edges) }))
       },
       onConnect: (c) => {
@@ -263,9 +289,13 @@ export const useDocStore = create<State>()(
           }))
           return
         }
-        set((s) => ({ edges: addEdge({ ...c, ...edgeDefaults, id: uid('e'), data: { ...s.connectorStyle } }, s.edges) }))
+        // titik sambung per response API contract → panah menempel di baris response itu
+        const sr = src?.type === 'api' ? responseFromHandle(c.sourceHandle) : undefined
+        const tr = tgt?.type === 'api' ? responseFromHandle(c.targetHandle) : undefined
+        set((s) => ({ edges: addEdge({ ...c, ...edgeDefaults, id: uid('e'), data: { ...s.connectorStyle, ...(sr ? { sourceResponse: sr } : {}), ...(tr ? { targetResponse: tr } : {}) } }, s.edges) }))
       },
-      setGraph: (nodes, edges) => set({ nodes, edges }),
+      // semua perubahan graf lewat sini → referensi ke node yang tidak ada dibersihkan
+      setGraph: (nodes, edges) => set((s) => { const r = pruneRefs(nodes, edges); return { edges: r.edges, nodes: followTargets(s.nodes, r.nodes) } }),
       addNodes: (nodes) => {
         get().snapshot()
         set((s) => ({
@@ -311,6 +341,11 @@ export const useDocStore = create<State>()(
             const data = { ...n.data, ...patch }
             return { ...n, ...apiSize(data, nodeSize(n).width), data }
           }),
+          // response dihapus → panah yang menempel padanya ikut dihapus
+          edges: patch.responses ? s.edges.filter((e) => {
+            const ids = new Set(patch.responses!.map((r) => r.id))
+            return !((e.source === id && e.data?.sourceResponse && !ids.has(e.data.sourceResponse)) || (e.target === id && e.data?.targetResponse && !ids.has(e.data.targetResponse)))
+          }) : s.edges,
         }))
       },
       updateTree: (id, patch, snap = true) => {
@@ -345,10 +380,7 @@ export const useDocStore = create<State>()(
         const ids = new Set(nodes.filter((n) => n.selected).map((n) => n.id))
         if (!ids.size && !edges.some((e) => e.selected)) return
         get().snapshot()
-        set({
-          nodes: nodes.filter((n) => !ids.has(n.id)),
-          edges: edges.filter((e) => !e.selected && !ids.has(e.source) && !ids.has(e.target)),
-        })
+        set(removeNodes(nodes, edges.filter((e) => !e.selected), ids))
       },
       copySelected: () => {
         const { nodes, edges } = get()
@@ -365,7 +397,9 @@ export const useDocStore = create<State>()(
         get().snapshot()
         const map = new Map(cb.nodes.map((n) => [n.id, uid()]))
         const nodes = remapMembers(cb.nodes.map((n) => ({ ...clone(n), id: map.get(n.id)!, position: { x: n.position.x + 40, y: n.position.y + 40 }, selected: true }) as AppNode), map)
-        const edges = cb.edges.map((e) => ({ ...clone(e), id: uid('e'), source: map.get(e.source)!, target: map.get(e.target)!, selected: false }))
+        // titik belok manual ikut bergeser bersama node-nya
+        const shift = (e: AppEdge): AppEdge => (e.data?.waypoints ? { ...e, data: { ...e.data, waypoints: e.data.waypoints.map((p) => ({ x: p.x + 40, y: p.y + 40 })) } } : e)
+        const edges = cb.edges.map((e) => shift({ ...clone(e), id: uid('e'), source: map.get(e.source)!, target: map.get(e.target)!, selected: false }))
         set((s) => ({
           nodes: [...s.nodes.map((n) => ({ ...n, selected: false })), ...nodes],
           edges: [...s.edges, ...edges],
@@ -388,15 +422,10 @@ export const useDocStore = create<State>()(
       name: STORAGE_KEY,
       version: 4,
       partialize: (s) => ({ docs: s.docs, folders: s.folders, projects: s.projects }),
-      // v1 menyimpan chat di dalam dokumen (localStorage) → pindahkan ke IndexedDB
       migrate: (persisted, version) => {
-        const p = persisted as { docs?: Record<string, Doc & { chat?: ChatState }>; folders?: Record<string, Folder>; projects?: Record<string, Project> }
-        if (version < 2 && p?.docs) {
-          for (const d of Object.values(p.docs)) {
-            if (d.chat) void saveChat(d.id, d.chat)
-            delete d.chat
-          }
-        }
+        const p = persisted as { docs?: Record<string, Doc & { chat?: unknown }>; folders?: Record<string, Folder>; projects?: Record<string, Project> }
+        // v1 menyimpan riwayat chat agent (fitur yang sudah dihapus) di dalam dokumen → buang
+        if (version < 2 && p?.docs) for (const d of Object.values(p.docs)) delete d.chat
         // v3: folder bersarang + doc teks
         if (version < 3 && p) p.folders ??= {}
         // v4: semua folder & file berada di dalam project → yang lama dikumpulkan ke satu project

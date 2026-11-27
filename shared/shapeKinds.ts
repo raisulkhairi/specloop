@@ -1,6 +1,6 @@
 /**
  * Definisi shape flowchart — data murni (tanpa React) supaya bisa dipakai
- * UI, server (deskripsi tool AI) dan export.
+ * UI dan export.
  * `paths(w, h)` menghasilkan path SVG dalam koordinat piksel node.
  */
 export const SHAPE_KINDS = [
@@ -20,7 +20,7 @@ export type ShapeDef = {
   defaultLabel: string
   /** padding teks dalam fraksi lebar/tinggi: [atas, kanan, bawah, kiri] */
   inset: [number, number, number, number]
-  /** kapan dipakai — juga dikirim ke AI */
+  /** kapan dipakai — tampil sebagai tooltip di sidebar */
   hint: string
   paths: (w: number, h: number) => ShapePath[]
 }
@@ -139,4 +139,3 @@ export const SHAPES: Record<ShapeKind, ShapeDef> = {
   },
 }
 
-export const SHAPE_HINTS = SHAPE_KINDS.map((k) => `${k} = ${SHAPES[k].hint}`).join('; ')

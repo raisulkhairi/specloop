@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { AppEdge } from '../types'
+import type { AppEdge, AppNode } from '../types'
 import { makeNode } from './nodeFactory'
 import { buildSteps, focusRect, presentationState } from './presentation'
+import { API, responseRow } from './apiContract'
 
 const node = (id: string, x: number, y: number, shape: 'process' | 'terminal' | 'decision' = 'process', label = id) =>
   makeNode({ kind: 'shape', shape, label }, { x, y }, id)
@@ -80,5 +81,40 @@ describe('focusRect', () => {
     const seq = makeNode({ kind: 'sequence', source: 'A->>B: x' }, { x: 10, y: 1000 }, 'seq')
     const r = focusRect({ nodeId: 'seq', msg: 0, label: '' }, [seq], [], 150)!
     expect(r).toMatchObject({ x: 10, y: 990, height: 320 })
+  })
+})
+
+describe('panah dari response API contract', () => {
+  const apiNode = { ...makeNode({ kind: 'api' }, { x: 0, y: 0 }, 'api') } as AppNode & { type: 'api' }
+  const [ok, bad] = apiNode.data.responses
+  const nodes = [apiNode, node('err', 600, 0, 'process', 'Tampilkan error'), node('done', 600, 300, 'process', 'Halaman sukses')]
+  const edges: AppEdge[] = [
+    { id: 'toErr', source: 'api', target: 'err', type: 'floating', data: { sourceResponse: bad.id } },
+    { id: 'toDone', source: 'api', target: 'done', type: 'floating', data: { sourceResponse: ok.id } },
+  ]
+
+  it('cabang diurutkan status kecil dulu, label otomatis dari status response', () => {
+    const steps = buildSteps(nodes, edges)
+    expect(ids(steps)).toEqual(['api', 'done', 'err'])
+    expect(steps[1].label).toBe(`${ok.status} ${ok.description} → Halaman sukses`)
+    expect(steps[2].label).toBe(`${bad.status} ${bad.description} → Tampilkan error`)
+    expect(steps[2].response).toEqual({ nodeId: 'api', resId: bad.id })
+    expect(steps[0].response).toBeUndefined()
+  })
+
+  it('kartu API tetap "current" selama response-nya dilalui', () => {
+    const steps = buildSteps(nodes, edges)
+    expect(presentationState(steps, 2).nodes.get('api')).toBe('current')
+    expect(presentationState(steps, 2).nodes.get('err')).toBe('current')
+  })
+
+  it('kamera membingkai baris response (bukan seluruh kartu) + node tujuan', () => {
+    // node tujuan di bawah baris response supaya batas atas bingkai = baris response
+    const far = nodes.map((n) => (n.id === 'err' ? { ...n, position: { x: 600, y: 900 } } : n))
+    const steps = buildSteps(far, edges)
+    const r = focusRect(steps[2], far, edges)!
+    expect(r.y).toBe(responseRow(apiNode.data, bad.id)! - API.RESP / 2) // mulai di baris status 400, bukan puncak kartu
+    expect(r.y + r.height).toBe(900 + far[1].height!)
+    expect(r.x + r.width).toBe(600 + far[1].width!)
   })
 })

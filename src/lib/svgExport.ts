@@ -12,6 +12,7 @@ import { edgeStyleOf } from '../types'
 import { SHAPES } from '../../shared/shapeKinds'
 import { isNote, layoutSequence, messageNumbers, SEQ, type Participant } from '../../shared/sequence'
 import type { Route } from './router'
+import { wrapTokens } from './codeSize'
 import { nodeSize } from './nodeFactory'
 import { descendants, frameFirst, isContainer } from './frames'
 import { LANE_HEAD, laneBands } from './swimlane'
@@ -167,9 +168,12 @@ function renderCode(n: CodeNodeT, b: Box, c: Ctx): string {
   const gutterW = Math.max(20, String(lines.length).length * charW) + 8
   const textX = gutterW + 1 + 6
   const maxLines = Math.max(0, Math.floor((h - HEAD - 4) / LH) + 1)
-  const body = lines.slice(0, maxLines).map((toks, i) => {
+  // baris yang lebih panjang dari lebar kartu dibungkus seperti di editor (soft wrap); nomor baris hanya di potongan pertama
+  const maxCols = Math.floor((w - textX - 2) / charW)
+  const rows = lines.flatMap((toks, i) => wrapTokens(toks, maxCols).map((r, k) => ({ toks: r, num: k === 0 ? i + 1 : 0 })))
+  const body = rows.slice(0, maxLines).map(({ toks, num: lineNo }, i) => {
     const y = HEAD + 4 + i * LH + (LH - CONTENT * FS) / 2 + ASC * FS
-    const num = el('text', { x: gutterW - 3, y, 'font-family': MONO, 'font-size': FS, fill: '#787c99', 'text-anchor': 'end' }, String(i + 1))
+    const num = lineNo ? el('text', { x: gutterW - 3, y, 'font-family': MONO, 'font-size': FS, fill: '#787c99', 'text-anchor': 'end' }, String(lineNo)) : ''
     // token berurutan pada satu baris → <tspan> berwarna (posisi x mengikuti aliran teks)
     const spans = toks.filter((tk) => tk.text).map((tk) => el('tspan', { fill: tk.color }, esc(tk.text))).join('')
     return num + (spans ? el('text', { x: textX, y, 'font-family': MONO, 'font-size': FS, fill: CODE_FG, 'xml:space': 'preserve' }, spans) : '')
@@ -583,6 +587,8 @@ function renderNode(n: AppNode, c: Ctx): string {
     case 'api': return renderApi(n, b, c)
     case 'arrow': return renderArrow(n, b)
     case 'sequence': return renderSequence(n, b, c)
+    // komentar = diskusi kerja, bukan bagian diagram → tidak ikut export (seperti komentar di Figma)
+    case 'comment': return ''
   }
 }
 
@@ -649,8 +655,9 @@ function renderEdge(e: AppEdge, byId: Map<string, AppNode>, routes: Map<string, 
 
 // ---------------------------------------------------------------- dokumen
 
-/** Node yang diekspor: semua, atau yang terpilih + seluruh isi frame terpilih. */
-export function exportedNodes(nodes: AppNode[], selectedOnly: boolean): AppNode[] {
+/** Node yang diekspor: semua, atau yang terpilih + seluruh isi frame terpilih. Komentar tidak pernah ikut. */
+export function exportedNodes(all: AppNode[], selectedOnly: boolean): AppNode[] {
+  const nodes = all.filter((n) => n.type !== 'comment')
   if (!selectedOnly) return nodes
   const ids = new Set(nodes.filter((n) => n.selected).map((n) => n.id))
   for (const n of nodes) if (n.selected && isContainer(n)) for (const d of descendants(n.id, nodes)) ids.add(d)

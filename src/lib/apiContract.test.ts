@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { API, apiLayout, highlightLine, isValidJson, parseKV, prettyJson, statusColor, toCurl, toMarkdown, urlParts, DEFAULT_API } from './apiContract'
-import type { ApiData } from '../types'
+import { API, apiLayout, highlightLine, isValidJson, parseKV, prettyJson, responseFromHandle, responseHandleId, responseRow, statusColor, toCurl, toMarkdown, urlParts, DEFAULT_API } from './apiContract'
+import { toEdgeIn } from './edgeInput'
+import type { ApiData, AppEdge, AppNode } from '../types'
 
 const api = (patch: Partial<ApiData> = {}): ApiData => ({ ...structuredClone(DEFAULT_API), color: '#3b82f6', ...patch })
 
@@ -50,5 +51,31 @@ describe('apiContract', () => {
     const md = toMarkdown(api())
     expect(md).toContain('`POST /api/v1/users`')
     expect(md).toContain('**Response 400** — Bad Request')
+  })
+})
+
+describe('titik sambung per response', () => {
+  const d = { ...DEFAULT_API, color: '#3b82f6' }
+  it('responseRow = tengah baris status response, berurutan dari atas', () => {
+    const [ok, bad] = d.responses
+    const lay = apiLayout(d).blocks.filter((b) => b.kind === 'response')
+    expect(responseRow(d, ok.id)).toBe(lay[0].y + API.RESP / 2)
+    expect(responseRow(d, bad.id)).toBe(lay[1].y + API.RESP / 2)
+    expect(responseRow(d, bad.id)!).toBeGreaterThan(responseRow(d, ok.id)!)
+    expect(responseRow(d, 'tidak-ada')).toBeUndefined()
+    expect(responseRow(d, undefined)).toBeUndefined()
+  })
+  it('id handle bolak-balik', () => {
+    expect(responseFromHandle(responseHandleId('r1x', 'l'))).toBe('r1x')
+    expect(responseFromHandle(responseHandleId('r1x', 'r'))).toBe('r1x')
+    expect(responseFromHandle('r')).toBeUndefined()
+    expect(responseFromHandle('col:abc:l')).toBeUndefined()
+    expect(responseFromHandle(null)).toBeUndefined()
+  })
+  it('toEdgeIn memberi sourceRow untuk panah dari response', () => {
+    const api = { id: 'a', type: 'api', position: { x: 0, y: 0 }, data: d } as AppNode
+    const e = { id: 'e', source: 'a', target: 'b', data: { sourceResponse: d.responses[1].id } } as AppEdge
+    expect(toEdgeIn(e, [api]).sourceRow).toBe(responseRow(d, d.responses[1].id))
+    expect(toEdgeIn({ ...e, data: {} }, [api]).sourceRow).toBeUndefined()
   })
 })

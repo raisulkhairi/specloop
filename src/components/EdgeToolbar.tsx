@@ -5,7 +5,7 @@ import { edgeStyleOf, type AppEdge } from '../types'
 import { anchors } from '../nodes/FloatingEdge'
 import { linePath } from '../lib/linePath'
 import { Btn, EdgeStyleControls } from './EdgeStyleControls'
-import { ArrowLeftRight, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, RotateCcw, Trash2 } from 'lucide-react'
 import { CARDINALITIES, flipCard, type Cardinality } from '../../shared/erd'
 import { COLORS } from '../types'
 import { useEdgeRoute } from './EdgeRoutes'
@@ -58,7 +58,19 @@ function Toolbar({ edge }: { edge: AppEdge }) {
       {edge.data?.relation ? (
         <RelationControls edge={edge} onChange={change} onDelete={remove} />
       ) : (
-        <EdgeStyleControls style={style} onChange={change} onDelete={remove} />
+        <EdgeStyleControls style={style} onChange={change} onDelete={remove}>
+          {edge.data?.waypoints?.length ? (
+            <Btn title="Kembalikan rute otomatis (garis yang digeser manual)" onClick={() => {
+              const st = useDocStore.getState()
+              st.snapshot()
+              st.setGraph(st.nodes, st.edges.map((e) => {
+                if (e.id !== edge.id) return e
+                const { waypoints: _w, ...data } = e.data ?? {}
+                return { ...e, data }
+              }))
+            }}><RotateCcw size={14} /></Btn>
+          ) : null}
+        </EdgeStyleControls>
       )}
     </div>
   )

@@ -7,6 +7,7 @@ import { Handles } from './Handles'
 import { FloatingToolbar } from '../components/FloatingToolbar'
 import { EditableText } from './EditableText'
 import { useWheelScroll } from './useWheelScroll'
+import { CODE_MIN_W } from '../lib/codeSize'
 
 const CodeEditor = lazy(() => import('./CodeEditor'))
 const LANG_LABEL: Record<Lang, string> = {
@@ -22,7 +23,8 @@ function CodeNodeImpl({ id, data, selected }: NodeProps<CodeNodeT>) {
   return (
     <>
       <FloatingToolbar id={id} selected={selected} color={data.color} />
-      <NodeResizer isVisible={selected} minWidth={260} minHeight={140} />
+      {/* lebar & tinggi bebas diatur; baris yang lebih panjang dari lebar node turun ke bawah (soft wrap) */}
+      <NodeResizer isVisible={selected} minWidth={CODE_MIN_W} minHeight={140} />
       <Handles />
       <div
         className="flex h-full w-full flex-col overflow-hidden rounded-xl border bg-[#141823]/95 backdrop-blur"
@@ -60,8 +62,8 @@ function CodeNodeImpl({ id, data, selected }: NodeProps<CodeNodeT>) {
             {copied ? <Check size={13} className="text-ok" /> : <Copy size={13} />}
           </button>
         </div>
-        <div ref={scrollRef} className="nodrag min-h-0 flex-1 cursor-text overflow-auto scroll-thin" onFocus={() => useDocStore.getState().snapshot()}>
-          <Suspense fallback={<pre className="whitespace-pre px-3 py-1 font-mono text-[13px] leading-[1.4] text-[#a9b1d6]">{data.code}</pre>}>
+        <div ref={scrollRef} className="nodrag min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden scroll-thin" onFocus={() => useDocStore.getState().snapshot()}>
+          <Suspense fallback={<pre className="whitespace-pre-wrap break-words px-3 py-1 font-mono text-[12.5px] leading-[1.4] text-[#a9b1d6]">{data.code}</pre>}>
             <CodeEditor value={data.code} language={data.language} onChange={(v) => update({ code: v })} />
           </Suspense>
         </div>

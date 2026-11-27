@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
-import { Webhook } from 'lucide-react'
-import type { ApiData } from '../types'
+import { useEffect, useMemo, useState } from 'react'
+import { Check, Copy, Webhook } from 'lucide-react'
+import type { ApiData, ApiResponse } from '../types'
+import { toast } from './Toast'
 import { API, apiLayout, CODE_COLORS, highlightLine, METHOD_COLOR, statusColor, urlParts, type Block } from '../lib/apiContract'
 
 type Props = {
@@ -9,10 +10,12 @@ type Props = {
   title?: React.ReactNode
   borderColor?: string
   onDoubleClick?: React.MouseEventHandler<HTMLDivElement>
+  /** mode presentasi: response yang sedang dilalui alur → disorot, bagian lain diredupkan */
+  activeResponse?: string | null
 }
 
 /** Tampilan kartu API contract — dipakai node kanvas dan embed di Doc. Tinggi = apiLayout(data).height. */
-export function ApiCard({ data, title, borderColor = '#2a3142', onDoubleClick }: Props) {
+export function ApiCard({ data, title, borderColor = '#2a3142', onDoubleClick, activeResponse }: Props) {
   const layout = useMemo(() => apiLayout(data), [data])
   const mc = METHOD_COLOR[data.method] ?? '#64748b'
   return (
@@ -28,9 +31,28 @@ export function ApiCard({ data, title, borderColor = '#2a3142', onDoubleClick }:
           {data.url ? urlParts(data.url).map((p, i) => <span key={i} className={p.param ? 'text-[#e0af68]' : undefined}>{p.text}</span>) : <span className="text-dim">/path</span>}
         </span>
       </div>
-      {layout.blocks.map((b, i) => <BlockView key={i} b={b} />)}
+      {groupResponses(layout.blocks).map((b, i) => {
+        const focus = !activeResponse ? undefined : b.kind === 'response' && b.res.id === activeResponse
+        if (b.kind === 'response') return <ResponseRow key={i} res={b.res} y={b.y} body={b.body} focus={focus} />
+        // saat ada response yang disorot, blok lain (header, query, body request, judul "Responses") diredupkan
+        return <div key={i} className="transition-opacity duration-300" style={{ opacity: activeResponse ? 0.3 : 1 }}><BlockView b={b} /></div>
+      })}
     </div>
   )
+}
+
+type CodeBlock = Extract<Block, { kind: 'code' }>
+type ResponseGroup = Extract<Block, { kind: 'response' }> & { body?: CodeBlock }
+
+/** Gabungkan header response dengan blok kode body tepat di bawahnya, supaya satu response = satu area hover. */
+function groupResponses(blocks: Block[]): (Exclude<Block, { kind: 'response' }> | ResponseGroup)[] {
+  const out: (Exclude<Block, { kind: 'response' }> | ResponseGroup)[] = []
+  for (const b of blocks) {
+    const prev = out[out.length - 1]
+    if (b.kind === 'code' && prev?.kind === 'response' && !prev.body) prev.body = b
+    else out.push(b.kind === 'response' ? { ...b } : b)
+  }
+  return out
 }
 
 function BlockView({ b }: { b: Block }) {
@@ -72,16 +94,59 @@ function BlockView({ b }: { b: Block }) {
           ))}
         </div>
       )
-    case 'response': {
-      const c = statusColor(b.res.status)
-      return (
-        <div className="absolute flex items-center gap-2 px-3" style={{ ...style, height: API.RESP }}>
-          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c }} />
-          <span className="font-mono text-[12px] font-bold" style={{ color: c }}>{b.res.status}</span>
-          <span className="min-w-0 truncate text-[12px] text-muted">{b.res.description}</span>
-        </div>
-      )
-    }
+    case 'response':
+      return <ResponseRow res={b.res} y={b.y} />
   }
+}
+
+/** Header satu response + tombol salin body-nya (muncul saat hover; tidak ikut export karena SVG punya renderer sendiri). */
+/** `focus`: undefined = normal; true = response yang sedang dipresentasikan; false = response lain (diredupkan). */
+function ResponseRow({ res, y, body: code, focus }: { res: ApiResponse; y: number; body?: CodeBlock; focus?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 1500)
+    return () => clearTimeout(t)
+  }, [copied])
+  const c = statusColor(res.status)
+  const body = res.body.trim()
+  const copy = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    navigator.clipboard.writeText(body).then(
+      () => { setCopied(true); toast(`Response ${res.status} disalin ke clipboard`, 'success') },
+      () => toast('Gagal menyalin', 'error'),
+    )
+  }
+  return (
+    <div
+      className="group/res absolute transition-[opacity,background-color,box-shadow] duration-300"
+      style={{
+        top: y, left: 0, right: 0, height: API.RESP + (code ? code.lines.length * API.ROW : 0),
+        opacity: focus === false ? 0.3 : 1,
+        ...(focus ? { background: `${c}1f`, boxShadow: `inset 3px 0 0 ${c}, inset 0 0 0 1px ${c}66` } : {}),
+      }}
+    >
+      <div className="flex items-center gap-2 px-3" style={{ height: API.RESP }}>
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c }} />
+        <span className="font-mono text-[12px] font-bold" style={{ color: c }}>{res.status}</span>
+        <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{res.description}</span>
+        {body && (
+          <button
+            type="button"
+            title={`Salin body response ${res.status}`}
+            aria-label={`Salin body response ${res.status}`}
+            onClick={copy}
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            className={`nodrag flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-line bg-[#0f131d] px-1.5 py-0.5 font-mono text-[10.5px] text-muted transition hover:border-line-hi hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-violet-soft ${copied ? 'opacity-100' : 'opacity-0 group-hover/res:opacity-100'}`}
+          >
+            {copied ? <Check size={11} className="text-[#10b981]" /> : <Copy size={11} />}
+            {copied ? 'Disalin' : 'Salin'}
+          </button>
+        )}
+      </div>
+      {code && <BlockView b={{ ...code, y: API.RESP }} />}
+    </div>
+  )
 }
 

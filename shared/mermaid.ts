@@ -1,6 +1,6 @@
 /**
  * Parser Mermaid `flowchart` / `graph` → node shape + edge Syntext. Data murni tanpa React,
- * dipakai paste di kanvas, dialog Import dan tool AI `import_mermaid`.
+ * dipakai paste di kanvas dan dialog Import.
  */
 import type { ShapeKind } from './shapeKinds.ts'
 

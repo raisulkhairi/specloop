@@ -10,13 +10,18 @@
  * Murni (tanpa React/DOM) supaya bisa diuji di Node.
  */
 
+import { manualPoints } from './edgeBend'
+
 export type Pt = { x: number; y: number }
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 export type LineKind = 'step' | 'straight' | 'curve'
 /** passable = boleh dilewati panah (mis. frame/grup): tetap bisa jadi ujung panah, tapi bukan penghalang. */
 export type Rect = { id: string; x: number; y: number; w: number; h: number; shape?: string; passable?: boolean }
-/** sourceRow/targetRow: titik tempel tetap di sisi kiri/kanan pada jarak y ini dari atas node (baris kolom ERD). */
-export type EdgeIn = { id: string; source: string; target: string; line: LineKind; label?: string; sourceRow?: number; targetRow?: number }
+/**
+ * sourceRow/targetRow: titik tempel tetap di sisi kiri/kanan pada jarak y ini dari atas node (baris kolom ERD).
+ * waypoints: titik belok yang diatur user (garis siku digeser manual) — rute otomatis tidak dipakai.
+ */
+export type EdgeIn = { id: string; source: string; target: string; line: LineKind; label?: string; sourceRow?: number; targetRow?: number; waypoints?: Pt[] }
 export type Route = { points: Pt[]; path: string; label: Pt; sourceSide: Side; targetSide: Side; routed: boolean }
 
 export const MARGIN = 14
@@ -488,6 +493,14 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
     const [ss, ts] = sides.get(e.id)!
     const ps = ports.get(`${e.id}:s`)!, pt = ports.get(`${e.id}:t`)!
     const S = stubOf(s, ss, ps), E = stubOf(t, ts, pt)
+
+    // rute manual (segmen digeser user): port tetap dari router, titik beloknya dari user
+    if (e.line === 'step' && e.waypoints?.length) {
+      const pts = simplify(manualPoints(ps, ss, e.waypoints, pt, ts))
+      occ.add(pts)
+      out.set(e.id, { points: pts, path: roundedPath(pts, 10), label: placeLabel(pts, e.label, solid, placed), sourceSide: ss, targetSide: ts, routed: true })
+      continue
+    }
 
     // garis lurus dipertahankan jika tidak menabrak shape lain
     if (e.line === 'straight') {

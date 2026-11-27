@@ -7,6 +7,8 @@ import { apiSize, DEFAULT_API, DEFAULT_API_COLOR } from './apiContract'
 import type { ApiData } from '../types'
 import { DEFAULT_TREE_COLOR, DEFAULT_TREE_SOURCE, treeSize } from './fileTree'
 import { cid, DEFAULT_TABLE_COLOR, tableSize, type Column } from '../../shared/erd'
+import { commentMsg } from './comments'
+import { initialCodeWidth } from './codeSize'
 
 export const SHAPE_SIZE = Object.fromEntries(SHAPE_KINDS.map((k) => [k, { width: SHAPES[k].width, height: SHAPES[k].height }])) as Record<ShapeKind, { width: number; height: number }>
 export const ARROW_PAD = 16
@@ -30,6 +32,8 @@ export type NewNodeSpec =
   | { kind: 'tree'; title?: string; source?: string; color?: string; width?: number }
   | { kind: 'api'; data?: Partial<ApiData>; width?: number }
   | { kind: 'swimlane'; title?: string; color?: string; orientation?: 'horizontal' | 'vertical'; lanes?: string[] }
+  /** komentar: `text` = pesan pertama; tinggi mengikuti isi (diukur React Flow) */
+  | { kind: 'comment'; target?: string; text?: string }
 
 export const IMAGE_MAX_SIDE = 480
 
@@ -41,16 +45,19 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
         id, type: 'shape', position, ...SHAPE_SIZE[spec.shape],
         data: { shape: spec.shape, label: spec.label ?? SHAPES[spec.shape].defaultLabel, color: spec.color ?? SHAPES[spec.shape].color },
       }
-    case 'code':
+    case 'code': {
+      const code = spec.code ?? 'function hello(name) {\n  return `Hello, ${name}!`\n}\n'
       return {
-        id, type: 'code', position, ...CODE_SIZE,
+        // lebar awal pas dengan baris terpanjang (dibatasi); setelah itu bebas di-resize, baris panjang dibungkus
+        id, type: 'code', position, width: initialCodeWidth(code), height: CODE_SIZE.height,
         data: {
           title: spec.title ?? 'snippet',
-          code: spec.code ?? 'function hello(name) {\n  return `Hello, ${name}!`\n}\n',
+          code,
           language: spec.language ?? 'javascript',
           color: spec.color ?? '#7c3aed',
         },
       }
+    }
     case 'text':
       return { id, type: 'text', position, data: { text: spec.text ?? 'Judul', color: spec.color ?? '#dfe2f1', fontSize: spec.fontSize ?? 24 } }
     case 'sticky':
@@ -103,6 +110,12 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
       const data = sequenceFromSpec(spec)
       return { id, type: 'sequence', position, ...sequenceSize(data), data }
     }
+    case 'comment':
+      return {
+        // tanpa width/height: node seukuran pin (diukur React Flow); kartu thread mengambang di luar node
+        id, type: 'comment', position,
+        data: { ...(spec.target ? { target: spec.target } : {}), resolved: false, thread: spec.text?.trim() ? [commentMsg(spec.text)] : [] },
+      }
     case 'image': {
       const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(spec.width, spec.height, 1))
       return {

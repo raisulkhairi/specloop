@@ -1,6 +1,6 @@
 /**
  * ERD — model tabel & relasi, parser SQL (CREATE TABLE / ALTER TABLE … FOREIGN KEY), parser Mermaid
- * `erDiagram`, dan serializer SQL DDL. Murni (tanpa React) supaya dipakai UI, AI tool, dan export.
+ * `erDiagram`, dan serializer SQL DDL. Murni (tanpa React) supaya dipakai UI dan export.
  */
 export type Column = {
   id: string

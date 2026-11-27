@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { NodeToolbar, Position } from '@xyflow/react'
-import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, BatteryCharging, ClipboardCopy, Code2, Copy, ListOrdered, MessageSquarePlus, StickyNote, Trash2, UserPlus } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, BatteryCharging, ClipboardCopy, Code2, Copy, Link2, ListOrdered, MessageSquarePlus, StickyNote, Trash2, UserPlus } from 'lucide-react'
 import { useDocStore } from '../store/useDocStore'
 import { COLORS } from '../types'
 import {
@@ -10,6 +10,7 @@ import {
 } from '../../shared/sequence'
 import { Btn } from './EdgeStyleControls'
 import { toast } from './Toast'
+import { copyElementLinks } from './Mention'
 
 export type SeqActive = null | { t: 'msg'; i: number } | { t: 'part'; id: string }
 
@@ -237,6 +238,7 @@ export function SequenceToolbar({ id, data, selected, active, setActive }: Props
             onClick={() => navigator.clipboard.writeText(serializeSequence(data)).then(() => toast('Mermaid disalin ke clipboard'), () => toast('Gagal menyalin', 'error'))}
           ><ClipboardCopy size={14} /></Btn>
           <Sep />
+          <Btn title="Salin link elemen — tempel di komentar untuk merujuk diagram ini" onClick={() => copyElementLinks([id])}><Link2 size={14} /></Btn>
           <Btn title="Duplikat" onClick={() => useDocStore.getState().duplicateNode(id)}><Copy size={14} /></Btn>
           <Btn title="Hapus" danger onClick={() => useDocStore.getState().deleteSelected()}><Trash2 size={14} /></Btn>
         </div>

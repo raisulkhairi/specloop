@@ -4,11 +4,19 @@ import { Home } from './pages/Home'
 import { ProjectPage } from './pages/ProjectPage'
 import { Toaster } from './components/Toast'
 import { DialogHost } from './components/Dialog'
+import { splitHash } from './lib/elementLink'
+import { useFocusRequest } from './lib/embedContext'
 
 /** `#/p/<project>` atau `#/p/<project>/<file>`; kosong = Home (daftar project) */
 type Route = { project: string | null; doc: string | null }
 const parseHash = (): Route => {
-  const m = location.hash.match(/^#\/p\/([^/]+)(?:\/(.+))?$/)
+  // link elemen `…/<file>?node=<id>`: minta Editor menyorot elemennya, lalu buang query dari URL
+  const { path, node } = splitHash(location.hash)
+  if (node) {
+    useFocusRequest.setState({ nodeId: node })
+    history.replaceState(null, '', path || '#')
+  }
+  const m = path.match(/^#\/p\/([^/]+)(?:\/(.+))?$/)
   if (m) return { project: m[1], doc: m[2] ?? null }
   // tautan lama `#/d/<file>` → arahkan ke project pemilik file
   const legacy = location.hash.match(/^#\/d\/(.+)$/)?.[1]

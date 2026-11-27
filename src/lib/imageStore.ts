@@ -132,9 +132,7 @@ export function useImageUrl(id: string | undefined) {
   return url
 }
 
-// ---------- base64 (AI & export JSON) ----------
-export type MediaType = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp'
-
+// ---------- base64 (export JSON) ----------
 const blobToBase64 = (b: Blob) =>
   new Promise<string>((res, rej) => {
     const r = new FileReader()
@@ -143,37 +141,8 @@ const blobToBase64 = (b: Blob) =>
     r.readAsDataURL(b)
   })
 
-/**
- * Base64 untuk AI: sisi terpanjang ≤ maxSide, format yang didukung API
- * (SVG dirasterisasi). Tanpa maxSide → file asli (untuk export JSON).
- */
-export async function getImageBase64(id: string, maxSide?: number): Promise<{ media_type: string; data: string } | null> {
+/** File asli sebagai base64 (untuk export JSON & embed). */
+export async function getImageBase64(id: string): Promise<{ media_type: string; data: string } | null> {
   const blob = await getImageBlob(id)
-  if (!blob) return null
-  if (!maxSide) return { media_type: blob.type, data: await blobToBase64(blob) }
-
-  const supported = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(blob.type)
-  let source: ImageBitmap
-  if (blob.type === 'image/svg+xml') {
-    const url = await imageUrl(id)
-    const img = new Image()
-    img.src = url!
-    await img.decode()
-    source = await createImageBitmap(img)
-  } else source = await createImageBitmap(blob)
-
-  const scale = Math.min(1, maxSide / Math.max(source.width, source.height))
-  if (supported && scale === 1 && blob.size < 3.5 * 1024 * 1024) {
-    source.close()
-    return { media_type: blob.type, data: await blobToBase64(blob) }
-  }
-  const w = Math.round(source.width * scale), h = Math.round(source.height * scale)
-  const c = new OffscreenCanvas(w, h)
-  const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#ffffff' // JPEG tidak punya transparansi
-  ctx.fillRect(0, 0, w, h)
-  ctx.drawImage(source, 0, 0, w, h)
-  source.close()
-  const out = await c.convertToBlob({ type: 'image/jpeg', quality: 0.85 })
-  return { media_type: 'image/jpeg', data: await blobToBase64(out) }
+  return blob ? { media_type: blob.type, data: await blobToBase64(blob) } : null
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
-import { Code2, ImagePlus, Search, StickyNote } from 'lucide-react'
+import { Code2, ImagePlus, MessageSquare, Search, StickyNote } from 'lucide-react'
 import { DEFAULT_TREE_COLOR } from '../lib/fileTree'
 import { makeNode, type NewNodeSpec } from '../lib/nodeFactory'
 import { useDocStore } from '../store/useDocStore'
@@ -79,6 +79,7 @@ const OTHER_TILES: Tile[] = [
   { spec: { kind: 'tree' }, name: 'Struktur Folder', preview: treePreview },
   { spec: { kind: 'code' }, name: 'Code Block', preview: <div className="flex items-center gap-1 rounded-md border border-violet/70 bg-[#141823] px-2 py-1 font-mono text-[10px] text-violet-soft"><Code2 size={11} />code</div> },
   { spec: { kind: 'frame' }, name: 'Frame / Grup', preview: <div className="relative h-8 w-12 rounded-md border-2 border-dashed border-slate-400/70 bg-slate-400/10"><span className="absolute left-1 top-0.5 h-1.5 w-5 rounded-sm bg-slate-400/60" /></div> },
+  { spec: { kind: 'comment' }, name: 'Komentar', preview: <div className="grid h-8 w-8 place-items-center rounded-full rounded-bl-sm border border-violet/60 bg-violet/15 text-violet-soft"><MessageSquare size={14} /></div> },
   { spec: { kind: 'sticky' }, name: 'Sticky Note', preview: <div className="grid h-8 w-8 place-items-center rounded-sm bg-amber-200 text-amber-800"><StickyNote size={14} /></div> },
 ]
 

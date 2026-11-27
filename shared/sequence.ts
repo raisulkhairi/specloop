@@ -1,5 +1,5 @@
 /**
- * Sequence diagram (UML) — data murni tanpa React supaya bisa dipakai UI, AI tool dan export.
+ * Sequence diagram (UML) — data murni tanpa React supaya bisa dipakai UI dan export.
  * Representasi teks memakai subset sintaks Mermaid `sequenceDiagram`.
  *
  * Model: `messages` adalah daftar LANGKAH berurutan — pesan panah atau note. Semua yang terikat

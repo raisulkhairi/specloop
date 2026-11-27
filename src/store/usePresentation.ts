@@ -69,3 +69,11 @@ export const usePresentedMessage = (nodeId: string) =>
     // sudah lewat → semua pesan tampil; belum sampai → semua samar
     return s.nodeState.get(nodeId) === 'past' ? Infinity : -Infinity
   })
+
+/** Response API contract yang sedang dilalui alur presentasi untuk node ini (null bila tidak ada). */
+export const usePresentedResponse = (nodeId: string) =>
+  usePresentation((s) => {
+    if (!s.active) return null
+    const r = s.steps[s.index]?.response
+    return r?.nodeId === nodeId ? r.resId : null
+  })

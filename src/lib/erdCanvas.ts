@@ -1,5 +1,5 @@
 /**
- * Jembatan kanvas ↔ model ERD (shared/erd.ts): baca tabel & relasi dari node/edge (untuk SQL, AI),
+ * Jembatan kanvas ↔ model ERD (shared/erd.ts): baca tabel & relasi dari node/edge (untuk SQL),
  * dan bangun node tabel + edge relasi dari hasil parse (untuk import).
  */
 import type { AppEdge, AppNode, TableNodeT } from '../types'

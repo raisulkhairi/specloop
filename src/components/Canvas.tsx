@@ -7,7 +7,7 @@ import { CLIPBOARD_MARKER, useDocStore } from '../store/useDocStore'
 import { ShapeNode } from '../nodes/ShapeNode'
 import { CodeNode } from '../nodes/CodeNode'
 import { StickyNode, TextNode } from '../nodes/TextNode'
-import { FloatingEdge } from '../nodes/FloatingEdge'
+import { FloatingEdge, useEdgeLabelEdit } from '../nodes/FloatingEdge'
 import { ImageNode } from '../nodes/ImageNode'
 import { ArrowNode } from '../nodes/ArrowNode'
 import { SequenceNode } from '../nodes/SequenceNode'
@@ -16,12 +16,14 @@ import { SwimlaneNode } from '../nodes/SwimlaneNode'
 import { TableNode } from '../nodes/TableNode'
 import { TreeNode } from '../nodes/TreeNode'
 import { ApiNode } from '../nodes/ApiNode'
+import { CommentNode } from '../nodes/CommentNode'
 import { looksLikeTree } from '../lib/fileTree'
 import { descendants, frameFirst, isContainer, isFrame, reassignDropped } from '../lib/frames'
 import { usePresentation } from '../store/usePresentation'
 import { SelectionToolbar } from './SelectionToolbar'
 import type { ArrangeOp } from '../lib/align'
 import { addImagesToCanvas, fetchImageUrl, imageFiles, IMAGE_URL_RE } from '../lib/insertImages'
+import { dataUrlToFile, extractSvgMarkup, svgMarkupToFile } from '../lib/pasteSvg'
 import { toast } from './Toast'
 import { EdgeToolbar } from './EdgeToolbar'
 import { EdgeRoutesComputer } from './EdgeRoutes'
@@ -32,7 +34,7 @@ import { useMermaidImport } from '../lib/useMermaidImport'
 import { useFocusRequest } from '../lib/embedContext'
 import type { AppNode } from '../types'
 
-const nodeTypes: NodeTypes = { shape: ShapeNode, code: CodeNode, text: TextNode, sticky: StickyNode, image: ImageNode, arrow: ArrowNode, sequence: SequenceNode, frame: FrameNode, swimlane: SwimlaneNode, table: TableNode, tree: TreeNode, api: ApiNode }
+const nodeTypes: NodeTypes = { shape: ShapeNode, code: CodeNode, text: TextNode, sticky: StickyNode, image: ImageNode, arrow: ArrowNode, sequence: SequenceNode, frame: FrameNode, swimlane: SwimlaneNode, table: TableNode, tree: TreeNode, api: ApiNode, comment: CommentNode }
 const edgeTypes: EdgeTypes = { floating: FloatingEdge }
 const defaultEdgeOptions = { type: 'floating', markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18, color: '#8b93a7' } }
 
@@ -40,6 +42,23 @@ export const DND_MIME = 'application/x-syntext'
 /** Shortcut align gaya Figma: Alt+A/H/D, Alt+W/V/S, Alt+Shift+H/V. */
 const ARRANGE_KEYS: Record<string, ArrangeOp> = { KeyA: 'left', KeyH: 'hcenter', KeyD: 'right', KeyW: 'top', KeyV: 'vcenter', KeyS: 'bottom' }
 const ARRANGE_KEYS_SHIFT: Record<string, ArrangeOp> = { KeyH: 'distribute-h', KeyV: 'distribute-v' }
+
+/** Gambar dari clipboard: `files`, plus `items` (Chromium/Wayland kadang hanya mengisi `items`). */
+function clipboardImages(cd: DataTransfer): File[] {
+  const files = imageFiles(cd.files)
+  if (files.length) return files
+  return imageFiles([...cd.items].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter((f): f is File => !!f))
+}
+
+/** Sidik jari paste gambar terakhir: deteksi clipboard yang belum diperbarui (paste kedua yang sama tetap lolos). */
+let lastPasteHash = ''
+async function isRepeatPaste(files: File[]): Promise<boolean> {
+  const digest = await crypto.subtle.digest('SHA-1', await new Blob(files).arrayBuffer())
+  const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+  if (hash === lastPasteHash) { lastPasteHash = ''; return true }
+  lastPasteHash = hash
+  return false
+}
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || !!t.closest('.cm-editor'))
@@ -74,7 +93,13 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
   const ordered = useMemo(() => {
     const inSteps = new Set(presSteps.map((s) => s.nodeId))
     return frameFirst(nodes).map((n) => {
-      const base = isContainer(n) ? { ...n, zIndex: -1000 } : n
+      // React Flow menaikkan zIndex node terpilih +1000 (elevateNodesOnSelect); tanpa kompensasi, container
+      // terpilih naik ke 0 dan menutupi semua panah di dalamnya sehingga panah tidak bisa diklik
+      const base = isContainer(n) ? { ...n, zIndex: n.selected ? -2000 : -1000 }
+        // komentar: pin di atas semua elemen supaya kartu thread-nya mengambang; ukuran mengikuti pin
+        // (komentar lama tersimpan dengan width 300 → dibuang)
+        : n.type === 'comment' ? { ...n, width: undefined, height: undefined, zIndex: 1000 }
+        : n
       if (!presenting) return base
       // current / past / future untuk node yang termasuk alur; frame & node lain (code, catatan) sebagai konteks
       const cls = nodeState.get(n.id) ?? (isContainer(n) && !inSteps.has(n.id) ? 'frame' : inSteps.has(n.id) ? 'future' : 'context')
@@ -134,14 +159,29 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
       if (isTyping(e.target) || !e.clipboardData || usePresentation.getState().active) return
-      const files = imageFiles(e.clipboardData.files)
+      const cd = e.clipboardData
+      const files = clipboardImages(cd)
       if (files.length) {
         e.preventDefault()
+        if (await isRepeatPaste(files)) {
+          toast('Gambar ini sama persis dengan yang baru saja ditempel — clipboard belum berubah. Jika baru Copy as PNG di Figma, tunggu notifikasi "Copied" lalu paste lagi. (Paste sekali lagi untuk tetap menempel.)', 'info')
+          return
+        }
         await addImagesToCanvas(files, pastePoint())
         return
       }
+      // ada data gambar tapi tidak terbaca → jangan sampai jatuh ke clipboard internal (gambar lama)
+      const hasImage = [...cd.types].some((t) => t === 'Files' || t.startsWith('image/'))
       const text = e.clipboardData.getData('text/plain').trim()
       if (text.startsWith(CLIPBOARD_MARKER)) { e.preventDefault(); useDocStore.getState().paste(); return }
+      // markup <svg> (Figma "Copy as SVG", situs ikon) atau data URL gambar → gambar
+      const svg = extractSvgMarkup(text, e.clipboardData.getData('text/html'))
+      const dataFile = svg ? svgMarkupToFile(svg) : dataUrlToFile(text)
+      if (dataFile) {
+        e.preventDefault()
+        await addImagesToCanvas([dataFile], pastePoint())
+        return
+      }
       // teks Mermaid (flowchart/graph/sequenceDiagram/erDiagram) atau SQL CREATE TABLE → diagram di posisi kursor
       if (detectMermaid(text) || looksLikeSql(text)) {
         e.preventDefault()
@@ -164,8 +204,10 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
         catch { toast('Tidak bisa mengambil gambar dari URL itu (diblokir CORS). Salin gambarnya langsung, bukan alamatnya.', 'error') }
         return
       }
-      // clipboard kosong/teks biasa → tempel node yang disalin di aplikasi (jika ada)
-      if (useDocStore.getState().clipboard) { e.preventDefault(); useDocStore.getState().paste() }
+      if (hasImage) { e.preventDefault(); toast('Gambar di clipboard tidak bisa dibaca browser. Coba copy ulang dari sumbernya.', 'error'); return }
+      // clipboard sistem kosong (penanda gagal ditulis) → tempel node yang disalin di aplikasi (jika ada).
+      // Teks biasa dari luar TIDAK memicu ini, supaya paste dari aplikasi lain tidak menempel node lama.
+      if (!text && !cd.types.length && useDocStore.getState().clipboard) { e.preventDefault(); useDocStore.getState().paste() }
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
@@ -232,6 +274,8 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
+      // double-click pada panah → tambah / ubah label-nya
+      onEdgeDoubleClick={presenting ? undefined : (e, edge) => { e.stopPropagation(); useEdgeLabelEdit.setState({ id: edge.id }) }}
       onNodeDragStart={(_, __, ns) => onDragStart(ns)}
       onNodeDrag={(_, __, ns) => onDrag(ns)}
       onNodeDragStop={(_, __, ns) => onDragStop(ns)}
@@ -263,8 +307,7 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
       {!presenting && <EdgeToolbar />}
       {!presenting && <SelectionToolbar />}
       <Background variant={BackgroundVariant.Dots} gap={16} size={1.3} color="#2a3142" />
-      {/* dinaikkan supaya tidak tertutup tombol Terminal (bottom-4 left-4 di Editor) */}
-      {!presenting && <Controls position="bottom-left" showInteractive={false} className="!mb-16 !rounded-xl !border !border-line !overflow-hidden" />}
+      {!presenting && <Controls position="bottom-left" showInteractive={false} className="!rounded-xl !border !border-line !overflow-hidden" />}
       {!presenting && <MiniMap
         position="bottom-right"
         pannable

@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useCallback, useLayoutEffect, useRef } from 'react'
 import type { NodeProps } from '@xyflow/react'
 import type { StickyNodeT, TextNodeT } from '../types'
 import { useDocStore } from '../store/useDocStore'
@@ -24,20 +24,46 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
   )
 })
 
-export const StickyNode = memo(function StickyNode({ id, data, selected }: NodeProps<StickyNodeT>) {
+/**
+ * Tinggi sticky note mengikuti isi: bila teks (mis. hasil paste panjang) melebihi kotak, node dipanjangkan.
+ * Hanya bertambah — tinggi yang diatur user lewat resize tetap dipakai selama teks muat.
+ */
+function useAutoGrow(id: string, deps: unknown[]) {
+  const box = useRef<HTMLDivElement>(null)
+  const fit = useCallback(() => {
+    const el = box.current?.querySelector<HTMLElement>('textarea, [data-sticky-text]')
+    if (!el) return
+    const overflow = el.scrollHeight - el.clientHeight
+    if (overflow <= 1) return
+    const st = useDocStore.getState()
+    const n = st.nodes.find((x) => x.id === id)
+    if (!n) return
+    const h = (n.height ?? n.measured?.height ?? 0) + overflow
+    st.onNodesChange([{ type: 'dimensions', id, dimensions: { width: n.width ?? n.measured?.width ?? 0, height: Math.ceil(h) }, setAttributes: true }])
+  }, [id])
+  useLayoutEffect(fit, deps) // eslint-disable-line react-hooks/exhaustive-deps
+  return { box, fit }
+}
+
+export const StickyNode = memo(function StickyNode({ id, data, selected, width }: NodeProps<StickyNodeT>) {
+  // onInput: ketik / paste saat mengedit (textarea) → langsung menyesuaikan tinggi
+  const { box, fit } = useAutoGrow(id, [data.text, width])
   return (
     <>
       <FloatingToolbar id={id} selected={selected} color={data.color} palette="sticky" />
       <NodeResizer isVisible={selected} minWidth={120} minHeight={90} />
       <Handles />
       <div
-        className="h-full w-full rounded-md p-3 shadow-[0_10px_24px_-8px_#000a]"
+        ref={box}
+        onInput={() => requestAnimationFrame(fit)}
+        className="flex h-full w-full flex-col rounded-md p-3 shadow-[0_10px_24px_-8px_#000a]"
         style={{ background: data.color, transform: 'rotate(-1deg)' }}
       >
         <EditableText
           value={data.text}
           onCommit={(v) => useDocStore.getState().updateNodeData(id, { text: v })}
-          className="h-full text-left text-[13px] font-medium leading-snug text-slate-800"
+          className="min-h-0 flex-1 overflow-hidden text-left text-[13px] font-medium leading-snug text-slate-800"
+          textProps={{ 'data-sticky-text': '' }}
         />
       </div>
     </>

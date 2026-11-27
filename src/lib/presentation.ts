@@ -4,6 +4,7 @@
  */
 import type { AppEdge, AppNode } from '../types'
 import { nodeSize } from './nodeFactory'
+import { API, apiLayout } from './apiContract'
 
 export type Step = {
   nodeId: string
@@ -13,7 +14,19 @@ export type Step = {
   msg?: number
   /** panah menuju node yang sudah pernah ditampilkan (loop / percabangan bertemu) */
   revisit?: boolean
+  /** panah yang dilalui keluar dari / masuk ke satu response API contract → response itu disorot */
+  response?: { nodeId: string; resId: string }
   label: string
+}
+
+/** Response API contract yang dilalui panah ini (asal didahulukan), bila ada. */
+function edgeResponse(e: AppEdge, byId: Map<string, AppNode>): { nodeId: string; resId: string; status: number; description: string } | undefined {
+  for (const [nodeId, resId] of [[e.source, e.data?.sourceResponse], [e.target, e.data?.targetResponse]] as const) {
+    const n = byId.get(nodeId)
+    const r = resId && n?.type === 'api' ? n.data.responses.find((x) => x.id === resId) : undefined
+    if (r) return { nodeId, resId: r.id, status: r.status, description: r.description }
+  }
+  return undefined
 }
 
 export function nodeLabel(n: AppNode): string {
@@ -29,6 +42,7 @@ export function nodeLabel(n: AppNode): string {
     case 'api': return n.data.title || `${n.data.method} ${n.data.url}`
     case 'tree': return n.data.title || 'Struktur folder'
     case 'arrow': return 'Panah'
+    case 'comment': return n.data.thread[0]?.text.split('\n')[0].slice(0, 60) || 'Komentar'
   }
 }
 
@@ -47,8 +61,9 @@ export function buildSteps(nodes: AppNode[], edges: AppEdge[], startId?: string)
     out.set(e.source, [...(out.get(e.source) ?? []), e])
     indeg.set(e.target, (indeg.get(e.target) ?? 0) + 1)
   }
-  // urutan cabang: "Ya" dulu, lalu tanpa label, lalu "Tidak"; seri → kiri-atas dulu
-  for (const list of out.values()) list.sort((a, b) => rank(a) - rank(b) || pos(a.target).y - pos(b.target).y || pos(a.target).x - pos(b.target).x)
+  // urutan cabang: "Ya" dulu, lalu tanpa label, lalu "Tidak"; dari response API: status kecil dulu (2xx sukses → 4xx/5xx); seri → kiri-atas dulu
+  const status = (e: AppEdge) => edgeResponse(e, byId)?.status ?? 0
+  for (const list of out.values()) list.sort((a, b) => rank(a) - rank(b) || status(a) - status(b) || pos(a.target).y - pos(b.target).y || pos(a.target).x - pos(b.target).x)
 
   const graph = new Set(valid.flatMap((e) => [e.source, e.target]))
   const loneSeq = nodes.filter((n) => n.type === 'sequence' && !graph.has(n.id)).map((n) => n.id)
@@ -60,14 +75,21 @@ export function buildSteps(nodes: AppNode[], edges: AppEdge[], startId?: string)
   // node yang belum terjangkau (mis. siklus tanpa awal) dimulai belakangan, urut posisi
   const rest = [...graph].sort(topLeft)
 
+  // awalan label langkah: label panah, atau status response asal panah ("400 Bad Request → …")
+  const viaLabel = (e?: AppEdge) => {
+    if (!e) return ''
+    if (typeof e.label === 'string' && e.label.trim()) return `${flat(e.label)} → `
+    const r = edgeResponse(e, byId)
+    return r ? `${r.status}${r.description ? ` ${flat(r.description)}` : ''} → ` : ''
+  }
   const steps: Step[] = []
   const seen = new Set<string>()
   const visit = (id: string, via?: AppEdge) => {
     seen.add(id)
     const n = byId.get(id)!
     const name = flat(nodeLabel(n))
-    const vl = via && typeof via.label === 'string' && via.label.trim() ? `${flat(via.label)} → ` : ''
-    steps.push({ nodeId: id, ...(via ? { edgeId: via.id } : {}), ...(n.type === 'sequence' ? { msg: -1 } : {}), label: `${vl}${name}` })
+    const res = via && edgeResponse(via, byId)
+    steps.push({ nodeId: id, ...(via ? { edgeId: via.id } : {}), ...(res ? { response: { nodeId: res.nodeId, resId: res.resId } } : {}), ...(n.type === 'sequence' ? { msg: -1 } : {}), label: `${viaLabel(via)}${name}` })
     if (n.type === 'sequence') {
       const label = new Map(n.data.participants.map((p) => [p.id, p.label]))
       n.data.messages.forEach((m, i) => {
@@ -80,8 +102,8 @@ export function buildSteps(nodes: AppNode[], edges: AppEdge[], startId?: string)
     for (const e of out.get(id) ?? []) {
       if (!seen.has(e.target)) visit(e.target, e)
       else {
-        const el = typeof e.label === 'string' && e.label.trim() ? `${flat(e.label)} → ` : ''
-        steps.push({ nodeId: e.target, edgeId: e.id, revisit: true, label: `${el}↪ kembali ke ${flat(nodeLabel(byId.get(e.target)!))}` })
+        const res = edgeResponse(e, byId)
+        steps.push({ nodeId: e.target, edgeId: e.id, revisit: true, ...(res ? { response: { nodeId: res.nodeId, resId: res.resId } } : {}), label: `${viaLabel(e)}↪ kembali ke ${flat(nodeLabel(byId.get(e.target)!))}` })
       }
     }
   }
@@ -102,6 +124,8 @@ export function presentationState(steps: Step[], index: number) {
   if (cur) {
     nodes.set(cur.nodeId, 'current')
     if (cur.edgeId) edges.set(cur.edgeId, 'current')
+    // kartu API yang response-nya sedang dilalui tetap terang (response itu disorot)
+    if (cur.response) nodes.set(cur.response.nodeId, 'current')
   }
   return { nodes, edges }
 }
@@ -112,12 +136,23 @@ export function focusRect(step: Step, nodes: AppNode[], edges: AppEdge[], msgY?:
   const n = byId.get(step.nodeId)
   if (!n) return null
   const box = (m: AppNode) => { const s = nodeSize(m); return { x1: m.position.x, y1: m.position.y, x2: m.position.x + s.width, y2: m.position.y + s.height } }
-  let r = box(n)
+  // kartu API dengan response yang sedang dilalui: bingkai hanya baris response itu (+ body-nya), bukan seluruh kartu
+  const responseBox = (m: AppNode) => {
+    if (m.type !== 'api' || step.response?.nodeId !== m.id) return null
+    const blocks = apiLayout(m.data).blocks
+    const i = blocks.findIndex((b) => b.kind === 'response' && b.res.id === step.response!.resId)
+    if (i < 0) return null
+    const next = blocks[i + 1]
+    const bottom = blocks[i].y + API.RESP + (next?.kind === 'code' ? next.lines.length * API.ROW : 0)
+    const b = box(m)
+    return { x1: b.x1, y1: m.position.y + blocks[i].y, x2: b.x2, y2: m.position.y + bottom }
+  }
+  let r = responseBox(n) ?? box(n)
   if (n.type === 'sequence' && msgY !== undefined) r = { x1: r.x1, y1: n.position.y + msgY - 160, x2: r.x2, y2: n.position.y + msgY + 160 }
   const e = step.edgeId ? edges.find((x) => x.id === step.edgeId) : undefined
   const src = e && byId.get(e.source)
   if (src && src.type !== 'sequence' && src.type !== 'frame') {
-    const b = box(src)
+    const b = responseBox(src) ?? box(src)
     r = { x1: Math.min(r.x1, b.x1), y1: Math.min(r.y1, b.y1), x2: Math.max(r.x2, b.x2), y2: Math.max(r.y2, b.y2) }
   }
   return { x: r.x1, y: r.y1, width: r.x2 - r.x1, height: r.y2 - r.y1 }

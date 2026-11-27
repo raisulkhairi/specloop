@@ -1,5 +1,5 @@
-import { memo, useState } from 'react'
-import { NodeResizer, type NodeProps } from '@xyflow/react'
+import { memo, useMemo, useState } from 'react'
+import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/react'
 import { FileText, Pencil, Terminal } from 'lucide-react'
 import type { ApiNodeT } from '../types'
 import { useDocStore } from '../store/useDocStore'
@@ -8,8 +8,9 @@ import { EditableText } from './EditableText'
 import { FloatingToolbar, IconBtn } from '../components/FloatingToolbar'
 import { ApiEditor } from '../components/ApiEditor'
 import { toast } from '../components/Toast'
-import { API, toCurl, toMarkdown } from '../lib/apiContract'
+import { API, apiLayout, responseHandleId, toCurl, toMarkdown } from '../lib/apiContract'
 import { ApiCard } from '../components/ApiCard'
+import { usePresentedResponse } from '../store/usePresentation'
 
 const copy = (text: string, what: string) =>
   navigator.clipboard.writeText(text).then(() => toast(`${what} disalin ke clipboard`, 'success'), () => toast('Gagal menyalin', 'error'))
@@ -17,6 +18,9 @@ const copy = (text: string, what: string) =>
 /** API contract: method + URL, header, query, body request, dan response per status. Double-click untuk mengedit. */
 function ApiNodeImpl({ id, data, selected, height }: NodeProps<ApiNodeT>) {
   const [editing, setEditing] = useState(false)
+  const presentedResponse = usePresentedResponse(id)
+  // titik sambung per response: kiri & kanan di baris status-nya
+  const resRows = useMemo(() => apiLayout(data).blocks.flatMap((b) => (b.kind === 'response' ? [{ id: b.res.id, y: b.y + API.RESP / 2 }] : [])), [data])
 
   return (
     <>
@@ -28,8 +32,15 @@ function ApiNodeImpl({ id, data, selected, height }: NodeProps<ApiNodeT>) {
       {/* tinggi mengikuti isi; hanya lebar yang bisa diubah */}
       <NodeResizer isVisible={selected} minWidth={API.MIN_WIDTH} minHeight={height} maxHeight={height} />
       <Handles />
+      {resRows.map((r) => (
+        <span key={r.id}>
+          <Handle type="source" position={Position.Left} id={responseHandleId(r.id, 'l')} style={{ top: r.y }} />
+          <Handle type="source" position={Position.Right} id={responseHandleId(r.id, 'r')} style={{ top: r.y }} />
+        </span>
+      ))}
       <ApiCard
         data={data}
+        activeResponse={presentedResponse}
         borderColor={selected ? data.color : '#2a3142'}
         onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('[data-inline-edit]')) setEditing(true) }}
         title={(

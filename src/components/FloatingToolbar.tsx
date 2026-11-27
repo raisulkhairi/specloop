@@ -1,5 +1,6 @@
 import { NodeToolbar, Position } from '@xyflow/react'
-import { ArrowUpToLine, Blocks, Copy, Trash2 } from 'lucide-react'
+import { ArrowUpToLine, Blocks, Copy, Link2, Trash2 } from 'lucide-react'
+import { copyElementLinks } from './Mention'
 import { embedSnippet } from '../lib/embed'
 import { toast } from './Toast'
 import { useDocStore } from '../store/useDocStore'
@@ -14,11 +15,13 @@ type Props = {
   shape?: ShapeKind
   fontSize?: number
   children?: React.ReactNode
+  /** tombol "Salin kode embed" (default tampil; komentar tidak bisa di-embed) */
+  embed?: boolean
 }
 
 
 /** Toolbar kontekstual di atas node terpilih — pengganti panel properti. */
-export function FloatingToolbar({ id, selected, color, palette = 'main', shape, fontSize, children }: Props) {
+export function FloatingToolbar({ id, selected, color, palette = 'main', shape, fontSize, children, embed = true }: Props) {
   const multi = useDocStore((s) => s.nodes.filter((n) => n.selected).length > 1)
   const set = (patch: Record<string, unknown>) => {
     const st = useDocStore.getState()
@@ -77,14 +80,15 @@ export function FloatingToolbar({ id, selected, color, palette = 'main', shape, 
         )}
         {children}
         <Sep />
-        <IconBtn
+        <IconBtn title="Salin link elemen — tempel di komentar untuk merujuk elemen ini" onClick={() => copyElementLinks([id])}><Link2 size={14} /></IconBtn>
+        {embed && <IconBtn
           title="Salin kode embed — tempel di Doc (mis. PRD); tampilan di Doc ikut berubah saat elemen ini diedit"
           onClick={() => {
             const doc = useDocStore.getState().currentId
             if (!doc) return
             navigator.clipboard.writeText(embedSnippet({ doc, node: id })).then(() => toast('Kode embed disalin — tempel di Doc', 'success'), () => toast('Gagal menyalin', 'error'))
           }}
-        ><Blocks size={14} /></IconBtn>
+        ><Blocks size={14} /></IconBtn>}
         <IconBtn title="Duplikat" onClick={() => useDocStore.getState().duplicateNode(id)}><Copy size={14} /></IconBtn>
         <IconBtn title="Bawa ke depan" onClick={() => useDocStore.getState().bringToFront(id)}><ArrowUpToLine size={14} /></IconBtn>
         <IconBtn title="Hapus" danger onClick={() => useDocStore.getState().deleteSelected()}><Trash2 size={14} /></IconBtn>

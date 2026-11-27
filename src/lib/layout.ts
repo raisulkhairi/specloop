@@ -1,3 +1,4 @@
+import { besideTarget } from './comments'
 import dagre from '@dagrejs/dagre'
 import type { AppEdge, AppNode } from '../types'
 import { nodeSize } from './nodeFactory'
@@ -118,7 +119,9 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
 
   // node/container lepas disusun vertikal di sebelah kanan
   let y = minY
-  const loose = nodes.filter((n) => !placed.has(n.id) && n.type !== 'arrow' && !parents.has(n.id)) // panah bebas tidak dipindah
+  // panah bebas tidak dipindah; komentar yang menempel ke node diletakkan di sampingnya setelah layout
+  const pinned = (n: AppNode) => n.type === 'comment' && !!n.data.target && byId.has(n.data.target)
+  const loose = nodes.filter((n) => !placed.has(n.id) && n.type !== 'arrow' && !parents.has(n.id) && !pinned(n))
   for (const n of loose) {
     placed.set(n.id, { x: maxX + (inGraph.size ? 80 : 0), y })
     y += nodeSize(n).height + 40
@@ -135,5 +138,19 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
     if (!p || rigid.has(n.id)) return n
     return { ...n, position: { x: p.x, y: p.y }, ...(p.width !== undefined ? { width: p.width, height: p.height } : {}) } as AppNode
   })
-  return shiftWithDescendants(laid, rigid)
+  return placeComments(shiftWithDescendants(laid, rigid))
+}
+
+/** Komentar yang menempel ke node dipindah ke samping node itu (berurutan bila satu node punya beberapa). */
+function placeComments(nodes: AppNode[]): AppNode[] {
+  const out = [...nodes]
+  for (let i = 0; i < out.length; i++) {
+    const c = out[i]
+    if (c.type !== 'comment' || !c.data.target) continue
+    const t = out.find((n) => n.id === c.data.target)
+    if (!t) continue
+    // hanya komentar sebelumnya yang sudah ditempatkan ulang yang dipakai sebagai acuan tumpukan
+    out[i] = { ...c, position: besideTarget(t, out.slice(0, i), c.id) }
+  }
+  return out
 }

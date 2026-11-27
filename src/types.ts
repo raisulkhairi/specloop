@@ -1,5 +1,4 @@
 import type { Edge, Node } from '@xyflow/react'
-import type Anthropic from '@anthropic-ai/sdk'
 
 import type { ShapeKind } from '../shared/shapeKinds'
 import type { SequenceData } from '../shared/sequence'
@@ -12,6 +11,10 @@ export type ShapeData = { shape: ShapeKind; label: string; color: string }
 export type CodeData = { title: string; code: string; language: Lang; color: string }
 export type TextData = { text: string; color: string; fontSize: number }
 export type StickyData = { text: string; color: string }
+/** Satu pesan di thread komentar; `editedAt` = waktu terakhir diedit (hanya pesan user yang bisa diedit/dihapus). */
+export type CommentMsg = { id: string; text: string; at: number; editedAt?: number }
+/** Komentar: thread diskusi, opsional menempel ke node `target` (garis penunjuk ke node itu). */
+export type CommentData = { target?: string; resolved: boolean; thread: CommentMsg[] }
 export type ImageData = { imageId: string; name: string; radius: number }
 /** Frame/grup: kotak berjudul; `members` = id node anggota langsung (boleh frame lain → bersarang). */
 export type FrameData = { title: string; color: string; members: string[] }
@@ -47,17 +50,15 @@ export type SwimlaneNodeT = Node<SwimlaneData, 'swimlane'>
 export type TableNodeT = Node<TableData, 'table'>
 export type TreeNodeT = Node<TreeData, 'tree'>
 export type ApiNodeT = Node<ApiData, 'api'>
-export type AppNode = ShapeNodeT | CodeNodeT | TextNodeT | StickyNodeT | ImageNodeT | ArrowNodeT | SequenceNodeT | FrameNodeT | SwimlaneNodeT | TableNodeT | TreeNodeT | ApiNodeT
+export type CommentNodeT = Node<CommentData, 'comment'>
+export type AppNode = ShapeNodeT | CodeNodeT | TextNodeT | StickyNodeT | ImageNodeT | ArrowNodeT | SequenceNodeT | FrameNodeT | SwimlaneNodeT | TableNodeT | TreeNodeT | ApiNodeT | CommentNodeT
 /** Relasi ERD pada edge: kardinalitas + (opsional) kolom yang dihubungkan (FK → PK). */
 export type RelationData = { relation?: Cardinality; sourceColumn?: string; targetColumn?: string; optional?: boolean }
-export type AppEdge = Edge<Partial<EdgeStyle> & RelationData>
-
-export type ToolActivity = { id: string; name: string; summary: string; ok: boolean | null }
-export type ChatItem =
-  | { id: string; role: 'user'; text: string; images?: string[] }
-  | { id: string; role: 'assistant'; text: string; thinking: string; tools: ToolActivity[]; error?: string; done: boolean }
-
-export type ChatState = { api: Anthropic.Beta.BetaMessageParam[]; items: ChatItem[] }
+/** Panah yang menempel ke satu response API contract (id response); ujungnya di baris status response itu. */
+export type ResponsePortData = { sourceResponse?: string; targetResponse?: string }
+/** Titik belok garis siku yang digeser manual oleh user (koordinat kanvas, tanpa titik ujung). */
+export type RouteData = { waypoints?: { x: number; y: number }[] }
+export type AppEdge = Edge<Partial<EdgeStyle> & RelationData & ResponsePortData & RouteData>
 
 /** `canvas` = desain di editor kanvas; `text` = dokumen tulisan (markdown). Dokumen lama tanpa `kind` = canvas. */
 export type DocKind = 'canvas' | 'text'
