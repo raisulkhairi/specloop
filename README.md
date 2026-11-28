@@ -6,22 +6,18 @@ Semua isi disimpan sebagai file di folder **`.syntext/`** di project Anda. Claud
 
 ## Memakai di project Anda
 
-Yang perlu disimpan di project hanya **skill `syntext`**. Pasang dari folder project dengan [skills CLI](https://github.com/vercel-labs/skills):
+Yang perlu disimpan di project hanya **skill `syntext`**. Pasang dari folder project:
 
 ```bash
-npx skills add raisulkhairi/canva-flow --skill syntext -a claude-code
+npx syntext
 ```
 
-- Tambah `-g` untuk memasang sekali untuk semua project (`~/.claude/skills/`).
-- Pin versi tertentu: `npx skills add raisulkhairi/canva-flow@v0.1.1 --skill syntext -a claude-code`.
-- Update: `npx skills update syntext`. Skill memasang app dengan versi yang sama dengannya, jadi update skill = update Syntext.
+Installer menanyakan apakah skill dipasang untuk project ini (`./.claude/skills/`) atau semua project (`~/.claude/skills/`), lalu langsung menyiapkan app-nya sehingga permintaan pertama ke Claude tidak perlu menunggu build. Opsi: `-p` (project), `-g` (global), `-y` (tanpa pertanyaan), `--no-setup` (lewati penyiapan app). Untuk update, jalankan `npx syntext@latest` lagi.
 
-Tanpa npx:
+Cara lain:
 
-```bash
-git clone --depth 1 https://github.com/raisulkhairi/canva-flow.git /tmp/syntext-skill
-mkdir -p .claude/skills && cp -r /tmp/syntext-skill/skills/syntext .claude/skills/ && rm -rf /tmp/syntext-skill
-```
+- [skills CLI](https://github.com/vercel-labs/skills): `npx skills add raisulkhairi/canva-flow --skill syntext -a claude-code` (tambah `-g` untuk global).
+- Manual: salin folder `skills/syntext/` dari repo ini ke `.claude/skills/`.
 
 **Kebutuhan:** Claude Code, git, Node.js 20+ (22.20+ untuk `npx skills`), dan shell bash. Diuji di Linux; macOS seharusnya jalan; Windows lewat WSL.
 
@@ -86,8 +82,9 @@ Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile
 
 ## Rilis
 
-1. Naikkan `version` di `package.json` dan `VERSION` di `skills/syntext/scripts/syntext.sh` ke angka yang sama.
+1. Naikkan versi ke angka yang sama di tiga tempat: `package.json`, `cli/package.json`, dan `VERSION` di `skills/syntext/scripts/syntext.sh` (dijaga tes `cli/install.test.mjs`).
 2. Commit, lalu `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+3. Terbitkan installer: `cd cli && npm publish`. Skill ikut dibundel otomatis saat `npm pack`/`publish`.
 
 ## Lisensi
 
