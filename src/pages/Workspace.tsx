@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FilePlus2, Loader2, PanelLeftOpen, PenTool } from 'lucide-react'
 import { useDocStore } from '../store/useDocStore'
-import { onFileEvent, useFiles } from '../store/useFiles'
+import { anyDirty, flushAll, onFileEvent, useFiles } from '../store/useFiles'
+import { ConflictBanner } from '../components/ConflictBanner'
 import { usePresentation } from '../store/usePresentation'
 import { ProjectTree, createFile } from '../components/ProjectTree'
 import { Editor } from './Editor'
@@ -51,6 +52,18 @@ export function Workspace({ path, onOpen }: Props) {
     if (v !== undefined) void st.applyExternal(v)
   }), [path, onOpen])
 
+  // tab ditutup / di-refresh dengan edit yang belum tersimpan → simpan sekarang dan minta konfirmasi browser
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => {
+      const dirty = anyDirty() || useDocStore.getState().isDirty()
+      if (!dirty) return
+      void flushAll(); void useDocStore.getState().saveCurrent()
+      e.preventDefault()
+    }
+    window.addEventListener('beforeunload', onUnload)
+    return () => window.removeEventListener('beforeunload', onUnload)
+  }, [])
+
   // "Buka di Editor" dari embed di Doc: buka file kanvasnya lalu sorot elemennya
   const openEmbed = useCallback((p: string, nodeId?: string) => {
     useFocusRequest.setState({ nodeId: nodeId ?? null })
@@ -85,8 +98,11 @@ export function Workspace({ path, onOpen }: Props) {
             <button onClick={() => setTreeOpen(true)} title="Tampilkan explorer" aria-label="Tampilkan explorer" className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-card hover:text-ink"><PanelLeftOpen size={15} /></button>
           </div>
         ))}
-      <div className="min-w-0 flex-1">
-        <EmbedNav.Provider value={openEmbed}>{content}</EmbedNav.Provider>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {path && kind && <ConflictBanner path={path} />}
+        <div className="min-h-0 flex-1">
+          <EmbedNav.Provider value={openEmbed}>{content}</EmbedNav.Provider>
+        </div>
       </div>
     </div>
   )

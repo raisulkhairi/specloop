@@ -20,7 +20,7 @@ Syntext menampilkan file di folder `.syntext/` (di root project) sebagai kanvas 
    Skrip ini membutuhkan git dan Node.js 20+, lalu meng-clone Syntext ke `~/.syntext/app`. Bila gagal, sampaikan pesan error-nya ke developer.
 2. **Jalankan server** untuk project ini:
    `bash S start "$PWD"`
-   Skrip mencetak URL, misalnya `http://localhost:8787`. Server yang sudah berjalan untuk project ini dipakai ulang.
+   Skrip mencetak URL, misalnya `http://localhost:8787`. Server yang sudah berjalan untuk project ini dipakai ulang, dan port yang sama dipakai lagi setelah restart. Bila skrip memberi tahu portnya berubah, link lama tidak berlaku lagi: beri developer link baru.
 3. **Tulis atau ubah file** di `.syntext/` mengikuti reference. Kelompokkan dalam folder, misalnya:
    - `flows/` untuk flowchart,
    - `api/` untuk API contract,
@@ -28,7 +28,8 @@ Syntext menampilkan file di folder `.syntext/` (di root project) sebagai kanvas 
    - `docs/` untuk PRD.
 4. **Periksa:**
    `bash S check "$PWD"`
-   Perbaiki semua error (✗). Warning (⚠) berarti ada bagian yang diperbaiki atau dibuang otomatis; perbaiki juga bila itu bukan maksudmu.
+   Perbaiki semua error (✗), termasuk konten Doc yang tidak didukung editor (akan hilang begitu developer mengedit Doc). Warning (⚠) berarti ada bagian yang diperbaiki atau dibuang otomatis; perbaiki juga bila itu bukan maksudmu.
+   `check` juga mencatat isi file saat ini sebagai sudah kamu baca, jadi tulisanmu sendiri tidak muncul di `feedback`.
 5. **Beri developer link langsung** ke filenya: `<URL>/#/f/<path>`, misalnya `http://localhost:8787/#/f/flows/checkout.canvas.json`. Spasi di path ditulis `%20`. Minta developer memeriksa dan memberi komentar di browser.
 
 ## Aturan aman saat mengedit
@@ -41,13 +42,20 @@ Syntext menampilkan file di folder `.syntext/` (di root project) sebagai kanvas 
 
 ## Membaca feedback dari browser
 
-Bila developer berkata "cek komentar saya di Syntext" atau "sudah saya ubah di Syntext":
-- baca file kanvas terkait,
-- cari node `comment` (teksnya di `data.thread[].text`; `data.target` adalah node yang dikomentari),
-- lihat perubahan pada Doc,
-- `git diff .syntext/` menunjukkan apa saja yang diubah sejak commit terakhir.
+Bila developer berkata "cek komentar saya di Syntext" atau "sudah saya ubah di Syntext", jalankan:
+`bash S feedback "$PWD"`
+
+Hasilnya:
+- **komentar terbuka** di semua kanvas: id komentar, elemen yang dikomentari, dan isi thread-nya,
+- **file yang diubah developer** sejak terakhir kamu menjalankan `check` atau `feedback`, lengkap dengan diff per baris.
+
+Lalu:
+- kerjakan permintaan di komentar, dan baca ulang file sebelum mengubahnya;
+- setelah sebuah komentar ditangani, tambahkan balasan ke `data.thread` (`{ "id": "m<n>", "text": "…", "at": <epoch ms> }`) dan set `"resolved": true`, supaya komentar itu hilang dari daftar terbuka;
+- `git diff .syntext/` tetap berguna untuk melihat semua perubahan sejak commit terakhir.
 
 ## Perintah lain
 
 - `bash S stop "$PWD"`: hentikan server project ini.
+- `bash S feedback "$PWD"`: komentar terbuka dan perubahan dari developer (lihat di atas).
 - `SYNTEXT_REPO=<url atau path>`: ganti sumber clone, misalnya untuk menguji versi lokal.

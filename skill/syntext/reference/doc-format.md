@@ -65,4 +65,4 @@ Path di link di-encode per segmen; spasi ditulis `%20`. Jangan menulis `http://l
 - Definisi link referensi `[x]: url`
 - HTML di luar potongan di atas
 
-Bila Doc berisi salah satunya, browser menampilkan peringatan dan meminta konfirmasi sebelum menyimpan. Hindari konten-konten tersebut. Untuk gambar, minta developer menempelkannya ke kanvas lalu embed node gambarnya.
+`check` menandai konten ini sebagai error. Bila tetap ada, browser menampilkan peringatan dan meminta konfirmasi sebelum menyimpan. Hindari konten-konten tersebut. Untuk gambar, minta developer menempelkannya ke kanvas lalu embed node gambarnya.

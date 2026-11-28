@@ -1,6 +1,7 @@
 /**
  * `npm run check -- --dir <project>/.syntext`: periksa semua file Syntext seperti saat dibuka di browser.
- * Error (exit 1): JSON rusak, embed ke file/elemen yang tidak ada. Warning: perbaikan normalisasi, isi Doc tak didukung.
+ * Error (exit 1): JSON rusak, embed ke file/elemen yang tidak ada, isi Doc yang hilang bila developer mengedit Doc.
+ * Warning: perbaikan normalisasi. Keadaan file sesudahnya dicatat sebagai sudah dibaca Claude (lihat feedback.ts).
  */
 import { fileURLToPath } from 'node:url'
 import { createFileStore } from '../server/files.ts'
@@ -9,6 +10,7 @@ import { normalizeCanvas, parseCanvasText } from '../src/lib/canvasFile.ts'
 import { detectUnsupported } from '../src/lib/docMarkdown.ts'
 import { findEmbeds } from '../src/lib/embed.ts'
 import { displayName } from '../shared/fileApi.ts'
+import { markSeen } from './feedback.ts'
 
 export type Finding = { path: string; level: 'error' | 'warning'; message: string }
 
@@ -31,7 +33,7 @@ export async function checkDir(dir: string): Promise<Finding[]> {
       if (!nodeIds.has(e.doc)) out.push({ path: f.path, level: 'error', message: `Embed ke file yang tidak ada: ${e.doc}` })
       else if (e.node && nodeIds.get(e.doc) && !nodeIds.get(e.doc)!.has(e.node)) out.push({ path: f.path, level: 'error', message: `Embed ke elemen "${e.node}" yang tidak ada di ${e.doc}` })
     }
-    for (const u of detectUnsupported(md)) out.push({ path: f.path, level: 'warning', message: `baris ${u.line}: ${u.kind} tidak didukung editor (${u.snippet})` })
+    for (const u of detectUnsupported(md)) out.push({ path: f.path, level: 'error', message: `baris ${u.line}: ${u.kind} tidak didukung editor dan akan hilang bila developer mengedit Doc ini (${u.snippet})` })
   }
   return out
 }
@@ -47,6 +49,7 @@ async function main() {
   }
   const errors = findings.filter((x) => x.level === 'error').length
   console.log(`\n${files.length} file diperiksa · ${errors} error · ${findings.length - errors} warning`)
+  await markSeen(dir)
   process.exit(errors ? 1 : 0)
 }
 

@@ -10,14 +10,14 @@ import { CharacterCount, Placeholder } from '@tiptap/extensions'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { toastOffline, useDocStore } from '../store/useDocStore'
-import { onFileEvent, registerFlush, useFiles } from '../store/useFiles'
+import { onFileEvent, registerDirty, registerFlush, useFiles } from '../store/useFiles'
+import { reportConflict, useConflict } from '../store/useConflict'
 import { Logo } from '../components/Logo'
-import { toast } from '../components/Toast'
 import { moveItem } from '../components/ProjectTree'
 import { readFile, writeFile } from '../lib/api'
 import { confirmDialog } from '../lib/dialog'
 import { detectUnsupported, docWriteText, htmlToMarkdown, markdownToHtml, type Unsupported } from '../lib/docMarkdown'
-import { conflictMessage, copyText, decideOnExternalChange, EditTracker, externalVersion } from '../lib/sync'
+import { decideOnExternalChange, EditTracker, externalVersion } from '../lib/sync'
 import { parentOf, renamedPath, validName } from '../lib/pathTree'
 import { displayName } from '../../shared/fileApi'
 import { cleanPastedHtml } from '../lib/pasteClean'
@@ -124,10 +124,8 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
     s.baseline = currentMd()
   }, [editor, path, currentMd])
 
-  const discardLocal = useCallback(async () => {
-    await copyText(currentMd())
-    toast(conflictMessage('doc'), 'error')
-  }, [currentMd])
+  // versi disk menang; edit developer disimpan di banner bentrok supaya bisa dipakai lagi
+  const discardLocal = useCallback(() => reportConflict({ path, kind: 'doc', mine: currentMd() }), [path, currentMd])
 
   const unsupportedRef = useRef(unsupported)
   useEffect(() => { unsupportedRef.current = unsupported }, [unsupported])
@@ -167,7 +165,9 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
   useEffect(() => {
     if (!editor) return
     const timer: { id?: ReturnType<typeof setTimeout> } = {}
-    const onUpdate = () => {
+    const onUpdate = ({ transaction }: { transaction: import('@tiptap/pm/state').Transaction }) => {
+      // Tiptap juga mengirim update tanpa perubahan isi (mis. saat Doc baru dibuka) → bukan edit
+      if (!transaction.docChanged) return
       sync.current.edits.edit()
       if (!sync.current.blocked) setSaveState('dirty')
       clearTimeout(timer.id)
@@ -175,7 +175,8 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
     }
     editor.on('update', onUpdate)
     const unregister = registerFlush(() => { clearTimeout(timer.id); return save() })
-    return () => { editor.off('update', onUpdate); unregister(); clearTimeout(timer.id); void save() }
+    const unregisterDirty = registerDirty(() => sync.current.edits.dirty)
+    return () => { editor.off('update', onUpdate); unregister(); unregisterDirty(); clearTimeout(timer.id); void save() }
   }, [editor, save])
 
   // perubahan file dari luar (Claude, editor lain)
@@ -190,6 +191,11 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
       await reload()
     })()
   }), [path, discardLocal, reload])
+
+  // "Pakai edit saya" dari banner bentrok → isi file sudah diganti, muat ulang ke editor
+  useEffect(() => useConflict.subscribe((s, prev) => {
+    if (s.restored && s.restored !== prev.restored && s.restored.path === path) void reload()
+  }), [path, reload])
 
   const name = displayName(path)
   const [title, setTitle] = useState(name)

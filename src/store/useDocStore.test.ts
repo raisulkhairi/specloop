@@ -24,6 +24,7 @@ const clipboard: string[] = []
 Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async (t: string) => { clipboard.push(t) } } }, configurable: true })
 
 const { useDocStore } = await import('./useDocStore')
+const { useConflict, keepMine } = await import('./useConflict')
 const MIN = JSON.stringify({ nodes: [
   { id: 'a', type: 'shape', data: { shape: 'process', label: 'A' } },
   { id: 'c', type: 'comment', position: { x: 9000, y: 0 }, data: { target: 'a', text: 'jauh' } },
@@ -31,6 +32,7 @@ const MIN = JSON.stringify({ nodes: [
 
 beforeEach(() => {
   files.clear(); writes.length = 0; clipboard.length = 0
+  useConflict.setState({ current: null })
   useDocStore.setState({ currentId: null, nodes: [], edges: [], status: 'idle' })
 })
 
@@ -143,6 +145,18 @@ describe('applyExternal', () => {
     const a = st().nodes.find((n) => n.id === 'a')!
     expect(a.type === 'shape' && a.data.label).toBe('claude')
     expect(clipboard[0]).toContain('lokal')
+    expect(useConflict.getState().current).toEqual({ path: 'a.canvas.json', kind: 'canvas', mine: expect.stringContaining('lokal') })
+  })
+  it('keepMine → edit lokal menimpa versi disk dan dimuat ulang ke editor', async () => {
+    files.set('a.canvas.json', MIN)
+    await st().openDoc('a.canvas.json')
+    st().updateNodeData('a', { label: 'lokal' })
+    files.set('a.canvas.json', MIN.replace('"A"', '"claude"'))
+    await st().applyExternal(version(files.get('a.canvas.json')!))
+    expect(await keepMine()).toBe(true)
+    expect(files.get('a.canvas.json')).toContain('lokal')
+    expect(useConflict.getState().current).toBeNull()
+    await vi.waitFor(() => { const a = st().nodes.find((n) => n.id === 'a')!; expect(a.type === 'shape' && a.data.label).toBe('lokal') })
   })
   it('file rusak dari luar → status invalid, lalu pulih saat diperbaiki', async () => {
     files.set('a.canvas.json', MIN)

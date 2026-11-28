@@ -9,6 +9,7 @@ import type { AppEdge, AppNode } from '../types'
 import { getInfo, getTree, readFile, subscribe, type ServerInfo } from '../lib/api'
 import { normalizeCanvas, parseCanvasText } from '../lib/canvasFile'
 import { placeUnpositioned } from '../lib/layout'
+import { diffTrees } from '../lib/sync'
 
 export type CanvasCache = { nodes: AppNode[]; edges: AppEdge[]; version: string } | { error: string }
 
@@ -41,6 +42,14 @@ export async function flushAll(): Promise<void> {
   await Promise.all([...flushers].map((f) => f().catch(() => undefined)))
 }
 
+/** Pemeriksa edit yang belum tersimpan (Editor & Doc) — untuk peringatan saat tab ditutup. */
+const dirtyChecks = new Set<() => boolean>()
+export function registerDirty(fn: () => boolean): () => void {
+  dirtyChecks.add(fn)
+  return () => { dirtyChecks.delete(fn) }
+}
+export const anyDirty = () => [...dirtyChecks].some((f) => f())
+
 let unsubscribe: (() => void) | null = null
 const loading = new Set<string>()
 
@@ -68,7 +77,12 @@ export const useFiles = create<State>()((set, get) => ({
         set((s) => ({ canvases: Object.fromEntries(Object.entries(s.canvases).filter(([p]) => !affected(p, e))) }))
         void get().refreshTree().then(() => { for (const fn of listeners) fn(e) })
       },
-      () => { set({ canvases: {} }); void get().refreshTree() },
+      // koneksi putus (mis. server direstart): event yang terlewat direkonstruksi dari pohon lama vs baru
+      () => {
+        const prev = get().tree
+        set({ canvases: {} })
+        void get().refreshTree().then(() => { for (const e of diffTrees(prev, get().tree)) for (const fn of listeners) fn(e) })
+      },
     )
   },
 

@@ -37,3 +37,19 @@ describe('placeUnpositioned', () => {
     expect(out.find((n) => n.id === 'c')!.position.y).toBe(500)
   })
 })
+
+describe('placeUnpositioned — diagram besar', () => {
+  it('45 node bercabang tidak saling tumpang tindih', () => {
+    const ids = Array.from({ length: 45 }, (_, i) => `n${i}`)
+    const nodes = ids.map((id) => shape(id))
+    // pohon bercabang 3 + beberapa edge balik
+    const edges = ids.slice(1).map((id, i) => edge(ids[Math.floor(i / 3)], id)).concat([edge('n40', 'n2'), edge('n30', 'n1')])
+    const out = placeUnpositioned(nodes, edges, ids)
+    const boxes = out.map((n) => ({ ...n.position, ...nodeSize(n) }))
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j]
+      const overlap = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+      expect(overlap, `${out[i].id} vs ${out[j].id}`).toBe(false)
+    }
+  })
+})

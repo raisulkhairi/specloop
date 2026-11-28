@@ -4,6 +4,7 @@
 #   syntext.sh ensure              clone/update Syntext di ~/.syntext/app lalu install & build bila perlu
 #   syntext.sh start [root]        jalankan server untuk <root>/.syntext (pakai yang sudah jalan bila ada); cetak URL
 #   syntext.sh check [root]        periksa semua file di <root>/.syntext (JSON valid, embed, konten Doc)
+#   syntext.sh feedback [root]     komentar terbuka + perubahan dari developer sejak terakhir dibaca
 #   syntext.sh stop  [root]        hentikan server project ini
 #
 # Env opsional: SYNTEXT_REPO (URL/path repo, default GitHub), SYNTEXT_HOME (default ~/.syntext)
@@ -41,6 +42,7 @@ ensure() {
 }
 
 project_dir() { (cd "${1:-.}" && pwd) | sed 's#$#/.syntext#'; }
+dir_hash() { node -p 'require("crypto").createHash("sha1").update(process.argv[1]).digest("hex").slice(0, 10)' "$1"; }
 
 # port server yang sedang melayani folder ini, atau kosong
 running_port() {
@@ -62,12 +64,21 @@ start() {
   if [ -n "$port" ]; then echo "http://localhost:$port"; return; fi
   mkdir -p "$dir" "$HOME_DIR/logs"
   rm -f "$dir/.runtime.json"
-  log="$HOME_DIR/logs/$(node -p 'require("crypto").createHash("sha1").update(process.argv[1]).digest("hex").slice(0, 10)' "$dir").log"
-  nohup npm --prefix "$APP" start --silent -- --dir "$dir" >"$log" 2>&1 &
+  local id want
+  id=$(dir_hash "$dir")
+  log="$HOME_DIR/logs/$id.log"
+  # port terakhir project ini dipakai lagi, supaya link yang sudah dibagikan tetap jalan setelah restart
+  mkdir -p "$HOME_DIR/ports"
+  want=$(cat "$HOME_DIR/ports/$id" 2>/dev/null || echo 8787)
+  nohup npm --prefix "$APP" start --silent -- --dir "$dir" --port "$want" >"$log" 2>&1 &
   disown || true
   for _ in $(seq 1 60); do
     port=$(running_port "$dir")
-    if [ -n "$port" ]; then echo "http://localhost:$port"; return; fi
+    if [ -n "$port" ]; then
+      echo "$port" >"$HOME_DIR/ports/$id"
+      [ "$port" = "$want" ] || echo "syntext: port $want sedang dipakai, sekarang memakai $port (link lama dengan port $want tidak berlaku)" >&2
+      echo "http://localhost:$port"; return
+    fi
     sleep 0.25
   done
   die "server tidak menyala dalam 15 detik — lihat log: $log"
@@ -76,6 +87,11 @@ start() {
 check() {
   [ -d "$APP/node_modules" ] || ensure >/dev/null
   npm --prefix "$APP" run --silent check -- --dir "$(project_dir "${1:-.}")"
+}
+
+feedback() {
+  [ -d "$APP/node_modules" ] || ensure >/dev/null
+  npm --prefix "$APP" run --silent feedback -- --dir "$(project_dir "${1:-.}")"
 }
 
 stop() {
@@ -90,6 +106,7 @@ case "${1:-}" in
   ensure) ensure ;;
   start) start "${2:-.}" ;;
   check) check "${2:-.}" ;;
+  feedback) feedback "${2:-.}" ;;
   stop) stop "${2:-.}" ;;
-  *) die "pemakaian: syntext.sh ensure | start [root] | check [root] | stop [root]" ;;
+  *) die "pemakaian: syntext.sh ensure | start [root] | check [root] | feedback [root] | stop [root]" ;;
 esac

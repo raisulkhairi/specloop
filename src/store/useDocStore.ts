@@ -15,7 +15,8 @@ import { pruneRefs, removeNodes } from '../lib/integrity'
 import { followTargets } from '../lib/comments'
 import { normalizeCanvas, parseCanvasText, serializeCanvas } from '../lib/canvasFile'
 import { readFile, writeFile } from '../lib/api'
-import { conflictMessage, copyText, decideOnExternalChange } from '../lib/sync'
+import { decideOnExternalChange } from '../lib/sync'
+import { reportConflict } from './useConflict'
 import { displayName } from '../../shared/fileApi'
 import { toast } from '../components/Toast'
 
@@ -418,8 +419,8 @@ export function toastOffline(err: unknown) {
   toast(`Edit belum tersimpan: server Syntext tidak bisa dihubungi (${(err as Error).message}).`, 'error')
 }
 
-/** Versi disk menang: salin edit lokal ke clipboard dan beri tahu. */
+/** Versi disk menang: edit lokal disimpan di banner bentrok (dan clipboard) supaya developer bisa memakainya lagi. */
 async function discardLocal(text = currentText(useDocStore.getState())) {
-  await copyText(text)
-  toast(conflictMessage('canvas'), 'error')
+  const path = useDocStore.getState().currentId
+  if (path) await reportConflict({ path, kind: 'canvas', mine: text })
 }

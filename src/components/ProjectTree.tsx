@@ -7,6 +7,7 @@ import { serializeCanvas } from '../lib/canvasFile'
 import { childrenOf, joinPath, parentOf, renamedPath, uniqueChildPath, validName } from '../lib/pathTree'
 import { toast } from './Toast'
 import { confirmDialog } from '../lib/dialog'
+import { CommentsPanel } from './CommentsPanel'
 import type { TreeEntry } from '../../shared/fileApi'
 
 type Menu = { path: string; x: number; y: number }
@@ -188,6 +189,8 @@ export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: st
           </div>
         ) : renderLevel('', 0)}
       </div>
+
+      <CommentsPanel onOpen={onOpen} />
 
       {menu && menuEntry && (
         <div

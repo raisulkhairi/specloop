@@ -17,7 +17,7 @@ cp -r /tmp/syntext-skill/skill/syntext .claude/skills/ && rm -rf /tmp/syntext-sk
 Lalu minta Claude, misalnya: *"buatkan flow checkout dan PRD-nya di Syntext"*. Skill akan:
 
 1. meng-clone dan build Syntext sekali di `~/.syntext/app` (butuh git dan Node.js 20+),
-2. menjalankan server untuk project ini (`http://localhost:8787`, atau port bebas berikutnya),
+2. menjalankan server untuk project ini (`http://localhost:8787`, atau port bebas berikutnya; port yang sama dipakai lagi setelah restart),
 3. menulis file di `.syntext/`, memeriksanya, dan memberi Anda link ke file tersebut.
 
 Isi `.syntext/`:
@@ -30,7 +30,9 @@ Isi `.syntext/`:
 | `.history/` | 20 versi terakhir per file, untuk memulihkan edit yang tertimpa (tidak di-commit) |
 | `.runtime.json` | Port server yang sedang jalan (tidak di-commit) |
 
-Bila Claude mengubah file yang sedang Anda buka, tampilan langsung diperbarui. Bila Anda juga punya edit yang belum tersimpan, versi di disk yang menang; edit Anda disalin ke clipboard dan diberi tahu lewat notifikasi.
+Bila Claude mengubah file yang sedang Anda buka, tampilan langsung diperbarui. Bila Anda juga punya edit yang belum tersimpan, versi di disk yang tampil, dan banner di atas file menyimpan edit Anda: **Lihat perbedaan**, **Pakai edit saya** (menimpa file; versi yang ditimpa tetap ada di `.history/`), atau **Salin edit saya**. Menutup tab dengan edit yang belum tersimpan memunculkan konfirmasi browser.
+
+Untuk memberi feedback ke Claude, tambahkan komentar di kanvas. Panel **Komentar terbuka** di bawah Explorer mendaftar semua komentar yang belum selesai. Lalu minta Claude *"cek komentar saya di Syntext"*: skill menjalankan `feedback`, yang mencetak komentar terbuka dan diff file yang Anda ubah sejak Claude terakhir membaca.
 
 ## Mengembangkan Syntext
 

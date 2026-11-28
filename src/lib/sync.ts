@@ -2,7 +2,7 @@ import type { FileEvent, TreeEntry } from '../../shared/fileApi'
 
 /**
  * Aturan sinkronisasi file yang terbuka dengan disk. Versi di disk selalu menang: edit lokal yang
- * belum tersimpan dibuang, tetapi lebih dulu disalin ke clipboard supaya tidak hilang tanpa jejak.
+ * belum tersimpan tidak dibuang diam-diam: disimpan di banner bentrok (store/useConflict) dan clipboard.
  */
 export type ExternalDecision = 'ignore' | 'reload' | 'reload-discard'
 
@@ -10,10 +10,6 @@ export type ExternalDecision = 'ignore' | 'reload' | 'reload-discard'
 export function decideOnExternalChange(s: { dirty: boolean; baseVersion: string | null }, diskVersion: string | null): ExternalDecision {
   if (diskVersion !== null && diskVersion === s.baseVersion) return 'ignore'
   return s.dirty ? 'reload-discard' : 'reload'
-}
-
-export function conflictMessage(_kind: 'canvas' | 'doc'): string {
-  return 'File diubah dari luar. Edit terakhir Anda tidak tersimpan dan sudah disalin ke clipboard.'
 }
 
 /** Salin teks ke clipboard; gagal (mis. tab tidak fokus) tidak menghentikan pemuatan ulang. */
@@ -42,4 +38,17 @@ export class EditTracker {
   saved(mark: number) { this.savedAt = Math.max(this.savedAt, mark) }
   reset() { this.savedAt = this.edits }
   get dirty() { return this.edits !== this.savedAt }
+}
+
+/** Event yang terlewat selama koneksi SSE putus: bandingkan pohon sebelum dan sesudah tersambung ulang. */
+export function diffTrees(prev: TreeEntry[], next: TreeEntry[]): FileEvent[] {
+  const files = (t: TreeEntry[]) => new Map(t.filter((e) => e.kind !== 'folder').map((e) => [e.path, e.version]))
+  const a = files(prev), b = files(next)
+  const out: FileEvent[] = []
+  for (const [path, version] of b) {
+    if (!a.has(path)) out.push({ type: 'added', path, version })
+    else if (a.get(path) !== version) out.push({ type: 'changed', path, version })
+  }
+  for (const path of a.keys()) if (!b.has(path)) out.push({ type: 'removed', path })
+  return out.sort((x, y) => ['changed', 'added', 'removed'].indexOf(x.type) - ['changed', 'added', 'removed'].indexOf(y.type))
 }
