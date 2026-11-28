@@ -1,6 +1,6 @@
 # Resep
 
-Panduan menyusun isi yang sering diminta. Semua file ditulis di `.syntext/` di root project.
+Panduan menyusun isi yang sering diminta. Semua file ditulis di `.specloop/` di root project.
 
 ## Prinsip diagram yang baik
 
@@ -25,7 +25,7 @@ Panduan menyusun isi yang sering diminta. Semua file ditulis di `.syntext/` di r
 
 ```json
 {
-  "syntext": 1,
+  "specloop": 1,
   "name": "Checkout",
   "nodes": [
     { "id": "start", "type": "shape", "data": { "shape": "terminal", "label": "Keranjang" } },
@@ -132,7 +132,7 @@ Baca skema (migrasi SQL, Prisma, model ORM), lalu tulis `data/erd.canvas.json`:
 
 ```json
 {
-  "syntext": 1,
+  "specloop": 1,
   "name": "ERD",
   "nodes": [
     { "id": "tbl_users", "type": "table", "data": { "name": "users", "columns": [

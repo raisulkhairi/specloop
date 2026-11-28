@@ -62,7 +62,7 @@ function StatusPanel() {
   )
   return (
     <div className="grid h-full place-items-center p-6 text-center">
-      <div><p className="text-lg font-semibold text-ink/80">File tidak ditemukan</p><p className="mt-1 text-sm text-muted">{path} sudah dihapus atau dipindah dari luar Syntext.</p></div>
+      <div><p className="text-lg font-semibold text-ink/80">File tidak ditemukan</p><p className="mt-1 text-sm text-muted">{path} sudah dihapus atau dipindah dari luar Specloop.</p></div>
     </div>
   )
 }

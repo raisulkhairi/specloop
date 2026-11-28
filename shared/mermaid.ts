@@ -1,5 +1,5 @@
 /**
- * Parser Mermaid `flowchart` / `graph` → node shape + edge Syntext. Data murni tanpa React,
+ * Parser Mermaid `flowchart` / `graph` → node shape + edge Specloop. Data murni tanpa React,
  * dipakai paste di kanvas dan dialog Import.
  */
 import type { ShapeKind } from './shapeKinds.ts'
@@ -52,7 +52,7 @@ const BRACKETS: [string, string[], ShapeKind][] = [
   ['>', [']'], 'display'],
 ]
 
-/** Nama shape sintaks baru `A@{ shape: … }` → shape Syntext. */
+/** Nama shape sintaks baru `A@{ shape: … }` → shape Specloop. */
 const AT_SHAPES: Record<string, ShapeKind> = {}
 const alias = (shape: ShapeKind, names: string) => names.split(' ').forEach((n) => (AT_SHAPES[n] = shape))
 alias('process', 'rect proc process rectangle rounded event notch-rect card notched-rectangle div-rect div-proc divided-rectangle divided-process lin-rect lin-proc lined-rectangle lined-process win-pane internal-storage window-pane bolt com-link lightning-bolt')

@@ -2,7 +2,7 @@ import { uid } from './id'
 import { assetUrl, putAsset } from './api'
 
 /**
- * Gambar disimpan sebagai file di `.syntext/assets/<id>`, dengan id = nama file berekstensi
+ * Gambar disimpan sebagai file di `.specloop/assets/<id>`, dengan id = nama file berekstensi
  * (mis. `img_k3j2a1.webp`). Node gambar menyimpan id itu di `data.imageId`.
  */
 export type ImageMeta = { id: string; name: string; width: number; height: number; type: string; size: number }

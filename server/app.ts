@@ -1,4 +1,4 @@
-/** API HTTP untuk folder `.syntext/`: pohon file, isi file (versi + 409), operasi Explorer, gambar, dan SSE. */
+/** API HTTP untuk folder `.specloop/`: pohon file, isi file (versi + 409), operasi Explorer, gambar, dan SSE. */
 import express, { type NextFunction, type Request, type Response } from 'express'
 import type { FileEvent } from '../shared/fileApi.ts'
 import type { FileStore } from './files.ts'

@@ -7,7 +7,7 @@ import { TEMPLATES } from '../templates'
 import type { AppNode } from '../types'
 
 const MIN = {
-  syntext: 1, name: 'Login', nodes: [
+  specloop: 1, name: 'Login', nodes: [
     { id: 'start', type: 'shape', data: { shape: 'terminal', label: 'Start' } },
     { id: 'valid', type: 'shape', data: { shape: 'decision', label: 'Valid?' } },
   ], edges: [{ id: 'e1', source: 'start', target: 'valid' }],
@@ -117,7 +117,7 @@ describe('serializeCanvas', () => {
     const placed = c.nodes.map((n, i) => ({ ...n, position: { x: i * 10.4, y: 0 } }))
     const out = JSON.parse(serializeCanvas({ ...c, nodes: placed }))
     expect(out).toEqual({
-      syntext: 1, name: 'Login',
+      specloop: 1, name: 'Login',
       nodes: [
         { id: 'start', type: 'shape', position: { x: 0, y: 0 }, data: { shape: 'terminal', label: 'Start' } },
         { id: 'valid', type: 'shape', position: { x: 10, y: 0 }, data: { shape: 'decision', label: 'Valid?' } },

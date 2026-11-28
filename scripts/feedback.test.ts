@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { collectFeedback, formatFeedback, markSeen } from './feedback'
 
 let dir: string
-beforeEach(async () => { dir = join(await mkdtemp(join(tmpdir(), 'syntext-fb-')), '.syntext'); await mkdir(join(dir, 'flows'), { recursive: true }) })
+beforeEach(async () => { dir = join(await mkdtemp(join(tmpdir(), 'specloop-fb-')), '.specloop'); await mkdir(join(dir, 'flows'), { recursive: true }) })
 afterEach(async () => { await rm(join(dir, '..'), { recursive: true, force: true }) })
 
 const canvas = (comments: { id: string; target?: string; text: string; resolved?: boolean }[]) => JSON.stringify({

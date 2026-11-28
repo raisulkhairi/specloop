@@ -1,5 +1,5 @@
 /**
- * Server Syntext untuk satu project: `npm start -- --dir <project>/.syntext [--port 8787]`.
+ * Server Specloop untuk satu project: `npm start -- --dir <project>/.specloop [--port 8787]`.
  * Menyajikan UI (dist/) dan API file; hanya listen di 127.0.0.1.
  */
 import express from 'express'
@@ -32,7 +32,7 @@ if (existsSync(DIST)) {
 const { server, port: actual } = await listenFree(createServer(app), port)
 await writeRuntime(dir, actual)
 if (actual !== port) console.warn(`Port ${port} sudah terpakai, memakai ${actual}.`)
-console.log(`Syntext → http://localhost:${actual}  (${dir})`)
+console.log(`Specloop → http://localhost:${actual}  (${dir})`)
 
 let stopping = false
 const stop = () => {

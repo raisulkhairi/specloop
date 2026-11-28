@@ -1,63 +1,65 @@
-# Syntext
+# Specloop
 
 Alat pribadi untuk developer yang membangun project dengan vibe coding: melihat secara visual apakah flow, PRD, API contract, ERD, dan design system yang dibuat Claude sudah sesuai. Berjalan di localhost, bukan untuk di-hosting.
 
-Semua isi disimpan sebagai file di folder **`.syntext/`** di project Anda. Claude menulis file itu; Anda membuka Syntext di browser untuk melihat dan mengedit; hasil edit tersimpan kembali ke file yang sama (ikut git).
+Semua isi disimpan sebagai file di folder **`.specloop/`** di project Anda. Claude menulis file itu; Anda membuka Specloop di browser untuk melihat dan mengedit; hasil edit tersimpan kembali ke file yang sama (ikut git).
 
 ## Memakai di project Anda
 
-Yang perlu disimpan di project hanya **skill `syntext`**. Pasang dari folder project:
+Yang perlu disimpan di project hanya **skill `specloop`**. Pasang dari folder project:
 
 ```bash
-npx syntext
+npx specloop
 ```
 
-Installer menanyakan apakah skill dipasang untuk project ini (`./.claude/skills/`) atau semua project (`~/.claude/skills/`), lalu langsung menyiapkan app-nya sehingga permintaan pertama ke Claude tidak perlu menunggu build. Opsi: `-p` (project), `-g` (global), `-y` (tanpa pertanyaan), `--no-setup` (lewati penyiapan app). Untuk update, jalankan `npx syntext@latest` lagi.
+Installer menanyakan apakah skill dipasang untuk project ini (`./.claude/skills/`) atau semua project (`~/.claude/skills/`), lalu langsung menyiapkan app-nya sehingga permintaan pertama ke Claude tidak perlu menunggu build. Opsi: `-p` (project), `-g` (global), `-y` (tanpa pertanyaan), `--no-setup` (lewati penyiapan app). Untuk update, jalankan `npx specloop@latest` lagi.
 
 Cara lain:
 
-- [skills CLI](https://github.com/vercel-labs/skills): `npx skills add raisulkhairi/canva-flow --skill syntext -a claude-code` (tambah `-g` untuk global).
-- Manual: salin folder `skills/syntext/` dari repo ini ke `.claude/skills/`.
+- [skills CLI](https://github.com/vercel-labs/skills): `npx skills add raisulkhairi/specloop --skill specloop -a claude-code` (tambah `-g` untuk global).
+- Manual: salin folder `skills/specloop/` dari repo ini ke `.claude/skills/`.
+
+*Dulu bernama Syntext.* Project lama dengan folder `.syntext/` dipindah otomatis ke `.specloop/` saat skill pertama kali dijalankan.
 
 **Kebutuhan:** Claude Code, git, Node.js 20+ (22.20+ untuk `npx skills`), dan shell bash. Diuji di Linux; macOS seharusnya jalan; Windows lewat WSL.
 
-Lalu minta Claude, misalnya: *"buatkan flow checkout dan PRD-nya di Syntext"*. Skill akan:
+Lalu minta Claude, misalnya: *"buatkan flow checkout dan PRD-nya di Specloop"*. Skill akan:
 
-1. meng-clone dan build Syntext sekali di `~/.syntext/app` (butuh git dan Node.js 20+),
+1. meng-clone dan build Specloop sekali di `~/.specloop/app` (butuh git dan Node.js 20+),
 2. menjalankan server untuk project ini (`http://localhost:8787`, atau port bebas berikutnya; port yang sama dipakai lagi setelah restart),
-3. menulis file di `.syntext/`, memeriksanya, dan memberi Anda link ke file tersebut.
+3. menulis file di `.specloop/`, memeriksanya, dan memberi Anda link ke file tersebut.
 
-Isi `.syntext/`:
+Isi `.specloop/`:
 
 | Path | Isi |
 | --- | --- |
-| `**/*.canvas.json` | Kanvas (flowchart, sequence, ERD, API contract, …). Format: `skills/syntext/reference/canvas-format.md` |
-| `**/*.md` | Doc (Markdown + embed kanvas). Format: `skills/syntext/reference/doc-format.md` |
+| `**/*.canvas.json` | Kanvas (flowchart, sequence, ERD, API contract, …). Format: `skills/specloop/reference/canvas-format.md` |
+| `**/*.md` | Doc (Markdown + embed kanvas). Format: `skills/specloop/reference/doc-format.md` |
 | `assets/` | Gambar yang ditempel di kanvas |
 | `.history/` | 20 versi terakhir per file, untuk memulihkan edit yang tertimpa (tidak di-commit) |
 | `.runtime.json` | Port server yang sedang jalan (tidak di-commit) |
 
 Bila Claude mengubah file yang sedang Anda buka, tampilan langsung diperbarui. Bila Anda juga punya edit yang belum tersimpan, versi di disk yang tampil, dan banner di atas file menyimpan edit Anda: **Lihat perbedaan**, **Pakai edit saya** (menimpa file; versi yang ditimpa tetap ada di `.history/`), atau **Salin edit saya**. Menutup tab dengan edit yang belum tersimpan memunculkan konfirmasi browser.
 
-Untuk memberi feedback ke Claude, tambahkan komentar di kanvas. Panel **Komentar terbuka** di bawah Explorer mendaftar semua komentar yang belum selesai. Lalu minta Claude *"cek komentar saya di Syntext"*: skill menjalankan `feedback`, yang mencetak komentar terbuka dan diff file yang Anda ubah sejak Claude terakhir membaca.
+Untuk memberi feedback ke Claude, tambahkan komentar di kanvas. Panel **Komentar terbuka** di bawah Explorer mendaftar semua komentar yang belum selesai. Lalu minta Claude *"cek komentar saya di Specloop"*: skill menjalankan `feedback`, yang mencetak komentar terbuka dan diff file yang Anda ubah sejak Claude terakhir membaca.
 
-## Mengembangkan Syntext
+## Mengembangkan Specloop
 
 ```bash
 npm install
-npm run dev        # web http://localhost:5173 + API untuk examples/.syntext
+npm run dev        # web http://localhost:5173 + API untuk examples/.specloop
 npm test           # unit test (Vitest)
 npm run typecheck
 
 # produksi untuk satu project
-npm run build && npm start -- --dir /path/ke/project/.syntext
-npm run check -- --dir /path/ke/project/.syntext   # periksa semua file
+npm run build && npm start -- --dir /path/ke/project/.specloop
+npm run check -- --dir /path/ke/project/.specloop   # periksa semua file
 ```
 
-Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile.ts` dan `src/lib/docMarkdown.ts`. Skill: `skills/syntext/`.
+Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile.ts` dan `src/lib/docMarkdown.ts`. Skill: `skills/specloop/`.
 
 ## Fitur
-- **Explorer**: pohon folder `.syntext/` di kiri (gaya VS Code). Folder di Explorer = folder di disk. Tambah folder, file **Editor** (`*.canvas.json`) dan **Doc** (`*.md`, rich text dengan toolbar format; disimpan sebagai Markdown) lewat tombol di header atau klik kanan / ⋯. Ganti nama, hapus, dan drag & drop memindahkan file di disk; embed dan link di file lain ikut diperbarui. URL `#/f/<path>`. Logika di `src/lib/pathTree.ts` dan `server/files.ts`
+- **Explorer**: pohon folder `.specloop/` di kiri (gaya VS Code). Folder di Explorer = folder di disk. Tambah folder, file **Editor** (`*.canvas.json`) dan **Doc** (`*.md`, rich text dengan toolbar format; disimpan sebagai Markdown) lewat tombol di header atau klik kanan / ⋯. Ganti nama, hapus, dan drag & drop memindahkan file di disk; embed dan link di file lain ikut diperbarui. URL `#/f/<path>`. Logika di `src/lib/pathTree.ts` dan `server/files.ts`
 - **Embed elemen di Doc** (PRD, spesifikasi, README): tombol **Embed** di toolbar Doc membuka pemilih elemen dari file Editor di project yang sama (API contract, ERD, struktur folder, sequence, swimlane, frame, code block, … atau seluruh kanvas) dengan pratinjau. Di Editor, pilih elemen → ikon *Salin kode embed* → tempel di Doc. Embed disimpan sebagai blok ```` ```embed ```` (`doc:` path file kanvas + `node:`) dan **tidak menyalin isi**: pratinjau Doc selalu merender versi terbaru, jadi perubahan di Editor langsung terlihat di Doc. API contract tampil sebagai kartu HTML (teks bisa disalin), elemen lain sebagai SVG vektor (renderer yang sama dengan Export). *Buka di Editor* membuka file sumber dan menyorot elemennya; embed yang elemennya terhapus ditandai *rusak* (juga dihitung di footer Doc). Logika di `src/lib/embed.ts`
 - Shape flowchart dasar: Start/End, Process, Decision, I/O. Bentuk lanjutan (Document, Database, Delay, dll.) tidak ditampilkan di UI, tapi tetap dirender untuk dokumen lama dan import Mermaid. Definisinya terpusat di `shared/shapeKinds.ts`
 - Garis & panah: siku/lurus/lengkung, solid/putus-putus, kepala panah ujung/dua arah/tanpa, warna, animasi aliran. Toolbar muncul saat panah diklik. Ada juga panah bebas yang ujungnya bisa ditarik ke dua shape untuk menyambungkannya
@@ -76,13 +78,13 @@ Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile
 - **Data selalu konsisten**: menghapus node (Delete atau tombol hapus) juga membuang id-nya dari daftar lajur swimlane, anggota frame, target komentar, dan panah yang menempel; container yang dihapus menyerahkan isinya ke container induk. Dokumen lama dibersihkan saat dibuka. Satu kali hapus = satu langkah undo. Logika di `src/lib/integrity.ts`
 - Undo/redo (Ctrl+Z / Ctrl+Y), copy/paste (Ctrl+C / Ctrl+V), duplikat (Ctrl+D), auto layout (dagre), minimap
 - **Gambar**: paste (Ctrl+V) screenshot/gambar, paste URL gambar, paste markup `<svg>` (mis. *Copy as SVG* dari Figma, ikon Lucide/Heroicons) atau data URL `data:image/…`. Format mengikuti clipboard: *Copy as SVG* → gambar vektor, *Copy as PNG* → PNG. Logika di `src/lib/pasteSvg.ts`. Bisa juga drag & drop file, atau tab **Uploads**. Gambar bisa di-resize (rasio terkunci), sudut membulat, ganti, download, dan disambung panah.
-- Template (dipilih saat kanvas kosong), autosave ke file (`.syntext/`; gambar di `.syntext/assets/`), export PNG/JSON (gambar ikut tertanam), import JSON (menjadi file kanvas baru)
+- Template (dipilih saat kanvas kosong), autosave ke file (`.specloop/`; gambar di `.specloop/assets/`), export PNG/JSON (gambar ikut tertanam), import JSON (menjadi file kanvas baru)
 - **Export SVG & PDF vektor**: setiap node digambar ulang sebagai SVG murni (tanpa `foreignObject`/CSS/`marker`) sehingga bisa dibuka & diedit di Figma, Illustrator, Inkscape; code block tetap ber-syntax highlight. PDF satu klik dengan font Inter & JetBrains Mono tersemat (teks bisa diseleksi). Opsi *Hanya yang dipilih* berlaku untuk PNG/SVG/PDF. Renderer di `src/lib/svgExport.ts`; font OFL di `public/fonts`
 - **Link elemen → rujuk di komentar**: tombol *Salin link elemen* (ikon 🔗) di toolbar elemen — atau di toolbar multi-seleksi untuk beberapa elemen sekaligus — menyalin URL `…/#/f/<path>?node=<id>`. Tempel (Ctrl+V) di balasan komentar → menjadi `@Label` (disimpan sebagai `@[Label](id)`) dan tampil sebagai chip yang bisa diklik (dicoret bila sudah dihapus). Link juga bisa dibuka langsung di browser untuk membuka file & menyorot elemennya. Link dari file lain tidak dikonversi. Logika di `src/lib/elementLink.ts` & `src/lib/mentions.ts`
 
 ## Rilis
 
-1. Naikkan versi ke angka yang sama di tiga tempat: `package.json`, `cli/package.json`, dan `VERSION` di `skills/syntext/scripts/syntext.sh` (dijaga tes `cli/install.test.mjs`).
+1. Naikkan versi ke angka yang sama di tiga tempat: `package.json`, `cli/package.json`, dan `VERSION` di `skills/specloop/scripts/specloop.sh` (dijaga tes `cli/install.test.mjs`).
 2. Commit, lalu `git tag vX.Y.Z && git push origin main vX.Y.Z`.
 3. Terbitkan installer: `cd cli && npm publish`. Skill ikut dibundel otomatis saat `npm pack`/`publish`.
 

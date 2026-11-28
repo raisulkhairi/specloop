@@ -1,5 +1,5 @@
 {
-  "syntext": 1,
+  "specloop": 1,
   "name": "Login",
   "nodes": [
     { "id": "start", "type": "shape", "data": { "shape": "terminal", "label": "Start" } },

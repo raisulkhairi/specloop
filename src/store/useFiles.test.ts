@@ -13,7 +13,7 @@ let reconnect: (() => void) | undefined
 
 vi.mock('../lib/api', () => ({
   readFile: vi.fn(async () => ({ content: MIN, version: 'v1' })),
-  getInfo: vi.fn(async () => ({ dir: '/x/.syntext', project: 'x', version: '0' })),
+  getInfo: vi.fn(async () => ({ dir: '/x/.specloop', project: 'x', version: '0' })),
   getTree: vi.fn(async () => tree),
   subscribe: vi.fn((_on: unknown, onReconnect: () => void) => { reconnect = onReconnect; return () => {} }),
 }))

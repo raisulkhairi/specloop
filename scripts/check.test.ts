@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { checkDir } from './check'
 
 let dir: string
-beforeEach(async () => { dir = join(await mkdtemp(join(tmpdir(), 'syntext-check-')), '.syntext'); await mkdir(join(dir, 'flows'), { recursive: true }) })
+beforeEach(async () => { dir = join(await mkdtemp(join(tmpdir(), 'specloop-check-')), '.specloop'); await mkdir(join(dir, 'flows'), { recursive: true }) })
 afterEach(async () => { await rm(join(dir, '..'), { recursive: true, force: true }) })
 
 describe('checkDir', () => {

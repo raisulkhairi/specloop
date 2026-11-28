@@ -1,5 +1,5 @@
 /**
- * Penyimpanan file `.syntext/`: semua path relatif terhadap root dan dijaga agar tidak keluar dari root.
+ * Penyimpanan file `.specloop/`: semua path relatif terhadap root dan dijaga agar tidak keluar dari root.
  * Penulisan atomik (file sementara + rename), cadangan versi sebelumnya ke `.history/`, versi = hash isi.
  */
 import { createHash, randomBytes } from 'node:crypto'
@@ -15,7 +15,7 @@ export class ExistsError extends Error { status = 409 }
 
 export const HISTORY_DIR = '.history'
 export const HISTORY_LIMIT = 20
-export const TMP_MARK = '.syntext-tmp-'
+export const TMP_MARK = '.specloop-tmp-'
 const ASSET_RE = /^[\w-][\w.-]*\.(png|jpe?g|gif|webp|svg|avif)$/i
 
 export type WriteResult = { version: string } | { conflict: { content: string | null; version: string | null } }
@@ -45,7 +45,7 @@ export function createFileStore(root: string) {
     let probe = abs
     while (!existsSync(probe) && probe !== root) probe = dirname(probe)
     const real = realpathSync(probe), base = realRoot()
-    if (real !== base && !real.startsWith(base + sep)) throw new PathError(`Path keluar dari folder .syntext: "${rel}"`)
+    if (real !== base && !real.startsWith(base + sep)) throw new PathError(`Path keluar dari folder .specloop: "${rel}"`)
     return abs
   }
 

@@ -7,11 +7,11 @@ import { join } from 'node:path'
 import { ensureDir, listenFree, parseArgs, removeRuntime, writeRuntime } from './boot.ts'
 
 describe('parseArgs', () => {
-  it('urutan dir: --dir, lalu SYNTEXT_DIR, lalu <cwd>/.syntext; relatif terhadap cwd', () => {
-    expect(parseArgs(['--dir', 'proj/.syntext'], { SYNTEXT_DIR: '/x' }, '/home/a')).toEqual({ dir: '/home/a/proj/.syntext', port: 8787 })
-    expect(parseArgs([], { SYNTEXT_DIR: 'y/.syntext' }, '/home/a').dir).toBe('/home/a/y/.syntext')
-    expect(parseArgs([], {}, '/home/a').dir).toBe('/home/a/.syntext')
-    expect(parseArgs(['--dir=/abs/.syntext'], {}, '/home/a').dir).toBe('/abs/.syntext')
+  it('urutan dir: --dir, lalu SPECLOOP_DIR, lalu <cwd>/.specloop; relatif terhadap cwd', () => {
+    expect(parseArgs(['--dir', 'proj/.specloop'], { SPECLOOP_DIR: '/x' }, '/home/a')).toEqual({ dir: '/home/a/proj/.specloop', port: 8787 })
+    expect(parseArgs([], { SPECLOOP_DIR: 'y/.specloop' }, '/home/a').dir).toBe('/home/a/y/.specloop')
+    expect(parseArgs([], {}, '/home/a').dir).toBe('/home/a/.specloop')
+    expect(parseArgs(['--dir=/abs/.specloop'], {}, '/home/a').dir).toBe('/abs/.specloop')
   })
   it('port: --port, lalu PORT, lalu 8787', () => {
     expect(parseArgs(['--port', '9000'], { PORT: '9100' }, '/').port).toBe(9000)
@@ -24,27 +24,27 @@ describe('ensureDir & runtime', () => {
   let base: string
   afterEach(async () => { await rm(base, { recursive: true, force: true }) })
   it('membuat folder dan .gitignore berisi tepat dua baris', async () => {
-    base = await mkdtemp(join(tmpdir(), 'syntext-boot-'))
-    const dir = join(base, 'proj/.syntext')
+    base = await mkdtemp(join(tmpdir(), 'specloop-boot-'))
+    const dir = join(base, 'proj/.specloop')
     await ensureDir(dir)
     expect(await readFile(join(dir, '.gitignore'), 'utf8')).toBe('.runtime.json\n.history/\n')
   })
   it('.gitignore yang sudah ada tidak ditimpa', async () => {
-    base = await mkdtemp(join(tmpdir(), 'syntext-boot-'))
-    await mkdir(join(base, '.syntext'))
-    await writeFile(join(base, '.syntext/.gitignore'), 'punya saya\n')
-    await ensureDir(join(base, '.syntext'))
-    expect(await readFile(join(base, '.syntext/.gitignore'), 'utf8')).toBe('punya saya\n')
+    base = await mkdtemp(join(tmpdir(), 'specloop-boot-'))
+    await mkdir(join(base, '.specloop'))
+    await writeFile(join(base, '.specloop/.gitignore'), 'punya saya\n')
+    await ensureDir(join(base, '.specloop'))
+    expect(await readFile(join(base, '.specloop/.gitignore'), 'utf8')).toBe('punya saya\n')
   })
   it('writeRuntime menulis { port, pid, dir }; removeRuntime menghapusnya', async () => {
-    base = await mkdtemp(join(tmpdir(), 'syntext-boot-'))
+    base = await mkdtemp(join(tmpdir(), 'specloop-boot-'))
     await writeRuntime(base, 8790)
     expect(JSON.parse(await readFile(join(base, '.runtime.json'), 'utf8'))).toEqual({ port: 8790, pid: process.pid, dir: base })
     removeRuntime(base)
     expect(existsSync(join(base, '.runtime.json'))).toBe(false)
   })
   it('removeRuntime tidak menghapus file milik server lain (pid berbeda)', async () => {
-    base = await mkdtemp(join(tmpdir(), 'syntext-boot-'))
+    base = await mkdtemp(join(tmpdir(), 'specloop-boot-'))
     await writeFile(join(base, '.runtime.json'), JSON.stringify({ port: 9000, pid: process.pid + 1, dir: base }))
     removeRuntime(base)
     expect(existsSync(join(base, '.runtime.json'))).toBe(true)

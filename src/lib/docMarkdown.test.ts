@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { detectUnsupported, docWriteText, embedHtml, htmlToMarkdown, markdownToHtml } from './docMarkdown'
-import prdMd from '../../examples/.syntext/prd-auth.md?raw'
-import designMd from '../../examples/.syntext/design-system.md?raw'
+import prdMd from '../../examples/.specloop/prd-auth.md?raw'
+import designMd from '../../examples/.specloop/design-system.md?raw'
 
 describe('markdownToHtml', () => {
   it('kosong tetap kosong', () => {
@@ -116,7 +116,7 @@ describe('docWriteText', () => {
   })
 })
 
-describe('file contoh examples/.syntext', () => {
+describe('file contoh examples/.specloop', () => {
   it.each([['prd-auth.md', prdMd], ['design-system.md', designMd]])('%s stabil lewat editor', (_name, md) => {
     expect(htmlToMarkdown(markdownToHtml(md))).toBe(md.trimEnd())
     expect(detectUnsupported(md)).toEqual([])

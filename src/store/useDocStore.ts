@@ -34,14 +34,14 @@ function snapshotOnce(snapshot: () => void) {
 
 type Snap = { nodes: AppNode[]; edges: AppEdge[] }
 const MAX_HISTORY = 100
-export const CLIPBOARD_MARKER = 'syntext:nodes'
+export const CLIPBOARD_MARKER = 'specloop:nodes'
 
 export const edgeDefaults = { type: 'floating' } as const
 
 export type CanvasStatus = 'idle' | 'loading' | 'ready' | 'invalid' | 'missing'
 
 type State = {
-  /** path file kanvas yang terbuka (relatif terhadap `.syntext/`) */
+  /** path file kanvas yang terbuka (relatif terhadap `.specloop/`) */
   currentId: string | null
   /** nama kanvas (field `name` di file) */
   name: string
@@ -416,7 +416,7 @@ let lastOfflineToast = 0
 export function toastOffline(err: unknown) {
   if (Date.now() - lastOfflineToast < 10_000) return
   lastOfflineToast = Date.now()
-  toast(`Edit belum tersimpan: server Syntext tidak bisa dihubungi (${(err as Error).message}).`, 'error')
+  toast(`Edit belum tersimpan: server Specloop tidak bisa dihubungi (${(err as Error).message}).`, 'error')
 }
 
 /** Versi disk menang: edit lokal disimpan di banner bentrok (dan clipboard) supaya developer bisa memakainya lagi. */

@@ -1,6 +1,6 @@
 # Format Doc (`*.md`)
 
-Doc adalah file Markdown GFM biasa di `.syntext/`. Isinya bisa dibaca di GitHub maupun editor lain.
+Doc adalah file Markdown GFM biasa di `.specloop/`. Isinya bisa dibaca di GitHub maupun editor lain.
 
 ## Yang didukung editor
 
@@ -46,7 +46,7 @@ node: api_login
 ```
 ````
 
-- `doc:` berisi path file kanvas, relatif terhadap `.syntext/`.
+- `doc:` berisi path file kanvas, relatif terhadap `.specloop/`.
 - `node:` berisi id elemen. Tanpa `node:`, yang ditampilkan seluruh kanvas.
 - Embed paling berguna untuk API contract, tabel ERD, sequence, dan flowchart.
 

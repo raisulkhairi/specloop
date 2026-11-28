@@ -6,11 +6,11 @@ export function installSkill(src, dest) {
   const existed = existsSync(dest)
   rmSync(dest, { recursive: true, force: true })
   cpSync(src, dest, { recursive: true })
-  chmodSync(join(dest, 'scripts/syntext.sh'), 0o755)
+  chmodSync(join(dest, 'scripts/specloop.sh'), 0o755)
   return existed ? 'updated' : 'installed'
 }
 
-export const skillDest = (scope, cwd, home) => join(scope === 'global' ? home : cwd, '.claude/skills/syntext')
+export const skillDest = (scope, cwd, home) => join(scope === 'global' ? home : cwd, '.claude/skills/specloop')
 
 export function parseArgs(argv) {
   const o = { scope: undefined, setup: true, yes: false, help: false }

@@ -1,6 +1,6 @@
 /**
- * Referensi antar file di `.syntext/`: embed (`doc: <path>` di blok ```embed) dan link `#/f/<path>`.
- * Path = path relatif terhadap `.syntext/` dengan pemisah `/`; di link setiap segmen di-encode.
+ * Referensi antar file di `.specloop/`: embed (`doc: <path>` di blok ```embed) dan link `#/f/<path>`.
+ * Path = path relatif terhadap `.specloop/` dengan pemisah `/`; di link setiap segmen di-encode.
  * Murni, dipakai browser (URL) dan server (rewrite saat rename/pindah).
  */
 

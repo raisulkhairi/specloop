@@ -56,7 +56,7 @@ export async function exportJson(name: string, nodes: AppNode[], edges: AppEdge[
     const b = await getImageBase64(n.data.imageId)
     if (b) images[n.data.imageId] = `data:${b.media_type};base64,${b.data}`
   }
-  const blob = new Blob([JSON.stringify({ app: 'syntext', version: 2, name, nodes, edges, images }, null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify({ app: 'specloop', version: 2, name, nodes, edges, images }, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   download(url, `${safe(name)}.json`)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -64,7 +64,7 @@ export async function exportJson(name: string, nodes: AppNode[], edges: AppEdge[
 
 export async function readJsonFile(file: File): Promise<{ name: string; nodes: AppNode[]; edges: AppEdge[] }> {
   const data = JSON.parse(await file.text())
-  if (!Array.isArray(data?.nodes) || !Array.isArray(data?.edges)) throw new Error('File bukan desain Syntext yang valid')
+  if (!Array.isArray(data?.nodes) || !Array.isArray(data?.edges)) throw new Error('File bukan desain Specloop yang valid')
   const images = (data.images ?? {}) as Record<string, string>
   const ids = new Map<string, string>()
   for (const [id, dataUrl] of Object.entries(images)) {

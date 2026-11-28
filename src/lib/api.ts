@@ -1,4 +1,4 @@
-/** Klien API server Syntext (lihat server/app.ts). Semua path relatif terhadap `.syntext/`. */
+/** Klien API server Specloop (lihat server/app.ts). Semua path relatif terhadap `.specloop/`. */
 import type { FileEvent, TreeEntry } from '../../shared/fileApi'
 
 export type ServerInfo = { dir: string; project: string; version: string }
