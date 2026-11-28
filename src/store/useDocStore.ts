@@ -1,25 +1,23 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 import { addEdge, applyEdgeChanges, applyNodeChanges, type Connection, type EdgeChange, type NodeChange } from '@xyflow/react'
-import type { AppEdge, AppNode, Doc, EdgeStyle, Folder, Loc, Project, TreeData, ApiData } from '../types'
+import type { AppEdge, AppNode, EdgeStyle, TreeData, ApiData } from '../types'
 import { DEFAULT_EDGE_STYLE } from '../types'
 import { uid } from '../lib/id'
-import { TEMPLATES, type TemplateId } from '../templates'
 import { sequenceSize, type SequenceData } from '../../shared/sequence'
 import { groupNodes, isFrame, remapMembers, ungroup } from '../lib/frames'
 import { arrange, type ArrangeOp } from '../lib/align'
 import { tableSize, type TableData } from '../../shared/erd'
 import { RELATION_STYLE } from '../lib/erdCanvas'
 import { nodeSize } from '../lib/nodeFactory'
-import { adoptOrphans, canMoveFolder, descendantFolderIds } from '../lib/folders'
 import { treeSize } from '../lib/fileTree'
 import { apiSize, responseFromHandle } from '../lib/apiContract'
 import { pruneRefs, removeNodes } from '../lib/integrity'
-import { stripLegacyAi } from '../lib/legacy'
 import { followTargets } from '../lib/comments'
-
-// Rename Canva Flow → Syntext: salin data localStorage lama sekali agar dokumen tidak hilang
-const STORAGE_KEY = 'syntext'
+import { normalizeCanvas, parseCanvasText, serializeCanvas } from '../lib/canvasFile'
+import { readFile, writeFile } from '../lib/api'
+import { conflictMessage, copyText, decideOnExternalChange } from '../lib/sync'
+import { displayName } from '../../shared/fileApi'
+import { toast } from '../components/Toast'
 
 /**
  * React Flow memanggil onNodesChange & onEdgesChange berurutan untuk satu kali Delete;
@@ -32,11 +30,6 @@ function snapshotOnce(snapshot: () => void) {
   snapshotTaken = true
   queueMicrotask(() => { snapshotTaken = false })
 }
-const LEGACY_STORAGE_KEY = 'canva-flow'
-if (typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY) === null) {
-  const legacy = localStorage.getItem(LEGACY_STORAGE_KEY)
-  if (legacy !== null) localStorage.setItem(STORAGE_KEY, legacy)
-}
 
 type Snap = { nodes: AppNode[]; edges: AppEdge[] }
 const MAX_HISTORY = 100
@@ -44,11 +37,23 @@ export const CLIPBOARD_MARKER = 'syntext:nodes'
 
 export const edgeDefaults = { type: 'floating' } as const
 
+export type CanvasStatus = 'idle' | 'loading' | 'ready' | 'invalid' | 'missing'
+
 type State = {
-  docs: Record<string, Doc>
-  folders: Record<string, Folder>
-  projects: Record<string, Project>
+  /** path file kanvas yang terbuka (relatif terhadap `.syntext/`) */
   currentId: string | null
+  /** nama kanvas (field `name` di file) */
+  name: string
+  /** versi disk yang menjadi dasar edit; dikirim saat menyimpan (409 bila disk sudah berubah) */
+  baseVersion: string | null
+  /** teks file sesuai state terakhir yang sama dengan disk; berbeda = ada edit yang belum tersimpan */
+  savedText: string
+  status: CanvasStatus
+  invalid: { error: string; line: number; column: number } | null
+  /** perbaikan yang dilakukan normalisasi saat file dibuka */
+  warnings: string[]
+  /** node tanpa posisi di file → ditata otomatis setelah diukur */
+  needsLayout: string[]
   nodes: AppNode[]
   edges: AppEdge[]
   past: Snap[]
@@ -61,30 +66,17 @@ type State = {
   /** ubah panah bebas menjadi edge antara dua node (satu langkah undo diambil pemanggil) */
   convertArrowToEdge: (arrowId: string, source: string, target: string) => void
 
-  /** project baru, default berisi satu folder dengan satu file Editor di dalamnya */
-  createProject: (opts?: { name?: string; template?: TemplateId; docName?: string; /** tanpa file Editor default */ empty?: boolean }) => { projectId: string; folderId: string; docId: string }
-  renameProject: (id: string, name: string) => void
-  /** hapus project beserta semua folder & file di dalamnya */
-  deleteProject: (id: string) => void
-  createDoc: (template: TemplateId | undefined, name: string | undefined, loc: Loc) => string
-  /** dokumen tulisan (markdown) baru */
-  createTextDoc: (loc: Loc, name?: string) => string
-  /** simpan isi doc teks sebagai HTML editor */
-  updateTextDoc: (id: string, content: string) => void
-  moveDoc: (id: string, folderId: string | null) => void
-  createFolder: (name: string, loc: Loc) => string
-  renameFolder: (id: string, name: string) => void
-  /** pindahkan folder; ditolak bila target = dirinya / turunannya */
-  moveFolder: (id: string, parentId: string | null) => boolean
-  /** hapus folder beserta semua subfolder & file di dalamnya */
-  deleteFolder: (id: string) => void
-  openDoc: (id: string) => void
-  saveCurrent: () => void
-  closeDoc: () => void
-  deleteDoc: (id: string) => void
-  renameDoc: (id: string, name: string) => void
-  /** tanpa `loc`: masuk ke folder file yang sedang dibuka */
-  importDoc: (doc: Pick<Doc, 'name' | 'nodes' | 'edges'>, loc?: Loc) => string
+  /** muat file kanvas dari server; membuka tanpa edit tidak menulis apa pun */
+  openDoc: (path: string) => Promise<void>
+  /** tulis ke disk bila ada edit; 409 → versi disk menang, edit lokal disalin ke clipboard */
+  saveCurrent: () => Promise<void>
+  /** file yang terbuka berubah di disk (event SSE) */
+  applyExternal: (diskVersion: string | null) => Promise<void>
+  closeDoc: () => Promise<void>
+  renameCanvas: (name: string) => void
+  clearLayout: () => void
+  /** ada edit yang belum tersimpan */
+  isDirty: () => boolean
 
   snapshot: () => void
   undo: () => void
@@ -122,13 +114,21 @@ type State = {
 
 const clone = <T,>(v: T): T => structuredClone(v)
 
+let openToken = 0
+let saving: Promise<void> = Promise.resolve()
+
+const currentText = (s: Pick<State, 'name' | 'nodes' | 'edges'>) => serializeCanvas({ name: s.name, nodes: s.nodes, edges: s.edges })
+
 export const useDocStore = create<State>()(
-  persist(
     (set, get) => ({
-      docs: {},
-      folders: {},
-      projects: {},
       currentId: null,
+      name: '',
+      baseVersion: null,
+      savedText: '',
+      status: 'idle',
+      invalid: null,
+      warnings: [],
+      needsLayout: [],
       nodes: [],
       edges: [],
       past: [],
@@ -147,96 +147,36 @@ export const useDocStore = create<State>()(
         }
       }),
 
-      createProject: ({ name, template = 'blank', docName, empty } = {}) => {
-        const projectId = uid('prj'), now = Date.now()
-        const project: Project = { id: projectId, name: name?.trim() || 'Project tanpa judul', updatedAt: now }
-        set((s) => ({ projects: { ...s.projects, [projectId]: project } }))
-        const folderId = get().createFolder('Folder 1', { projectId, folderId: null })
-        const docId = empty ? '' : get().createDoc(template, docName, { projectId, folderId })
-        return { projectId, folderId, docId }
-      },
-      renameProject: (id, name) => set((s) => (s.projects[id] ? { projects: { ...s.projects, [id]: { ...s.projects[id], name, updatedAt: Date.now() } } } : {})),
-      deleteProject: (id) => set((s) => {
-        const projects = { ...s.projects }, folders = { ...s.folders }, docs = { ...s.docs }
-        delete projects[id]
-        for (const f of Object.values(s.folders)) if (f.projectId === id) delete folders[f.id]
-        for (const d of Object.values(s.docs)) if (d.projectId === id) delete docs[d.id]
-        return { projects, folders, docs }
-      }),
-      createDoc: (template = 'blank', name, { projectId, folderId }) => {
-        const t = TEMPLATES[template]
-        const id = uid('doc')
-        const doc: Doc = { id, kind: 'canvas', projectId, folderId, name: name?.trim() || t.docName, nodes: clone(t.nodes), edges: clone(t.edges), updatedAt: Date.now() }
-        set((s) => ({ docs: { ...s.docs, [id]: doc } }))
-        return id
-      },
-      createTextDoc: ({ projectId, folderId }, name) => {
-        const id = uid('doc')
-        const doc: Doc = { id, kind: 'text', projectId, folderId, name: name?.trim() || 'Dokumen tanpa judul', nodes: [], edges: [], content: '', format: 'html', updatedAt: Date.now() }
-        set((s) => ({ docs: { ...s.docs, [id]: doc } }))
-        return id
-      },
-      updateTextDoc: (id, content) => set((s) => (s.docs[id] ? { docs: { ...s.docs, [id]: { ...s.docs[id], content, format: 'html', updatedAt: Date.now() } } } : {})),
-      moveDoc: (id, folderId) => set((s) => (s.docs[id] ? { docs: { ...s.docs, [id]: { ...s.docs[id], folderId } } } : {})),
-      createFolder: (name, { projectId, folderId }) => {
-        const id = uid('fld')
-        set((s) => ({ folders: { ...s.folders, [id]: { id, name: name.trim() || 'Folder baru', projectId, parentId: folderId, updatedAt: Date.now() } } }))
-        return id
-      },
-      renameFolder: (id, name) => set((s) => (s.folders[id] ? { folders: { ...s.folders, [id]: { ...s.folders[id], name, updatedAt: Date.now() } } } : {})),
-      moveFolder: (id, parentId) => {
-        const { folders } = get()
-        if (!canMoveFolder(folders, id, parentId)) return false
-        if (parentId && folders[parentId].projectId !== folders[id].projectId) return false
-        set((s) => ({ folders: { ...s.folders, [id]: { ...s.folders[id], parentId, updatedAt: Date.now() } } }))
-        return true
-      },
-      deleteFolder: (id) => set((s) => {
-        const gone = descendantFolderIds(s.folders, id)
-        const folders = { ...s.folders }, docs = { ...s.docs }
-        for (const fid of gone) delete folders[fid]
-        for (const d of Object.values(s.docs)) {
-          if (d.folderId && gone.has(d.folderId)) delete docs[d.id]
-        }
-        return { folders, docs }
-      }),
-      importDoc: ({ name, nodes, edges }, loc) => {
-        const cur = get().currentId ? get().docs[get().currentId!] : undefined
-        const where = loc ?? (cur?.projectId ? { projectId: cur.projectId, folderId: cur.folderId ?? null } : get().createProject({ name, empty: true }))
-        const id = uid('doc')
-        set((s) => ({ docs: { ...s.docs, [id]: { id, kind: 'canvas', projectId: where.projectId, folderId: where.folderId, name, nodes, edges, updatedAt: Date.now() } } }))
-        return id
-      },
-      openDoc: (id) => {
-        const d = get().docs[id]
-        if (!d) return
-        // dokumen lama mungkin menyimpan id yang sudah tidak ada → dibersihkan saat dibuka
-        // (juga: komentar yang terlanjur jauh dari elemennya didekatkan, sisa fitur AI dibuang)
-        const r = pruneRefs(stripLegacyAi(clone(d.nodes)), clone(d.edges))
-        set({ currentId: id, nodes: followTargets(r.nodes, r.nodes), edges: r.edges, past: [], future: [] })
+      openDoc: async (path) => {
+        const token = ++openToken
+        set({ currentId: path, name: displayName(path), status: 'loading', nodes: [], edges: [], past: [], future: [], baseVersion: null, savedText: '', invalid: null, warnings: [], needsLayout: [] })
+        await loadFromDisk(path, token)
       },
       saveCurrent: () => {
-        const { currentId, docs, nodes, edges } = get()
-        if (!currentId || !docs[currentId]) return
-        // simpan tanpa state sementara (selected/dragging/measured) supaya ringkas
-        const strip = <T extends { selected?: boolean; dragging?: boolean }>(x: T) => {
-          const { selected: _s, dragging: _d, ...rest } = x
-          return rest as T
-        }
-        set({ docs: { ...docs, [currentId]: { ...docs[currentId], nodes: nodes.map(strip), edges: edges.map(strip), updatedAt: Date.now() } } })
+        // simpan berurutan: penyimpanan berikutnya menunggu yang sedang berjalan (baseVersion-nya bergantung)
+        saving = saving.then(saveNow, saveNow)
+        return saving
       },
-      closeDoc: () => {
-        get().saveCurrent()
-        set({ currentId: null, nodes: [], edges: [], past: [], future: [] })
+      applyExternal: async (diskVersion) => {
+        const s = get()
+        if (!s.currentId) return
+        await saving
+        const decision = decideOnExternalChange({ dirty: get().isDirty(), baseVersion: get().baseVersion }, diskVersion)
+        if (decision === 'ignore') return
+        if (decision === 'reload-discard') await discardLocal()
+        await loadFromDisk(s.currentId, openToken, true)
       },
-      deleteDoc: (id) => {
-        set((s) => {
-          const docs = { ...s.docs }
-          delete docs[id]
-          return { docs }
-        })
+      closeDoc: async () => {
+        await get().saveCurrent()
+        openToken++
+        set({ currentId: null, nodes: [], edges: [], past: [], future: [], status: 'idle', baseVersion: null, savedText: '', invalid: null, warnings: [], needsLayout: [] })
       },
-      renameDoc: (id, name) => set((s) => (s.docs[id] ? { docs: { ...s.docs, [id]: { ...s.docs[id], name, updatedAt: Date.now() } } } : {})),
+      renameCanvas: (name) => set({ name }),
+      clearLayout: () => set({ needsLayout: [] }),
+      isDirty: () => {
+        const s = get()
+        return s.status === 'ready' && currentText(s) !== s.savedText
+      },
 
       snapshot: () => set((s) => ({ past: [...s.past.slice(-MAX_HISTORY + 1), { nodes: clone(s.nodes), edges: clone(s.edges) }], future: [] })),
       undo: () => set((s) => {
@@ -418,20 +358,49 @@ export const useDocStore = create<State>()(
         return n ? { nodes: [...s.nodes.filter((x) => x.id !== id), n] } : {}
       }),
     }),
-    {
-      name: STORAGE_KEY,
-      version: 4,
-      partialize: (s) => ({ docs: s.docs, folders: s.folders, projects: s.projects }),
-      migrate: (persisted, version) => {
-        const p = persisted as { docs?: Record<string, Doc & { chat?: unknown }>; folders?: Record<string, Folder>; projects?: Record<string, Project> }
-        // v1 menyimpan riwayat chat agent (fitur yang sudah dihapus) di dalam dokumen → buang
-        if (version < 2 && p?.docs) for (const d of Object.values(p.docs)) delete d.chat
-        // v3: folder bersarang + doc teks
-        if (version < 3 && p) p.folders ??= {}
-        // v4: semua folder & file berada di dalam project → yang lama dikumpulkan ke satu project
-        if (version < 4 && p) Object.assign(p, adoptOrphans({ docs: p.docs ?? {}, folders: p.folders ?? {}, projects: p.projects ?? {} }, uid('prj')))
-        return p as { docs: Record<string, Doc>; folders: Record<string, Folder>; projects: Record<string, Project> }
-      },
-    },
-  ),
 )
+
+/** Muat isi disk ke editor. `keepSelection`: pertahankan node terpilih (muat ulang karena perubahan dari luar). */
+async function loadFromDisk(path: string, token: number, keepSelection = false) {
+  const set = useDocStore.setState, get = useDocStore.getState
+  let file: { content: string; version: string }
+  try {
+    file = await readFile(path)
+  } catch (err) {
+    if (token !== openToken) return
+    if ((err as { status?: number }).status === 404) set({ status: 'missing', baseVersion: null, nodes: [], edges: [] })
+    else { set({ status: 'missing' }); toast((err as Error).message, 'error') }
+    return
+  }
+  if (token !== openToken) return
+  const p = parseCanvasText(file.content)
+  if (!p.ok) {
+    set({ status: 'invalid', invalid: { error: p.error, line: p.line, column: p.column }, baseVersion: file.version, nodes: [], edges: [], past: [], future: [] })
+    return
+  }
+  const c = normalizeCanvas(p.raw, displayName(path))
+  const selected = keepSelection ? new Set(get().nodes.filter((n) => n.selected).map((n) => n.id)) : new Set<string>()
+  // komentar yang terlanjur jauh dari elemennya didekatkan; dihitung sebelum savedText supaya membuka file tidak menulis
+  const nodes = followTargets(c.nodes, c.nodes).map((n) => (selected.has(n.id) ? { ...n, selected: true } : n))
+  const savedText = currentText({ name: c.name, nodes, edges: c.edges })
+  set({ status: 'ready', name: c.name, nodes, edges: c.edges, baseVersion: file.version, savedText, invalid: null, warnings: c.warnings, needsLayout: c.needsLayout, past: [], future: [] })
+}
+
+async function saveNow() {
+  const s = useDocStore.getState()
+  const path = s.currentId
+  if (!path || s.status !== 'ready') return
+  const text = currentText(s)
+  if (text === s.savedText) return
+  const r = await writeFile(path, text, s.baseVersion)
+  if (useDocStore.getState().currentId !== path) return
+  if (r.ok) { useDocStore.setState({ baseVersion: r.version, savedText: text }); return }
+  await discardLocal(text)
+  await loadFromDisk(path, openToken, true)
+}
+
+/** Versi disk menang: salin edit lokal ke clipboard dan beri tahu. */
+async function discardLocal(text = currentText(useDocStore.getState())) {
+  await copyText(text)
+  toast(conflictMessage('canvas'), 'error')
+}

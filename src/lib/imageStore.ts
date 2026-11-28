@@ -1,35 +1,40 @@
-import { useEffect, useState } from 'react'
-import { createStore, del, get, keys, set } from 'idb-keyval'
 import { uid } from './id'
+import { assetUrl, putAsset } from './api'
 
-/** Gambar disimpan sebagai Blob di IndexedDB (localStorage terlalu kecil). */
-// nama IndexedDB lama (sebelum rename ke Syntext) dipertahankan supaya gambar tersimpan tidak hilang
-const blobs = createStore('canva-flow-images', 'blobs')
-const metas = createStore('canva-flow-image-meta', 'meta')
-
-export type ImageMeta = { id: string; name: string; width: number; height: number; type: string; size: number; createdAt: number }
+/**
+ * Gambar disimpan sebagai file di `.syntext/assets/<id>`, dengan id = nama file berekstensi
+ * (mis. `img_k3j2a1.webp`). Node gambar menyimpan id itu di `data.imageId`.
+ */
+export type ImageMeta = { id: string; name: string; width: number; height: number; type: string; size: number }
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024
 const MAX_SIDE = 2400
 const REENCODE_ABOVE = 1.5 * 1024 * 1024
+const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif' }
+
+export const extFor = (type: string) => EXT[type] ?? 'png'
+const newImageId = (type: string) => `${uid('img')}.${extFor(type)}`
 
 async function toBlob(canvas: OffscreenCanvas, type: string, quality?: number) {
   return canvas.convertToBlob({ type, quality })
 }
 
-/** Simpan gambar: perkecil jika sangat besar, encode ulang ke WebP jika file berat. */
+async function dimensions(b: Blob) {
+  if (b.type === 'image/svg+xml') return svgSize(b)
+  const bmp = await createImageBitmap(b)
+  const d = { width: bmp.width, height: bmp.height }
+  bmp.close()
+  return d
+}
+
+/** Simpan gambar ke assets: perkecil jika sangat besar, encode ulang ke WebP jika file berat. */
 export async function saveImage(input: Blob, name = 'image'): Promise<ImageMeta> {
   if (!input.type.startsWith('image/')) throw new Error(`"${name}" bukan file gambar`)
   if (input.size > MAX_FILE_BYTES) throw new Error(`"${name}" lebih dari 20 MB`)
 
   let blob = input
-  let width = 0
-  let height = 0
-  if (input.type === 'image/svg+xml') {
-    const dims = await svgSize(input)
-    width = dims.width
-    height = dims.height
-  } else {
+  let { width, height } = input.type === 'image/svg+xml' ? await svgSize(input) : { width: 0, height: 0 }
+  if (input.type !== 'image/svg+xml') {
     const bmp = await createImageBitmap(input)
     width = bmp.width
     height = bmp.height
@@ -44,9 +49,8 @@ export async function saveImage(input: Blob, name = 'image'): Promise<ImageMeta>
     bmp.close()
   }
 
-  const meta: ImageMeta = { id: uid('img'), name, width, height, type: blob.type, size: blob.size, createdAt: Date.now() }
-  await set(meta.id, blob, blobs)
-  await set(meta.id, meta, metas)
+  const meta: ImageMeta = { id: newImageId(blob.type), name, width, height, type: blob.type, size: blob.size }
+  await putAsset(meta.id, blob)
   return meta
 }
 
@@ -62,75 +66,22 @@ async function svgSize(b: Blob) {
   }
 }
 
-export const getImageBlob = (id: string) => get<Blob>(id, blobs)
-export const getImageMeta = (id: string) => get<ImageMeta>(id, metas)
-
-export async function listImages(): Promise<ImageMeta[]> {
-  const ids = (await keys(metas)) as string[]
-  const all = await Promise.all(ids.map((id) => get<ImageMeta>(id, metas)))
-  return all.filter((m): m is ImageMeta => !!m).sort((a, b) => b.createdAt - a.createdAt)
+/** Simpan gambar hasil import JSON. Id lama tanpa ekstensi diberi id baru; mengembalikan id yang dipakai. */
+export async function putImageWithId(id: string, blob: Blob): Promise<string> {
+  const finalId = /\.[a-z0-9]+$/i.test(id) ? id : newImageId(blob.type)
+  await putAsset(finalId, blob)
+  return finalId
 }
 
-export async function deleteImage(id: string) {
-  const u = urlCache.get(id)
-  if (u) URL.revokeObjectURL(u)
-  urlCache.delete(id)
-  await del(id, blobs)
-  await del(id, metas)
+export async function getImageMeta(id: string): Promise<Pick<ImageMeta, 'width' | 'height' | 'type'> | null> {
+  const res = await fetch(assetUrl(id))
+  if (!res.ok) return null
+  const b = await res.blob()
+  return { ...(await dimensions(b)), type: b.type }
 }
 
-/** Hapus gambar yang tidak dipakai dokumen mana pun. */
-export async function gcImages(referenced: Set<string>) {
-  const ids = (await keys(blobs)) as string[]
-  await Promise.all(ids.filter((id) => !referenced.has(id)).map(deleteImage))
-}
-
-/** Simpan blob dengan id tertentu (dipakai saat import JSON). */
-export async function putImageWithId(id: string, blob: Blob, name: string) {
-  const exists = await get(id, blobs)
-  if (exists) return
-  const bmp = blob.type === 'image/svg+xml' ? await svgSize(blob) : await createImageBitmap(blob)
-  const meta: ImageMeta = { id, name, width: bmp.width, height: bmp.height, type: blob.type, size: blob.size, createdAt: Date.now() }
-  if ('close' in bmp) bmp.close()
-  await set(id, blob, blobs)
-  await set(id, meta, metas)
-}
-
-// ---------- object URL cache ----------
-const urlCache = new Map<string, string>()
-const pending = new Map<string, Promise<string | null>>()
-
-export function imageUrl(id: string): Promise<string | null> {
-  const hit = urlCache.get(id)
-  if (hit) return Promise.resolve(hit)
-  let p = pending.get(id)
-  if (!p) {
-    p = getImageBlob(id).then((b) => {
-      pending.delete(id)
-      if (!b) return null
-      const u = URL.createObjectURL(b)
-      urlCache.set(id, u)
-      return u
-    })
-    pending.set(id, p)
-  }
-  return p
-}
-
-/** URL gambar untuk <img>. undefined = sedang memuat, null = tidak ditemukan. */
-export function useImageUrl(id: string | undefined) {
-  const [url, setUrl] = useState<string | null | undefined>(id ? urlCache.get(id) : null)
-  useEffect(() => {
-    if (!id) { setUrl(null); return }
-    let alive = true
-    const cached = urlCache.get(id)
-    if (cached) { setUrl(cached); return }
-    setUrl(undefined)
-    imageUrl(id).then((u) => alive && setUrl(u))
-    return () => { alive = false }
-  }, [id])
-  return url
-}
+/** URL gambar untuk <img>; null = tanpa gambar. */
+export const useImageUrl = (id: string | undefined): string | null => (id ? assetUrl(id) : null)
 
 // ---------- base64 (export JSON) ----------
 const blobToBase64 = (b: Blob) =>
@@ -143,6 +94,8 @@ const blobToBase64 = (b: Blob) =>
 
 /** File asli sebagai base64 (untuk export JSON & embed). */
 export async function getImageBase64(id: string): Promise<{ media_type: string; data: string } | null> {
-  const blob = await getImageBlob(id)
-  return blob ? { media_type: blob.type, data: await blobToBase64(blob) } : null
+  const res = await fetch(assetUrl(id)).catch(() => null)
+  if (!res?.ok) return null
+  const blob = await res.blob()
+  return { media_type: blob.type, data: await blobToBase64(blob) }
 }

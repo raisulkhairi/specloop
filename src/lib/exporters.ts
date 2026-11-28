@@ -66,12 +66,14 @@ export async function readJsonFile(file: File): Promise<{ name: string; nodes: A
   const data = JSON.parse(await file.text())
   if (!Array.isArray(data?.nodes) || !Array.isArray(data?.edges)) throw new Error('File bukan desain Syntext yang valid')
   const images = (data.images ?? {}) as Record<string, string>
+  const ids = new Map<string, string>()
   for (const [id, dataUrl] of Object.entries(images)) {
     const blob = await (await fetch(dataUrl)).blob()
-    const node = (data.nodes as AppNode[]).find((n) => n.type === 'image' && n.data.imageId === id)
-    await putImageWithId(id, blob, node?.type === 'image' ? node.data.name : 'image')
+    ids.set(id, await putImageWithId(id, blob))
   }
-  return { name: String(data.name ?? file.name.replace(/\.json$/, '')), nodes: data.nodes, edges: data.edges }
+  // id gambar lama (tanpa ekstensi) diganti id file di assets/
+  const nodes = (data.nodes as AppNode[]).map((n) => (n.type === 'image' && ids.has(n.data.imageId) ? { ...n, data: { ...n.data, imageId: ids.get(n.data.imageId)! } } : n))
+  return { name: String(data.name ?? file.name.replace(/\.json$/, '')), nodes, edges: data.edges }
 }
 
 // ---------------------------------------------------------------- SVG & PDF vektor

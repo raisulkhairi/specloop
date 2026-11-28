@@ -20,7 +20,7 @@ export function placeImageNodes(metas: ImageMeta[], center: { x: number; y: numb
   return nodes
 }
 
-/** Simpan file gambar ke IndexedDB lalu tambahkan ke kanvas (satu langkah undo). */
+/** Simpan file gambar ke assets/ lalu tambahkan ke kanvas (satu langkah undo). */
 export async function addImagesToCanvas(files: (File | Blob)[], center: { x: number; y: number }): Promise<AppNode[]> {
   const metas: ImageMeta[] = []
   for (const f of files) {
