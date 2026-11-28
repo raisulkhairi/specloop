@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { request } from 'node:http'
-import type { AddressInfo, Server } from 'node:net'
+import { request, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFileStore } from './files.ts'
@@ -68,7 +68,7 @@ describe('API file', () => {
   it('PUT lalu GET; PUT basi → 409 berisi isi terbaru', async () => {
     const r1 = await put('a.md', 'satu', null)
     expect(r1.status).toBe(200)
-    const { version } = await r1.json()
+    const { version } = await r1.json() as { version: string }
     expect(await (await fetch(`${url}/api/file?path=a.md`)).json()).toEqual({ content: 'satu', version })
     await put('a.md', 'dua', version)
     const r3 = await put('a.md', 'tiga', version)
@@ -90,7 +90,7 @@ describe('API file', () => {
   it('tree, folder, delete', async () => {
     expect((await fetch(`${url}/api/folder`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: 'flows' }) })).status).toBe(201)
     await put('flows/a.canvas.json', '{}', null)
-    const tree = await (await fetch(`${url}/api/tree`)).json()
+    const tree = await (await fetch(`${url}/api/tree`)).json() as { path: string }[]
     expect(tree.map((e: { path: string }) => e.path)).toEqual(['flows', 'flows/a.canvas.json'])
     expect((await fetch(`${url}/api/file?path=flows`, { method: 'DELETE' })).status).toBe(204)
     expect(await (await fetch(`${url}/api/tree`)).json()).toEqual([])
@@ -99,7 +99,7 @@ describe('API file', () => {
 
 describe('SSE & watcher', () => {
   it('perubahan dari luar memicu SSE changed + cadangan; tulisan lewat API tidak memicu SSE', async () => {
-    const { version } = await (await put('a.md', 'asli', null)).json()
+    const { version } = await (await put('a.md', 'asli', null)).json() as { version: string }
     const sse = await listen()
     await sleep(100)
     await put('a.md', 'lewat api', version)
