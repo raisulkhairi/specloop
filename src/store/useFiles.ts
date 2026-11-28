@@ -8,6 +8,7 @@ import { displayName } from '../../shared/fileApi'
 import type { AppEdge, AppNode } from '../types'
 import { getInfo, getTree, readFile, subscribe, type ServerInfo } from '../lib/api'
 import { normalizeCanvas, parseCanvasText } from '../lib/canvasFile'
+import { placeUnpositioned } from '../lib/layout'
 
 export type CanvasCache = { nodes: AppNode[]; edges: AppEdge[]; version: string } | { error: string }
 
@@ -81,7 +82,13 @@ export const useFiles = create<State>()((set, get) => ({
     try {
       const { content, version } = await readFile(path)
       const p = parseCanvasText(content)
-      const entry: CanvasCache = p.ok ? { ...normalizeCanvas(p.raw, displayName(path)), version } : { error: `JSON tidak valid (baris ${p.line})` }
+      let entry: CanvasCache
+      if (!p.ok) entry = { error: `JSON tidak valid (baris ${p.line})` }
+      else {
+        // node tanpa posisi ditata untuk ditampilkan saja; file ditulis baru saat kanvasnya dibuka di Editor
+        const c = normalizeCanvas(p.raw, displayName(path))
+        entry = { nodes: placeUnpositioned(c.nodes, c.edges, c.needsLayout), edges: c.edges, version }
+      }
       set((s) => ({ canvases: { ...s.canvases, [path]: entry } }))
     } catch (err) {
       set((s) => ({ canvases: { ...s.canvases, [path]: { error: (err as Error).message } } }))
@@ -90,3 +97,9 @@ export const useFiles = create<State>()((set, get) => ({
     }
   },
 }))
+
+// mode dev: modul ini bisa diganti HMR (store baru yang kosong) → muat ulang dan lepas langganan SSE lama
+if (import.meta.hot) {
+  if (import.meta.hot.data.loaded) void useFiles.getState().load()
+  import.meta.hot.dispose((data) => { data.loaded = true; unsubscribe?.(); unsubscribe = null })
+}
