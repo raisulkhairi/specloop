@@ -35,6 +35,7 @@ ensure() {
   if [ ! -d "$APP/.git" ]; then
     git clone --quiet --depth 1 --branch "$REF" "$REPO" "$APP" >&2 2>/dev/null \
       || die "tidak bisa mengambil Syntext $REF dari $REPO"
+    echo "$REF" >"$HOME_DIR/app-ref"
     build
   else
     local before after
@@ -42,13 +43,14 @@ ensure() {
     # ambil persis versi $REF (tag atau branch); app tidak ikut berubah setiap ada push baru
     if git -C "$APP" fetch --quiet --depth 1 "$REPO" "$REF" >&2 2>/dev/null; then
       git -C "$APP" checkout --quiet --force FETCH_HEAD >&2
+      echo "$REF" >"$HOME_DIR/app-ref"
     else
       echo "syntext: gagal mengambil $REF, memakai versi yang sudah ada" >&2
     fi
     after=$(git -C "$APP" rev-parse HEAD)
     if [ "$before" != "$after" ] || [ ! -d "$APP/dist" ] || [ ! -d "$APP/node_modules" ]; then build; fi
   fi
-  echo "Syntext siap: $APP ($REF, $(git -C "$APP" rev-parse --short HEAD))"
+  echo "Syntext siap: $APP ($(cat "$HOME_DIR/app-ref" 2>/dev/null || echo '?'), $(git -C "$APP" rev-parse --short HEAD))"
 }
 
 project_dir() { (cd "${1:-.}" && pwd) | sed 's#$#/.syntext#'; }
@@ -85,8 +87,10 @@ start() {
   for _ in $(seq 1 60); do
     port=$(running_port "$dir")
     if [ -n "$port" ]; then
+      if [ "$port" != "$want" ] && [ -f "$HOME_DIR/ports/$id" ]; then
+        echo "syntext: port $want sedang dipakai, sekarang memakai $port (link lama dengan port $want tidak berlaku)" >&2
+      fi
       echo "$port" >"$HOME_DIR/ports/$id"
-      [ "$port" = "$want" ] || echo "syntext: port $want sedang dipakai, sekarang memakai $port (link lama dengan port $want tidak berlaku)" >&2
       echo "http://localhost:$port"; return
     fi
     sleep 0.25
