@@ -6,17 +6,24 @@ Semua isi disimpan sebagai file di folder **`.syntext/`** di project Anda. Claud
 
 ## Memakai di project Anda
 
-Yang perlu disimpan di project hanya **skill `syntext`**. Pasang dengan:
+Yang perlu disimpan di project hanya **skill `syntext`**. Pasang dari folder project dengan [skills CLI](https://github.com/vercel-labs/skills):
 
 ```bash
-mkdir -p .claude/skills
-git clone --depth 1 --branch v0.1.0 https://github.com/raisulkhairi/canva-flow.git /tmp/syntext-skill
-cp -r /tmp/syntext-skill/skill/syntext .claude/skills/ && rm -rf /tmp/syntext-skill
+npx skills add raisulkhairi/canva-flow --skill syntext -a claude-code
 ```
 
-Ganti `v0.1.0` dengan versi terbaru di halaman *Releases*. Skill memasang app dengan versi yang sama, jadi update Syntext = pasang ulang skill dari tag yang lebih baru.
+- Tambah `-g` untuk memasang sekali untuk semua project (`~/.claude/skills/`).
+- Pin versi tertentu: `npx skills add raisulkhairi/canva-flow@v0.1.1 --skill syntext -a claude-code`.
+- Update: `npx skills update syntext`. Skill memasang app dengan versi yang sama dengannya, jadi update skill = update Syntext.
 
-**Kebutuhan:** Claude Code, git, Node.js 20+, dan shell bash. Diuji di Linux; macOS seharusnya jalan; Windows lewat WSL.
+Tanpa npx:
+
+```bash
+git clone --depth 1 https://github.com/raisulkhairi/canva-flow.git /tmp/syntext-skill
+mkdir -p .claude/skills && cp -r /tmp/syntext-skill/skills/syntext .claude/skills/ && rm -rf /tmp/syntext-skill
+```
+
+**Kebutuhan:** Claude Code, git, Node.js 20+ (22.20+ untuk `npx skills`), dan shell bash. Diuji di Linux; macOS seharusnya jalan; Windows lewat WSL.
 
 Lalu minta Claude, misalnya: *"buatkan flow checkout dan PRD-nya di Syntext"*. Skill akan:
 
@@ -28,8 +35,8 @@ Isi `.syntext/`:
 
 | Path | Isi |
 | --- | --- |
-| `**/*.canvas.json` | Kanvas (flowchart, sequence, ERD, API contract, …). Format: `skill/syntext/reference/canvas-format.md` |
-| `**/*.md` | Doc (Markdown + embed kanvas). Format: `skill/syntext/reference/doc-format.md` |
+| `**/*.canvas.json` | Kanvas (flowchart, sequence, ERD, API contract, …). Format: `skills/syntext/reference/canvas-format.md` |
+| `**/*.md` | Doc (Markdown + embed kanvas). Format: `skills/syntext/reference/doc-format.md` |
 | `assets/` | Gambar yang ditempel di kanvas |
 | `.history/` | 20 versi terakhir per file, untuk memulihkan edit yang tertimpa (tidak di-commit) |
 | `.runtime.json` | Port server yang sedang jalan (tidak di-commit) |
@@ -51,7 +58,7 @@ npm run build && npm start -- --dir /path/ke/project/.syntext
 npm run check -- --dir /path/ke/project/.syntext   # periksa semua file
 ```
 
-Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile.ts` dan `src/lib/docMarkdown.ts`. Skill: `skill/syntext/`.
+Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile.ts` dan `src/lib/docMarkdown.ts`. Skill: `skills/syntext/`.
 
 ## Fitur
 - **Explorer**: pohon folder `.syntext/` di kiri (gaya VS Code). Folder di Explorer = folder di disk. Tambah folder, file **Editor** (`*.canvas.json`) dan **Doc** (`*.md`, rich text dengan toolbar format; disimpan sebagai Markdown) lewat tombol di header atau klik kanan / ⋯. Ganti nama, hapus, dan drag & drop memindahkan file di disk; embed dan link di file lain ikut diperbarui. URL `#/f/<path>`. Logika di `src/lib/pathTree.ts` dan `server/files.ts`
@@ -79,7 +86,7 @@ Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile
 
 ## Rilis
 
-1. Naikkan `version` di `package.json` dan `VERSION` di `skill/syntext/scripts/syntext.sh` ke angka yang sama.
+1. Naikkan `version` di `package.json` dan `VERSION` di `skills/syntext/scripts/syntext.sh` ke angka yang sama.
 2. Commit, lalu `git tag vX.Y.Z && git push origin main vX.Y.Z`.
 
 ## Lisensi

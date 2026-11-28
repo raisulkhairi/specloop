@@ -12,7 +12,7 @@
 set -euo pipefail
 
 # Versi app yang cocok dengan skill ini. Naikkan bersama tag baru saat rilis.
-VERSION="v0.1.0"
+VERSION="v0.1.1"
 REPO="${SYNTEXT_REPO:-https://github.com/raisulkhairi/canva-flow.git}"
 REF="${SYNTEXT_REF:-$VERSION}"
 HOME_DIR="${SYNTEXT_HOME:-$HOME/.syntext}"

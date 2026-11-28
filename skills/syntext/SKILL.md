@@ -11,7 +11,7 @@ Syntext menampilkan file di folder `.syntext/` (di root project) sebagai kanvas 
 - `*.md`: Doc (PRD, spesifikasi, design system). Formatnya: [reference/doc-format.md](reference/doc-format.md)
 - Cara menyusun isi yang sering diminta: [reference/recipes.md](reference/recipes.md)
 
-`S` di bawah adalah path skrip skill ini: `.claude/skills/syntext/scripts/syntext.sh`.
+`S` di bawah adalah `scripts/syntext.sh` di folder skill ini (folder tempat SKILL.md ini berada, yang disebut sebagai *base directory* saat skill dimuat). Biasanya `.claude/skills/syntext/scripts/syntext.sh` di project, atau `~/.claude/skills/syntext/scripts/syntext.sh` bila dipasang global.
 
 ## Langkah
 

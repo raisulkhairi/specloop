@@ -5,7 +5,7 @@ import { normalizeCanvas, parseCanvasText } from '../src/lib/canvasFile'
 import { detectUnsupported } from '../src/lib/docMarkdown'
 
 const DOCS = ['reference/canvas-format.md', 'reference/doc-format.md', 'reference/recipes.md', 'SKILL.md']
-const read = (p: string) => readFileSync(new URL(`../skill/syntext/${p}`, import.meta.url), 'utf8')
+const read = (p: string) => readFileSync(new URL(`../skills/syntext/${p}`, import.meta.url), 'utf8')
 /** blok berpagar ```lang … ``` (pagar 3 backtick; contoh markdown yang memuat ``` memakai pagar 4 backtick) */
 const blocks = (md: string, lang: string) => [...md.matchAll(new RegExp(`^(\`{3,4})${lang}\\n([\\s\\S]*?)^\\1$`, 'gm'))].map((m) => m[2])
 
