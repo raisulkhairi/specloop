@@ -1,22 +1,55 @@
 # Syntext
 
-Editor kanvas bergaya Canva untuk membuat **flowchart** dan **code block**. Desain UI dibuat dengan Stitch (project "Syntext").
+Alat pribadi untuk developer yang membangun project dengan vibe coding: melihat secara visual apakah flow, PRD, API contract, ERD, dan design system yang dibuat Claude sudah sesuai. Berjalan di localhost, bukan untuk di-hosting.
 
-## Menjalankan
+Semua isi disimpan sebagai file di folder **`.syntext/`** di project Anda. Claude menulis file itu; Anda membuka Syntext di browser untuk melihat dan mengedit; hasil edit tersimpan kembali ke file yang sama (ikut git).
+
+## Memakai di project Anda
+
+Yang perlu disimpan di project hanya **skill `syntext`**. Pasang dengan:
+
+```bash
+mkdir -p .claude/skills
+git clone --depth 1 https://github.com/raisulkhairi/canva-flow.git /tmp/syntext-skill
+cp -r /tmp/syntext-skill/skill/syntext .claude/skills/ && rm -rf /tmp/syntext-skill
+```
+
+Lalu minta Claude, misalnya: *"buatkan flow checkout dan PRD-nya di Syntext"*. Skill akan:
+
+1. meng-clone dan build Syntext sekali di `~/.syntext/app` (butuh git dan Node.js 20+),
+2. menjalankan server untuk project ini (`http://localhost:8787`, atau port bebas berikutnya),
+3. menulis file di `.syntext/`, memeriksanya, dan memberi Anda link ke file tersebut.
+
+Isi `.syntext/`:
+
+| Path | Isi |
+| --- | --- |
+| `**/*.canvas.json` | Kanvas (flowchart, sequence, ERD, API contract, …). Format: `skill/syntext/reference/canvas-format.md` |
+| `**/*.md` | Doc (Markdown + embed kanvas). Format: `skill/syntext/reference/doc-format.md` |
+| `assets/` | Gambar yang ditempel di kanvas |
+| `.history/` | 20 versi terakhir per file, untuk memulihkan edit yang tertimpa (tidak di-commit) |
+| `.runtime.json` | Port server yang sedang jalan (tidak di-commit) |
+
+Bila Claude mengubah file yang sedang Anda buka, tampilan langsung diperbarui. Bila Anda juga punya edit yang belum tersimpan, versi di disk yang menang; edit Anda disalin ke clipboard dan diberi tahu lewat notifikasi.
+
+## Mengembangkan Syntext
 
 ```bash
 npm install
-npm run dev               # http://localhost:5173
+npm run dev        # web http://localhost:5173 + API untuk examples/.syntext
+npm test           # unit test (Vitest)
+npm run typecheck
 
-# produksi: build lalu sajikan dari server Express
-npm run build && npm start  # http://localhost:8787 (ubah lewat env PORT)
-
-npm test                    # unit test (Vitest)
+# produksi untuk satu project
+npm run build && npm start -- --dir /path/ke/project/.syntext
+npm run check -- --dir /path/ke/project/.syntext   # periksa semua file
 ```
 
+Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile.ts` dan `src/lib/docMarkdown.ts`. Skill: `skill/syntext/`.
+
 ## Fitur
-- **Project & Explorer**: Home berisi daftar project. Setiap project dibuka dengan panel **Explorer** di kiri (gaya VS Code), default berisi satu folder dengan satu file Editor. Tambah folder/subfolder bersarang tanpa batas, file **Editor** (kanvas) dan **Doc** (Markdown dengan mode Tulis / Split / Pratinjau, simpan otomatis, dan toolbar format: undo/redo, gaya paragraf Teks normal / Judul 1–3, tebal, miring, coret, kode inline, daftar poin / bernomor / checklist, kutipan, link, blok kode, tabel, garis pemisah, ukuran huruf dokumen. Shortcut: Ctrl+B / I / E / K, Ctrl+Shift+X / 7 / 8 / 9, Ctrl+Alt+0–3, Tab / Shift+Tab indentasi, Enter melanjutkan daftar. Pratinjau mendukung GFM: tabel, checklist, coret) lewat tombol di header Explorer (masuk ke folder yang dipilih; klik area kosong = root project) atau klik kanan / ⋯ pada folder. Ganti nama inline, hapus, dan drag & drop untuk memindahkan. URL `#/p/<project>/<file>`. Data lama otomatis dikumpulkan ke project "Project saya". Logika di `src/lib/folders.ts`
-- **Embed elemen di Doc** (PRD, spesifikasi, README): tombol **Embed** di toolbar Doc membuka pemilih elemen dari file Editor di project yang sama (API contract, ERD, struktur folder, sequence, swimlane, frame, code block, … atau seluruh kanvas) dengan pratinjau. Di Editor, pilih elemen → ikon *Salin kode embed* → tempel di Doc. Embed disimpan sebagai blok ```` ```embed ```` (`doc:` + `node:`) dan **tidak menyalin isi**: pratinjau Doc selalu merender versi terbaru, jadi perubahan di Editor langsung terlihat di Doc. API contract tampil sebagai kartu HTML (teks bisa disalin), elemen lain sebagai SVG vektor (renderer yang sama dengan Export). *Buka di Editor* membuka file sumber dan menyorot elemennya; embed yang elemennya terhapus ditandai *rusak* (juga dihitung di footer Doc). Logika di `src/lib/embed.ts`
+- **Explorer**: pohon folder `.syntext/` di kiri (gaya VS Code). Folder di Explorer = folder di disk. Tambah folder, file **Editor** (`*.canvas.json`) dan **Doc** (`*.md`, rich text dengan toolbar format; disimpan sebagai Markdown) lewat tombol di header atau klik kanan / ⋯. Ganti nama, hapus, dan drag & drop memindahkan file di disk; embed dan link di file lain ikut diperbarui. URL `#/f/<path>`. Logika di `src/lib/pathTree.ts` dan `server/files.ts`
+- **Embed elemen di Doc** (PRD, spesifikasi, README): tombol **Embed** di toolbar Doc membuka pemilih elemen dari file Editor di project yang sama (API contract, ERD, struktur folder, sequence, swimlane, frame, code block, … atau seluruh kanvas) dengan pratinjau. Di Editor, pilih elemen → ikon *Salin kode embed* → tempel di Doc. Embed disimpan sebagai blok ```` ```embed ```` (`doc:` path file kanvas + `node:`) dan **tidak menyalin isi**: pratinjau Doc selalu merender versi terbaru, jadi perubahan di Editor langsung terlihat di Doc. API contract tampil sebagai kartu HTML (teks bisa disalin), elemen lain sebagai SVG vektor (renderer yang sama dengan Export). *Buka di Editor* membuka file sumber dan menyorot elemennya; embed yang elemennya terhapus ditandai *rusak* (juga dihitung di footer Doc). Logika di `src/lib/embed.ts`
 - Shape flowchart dasar: Start/End, Process, Decision, I/O. Bentuk lanjutan (Document, Database, Delay, dll.) tidak ditampilkan di UI, tapi tetap dirender untuk dokumen lama dan import Mermaid. Definisinya terpusat di `shared/shapeKinds.ts`
 - Garis & panah: siku/lurus/lengkung, solid/putus-putus, kepala panah ujung/dua arah/tanpa, warna, animasi aliran. Toolbar muncul saat panah diklik. Ada juga panah bebas yang ujungnya bisa ditarik ke dua shape untuk menyambungkannya
 - **Sequence diagram (UML)**: participant (participant/actor/database/queue) dengan lifeline, pesan sync/async/reply/self, activation bar otomatis, fragment `loop`/`alt`/`opt`/`par`, note (`over`/`left of`/`right of`), `box` pengelompok participant, `create`/`destroy` participant, activation otomatis atau manual (`+`/`-`, `activate`/`deactivate`), penomoran otomatis. Edit label dengan double-click, klik pesan/participant untuk mengubah arah, jenis, urutan; atau edit sebagai teks **Mermaid** (`sequenceDiagram`) dan salin sebagai Mermaid. Logika (parser, layout) di `shared/sequence.ts`
@@ -34,6 +67,6 @@ npm test                    # unit test (Vitest)
 - **Data selalu konsisten**: menghapus node (Delete atau tombol hapus) juga membuang id-nya dari daftar lajur swimlane, anggota frame, target komentar, dan panah yang menempel; container yang dihapus menyerahkan isinya ke container induk. Dokumen lama dibersihkan saat dibuka. Satu kali hapus = satu langkah undo. Logika di `src/lib/integrity.ts`
 - Undo/redo (Ctrl+Z / Ctrl+Y), copy/paste (Ctrl+C / Ctrl+V), duplikat (Ctrl+D), auto layout (dagre), minimap
 - **Gambar**: paste (Ctrl+V) screenshot/gambar, paste URL gambar, paste markup `<svg>` (mis. *Copy as SVG* dari Figma, ikon Lucide/Heroicons) atau data URL `data:image/…`. Format mengikuti clipboard: *Copy as SVG* → gambar vektor, *Copy as PNG* → PNG. Logika di `src/lib/pasteSvg.ts`. Bisa juga drag & drop file, atau tab **Uploads**. Gambar bisa di-resize (rasio terkunci), sudut membulat, ganti, download, dan disambung panah.
-- Template, autosave (dokumen di localStorage; gambar & riwayat chat di IndexedDB), export PNG/JSON (gambar ikut tertanam), import JSON
+- Template (dipilih saat kanvas kosong), autosave ke file (`.syntext/`; gambar di `.syntext/assets/`), export PNG/JSON (gambar ikut tertanam), import JSON (menjadi file kanvas baru)
 - **Export SVG & PDF vektor**: setiap node digambar ulang sebagai SVG murni (tanpa `foreignObject`/CSS/`marker`) sehingga bisa dibuka & diedit di Figma, Illustrator, Inkscape; code block tetap ber-syntax highlight. PDF satu klik dengan font Inter & JetBrains Mono tersemat (teks bisa diseleksi). Opsi *Hanya yang dipilih* berlaku untuk PNG/SVG/PDF. Renderer di `src/lib/svgExport.ts`; font OFL di `public/fonts`
-- **Link elemen → rujuk di komentar**: tombol *Salin link elemen* (ikon 🔗) di toolbar elemen — atau di toolbar multi-seleksi untuk beberapa elemen sekaligus — menyalin URL `…/#/p/<project>/<file>?node=<id>`. Tempel (Ctrl+V) di balasan komentar → menjadi `@Label` (disimpan sebagai `@[Label](id)`) dan tampil sebagai chip yang bisa diklik (dicoret bila sudah dihapus). Link juga bisa dibuka langsung di browser untuk membuka file & menyorot elemennya. Link dari file lain tidak dikonversi. Logika di `src/lib/elementLink.ts` & `src/lib/mentions.ts`
+- **Link elemen → rujuk di komentar**: tombol *Salin link elemen* (ikon 🔗) di toolbar elemen — atau di toolbar multi-seleksi untuk beberapa elemen sekaligus — menyalin URL `…/#/f/<path>?node=<id>`. Tempel (Ctrl+V) di balasan komentar → menjadi `@Label` (disimpan sebagai `@[Label](id)`) dan tampil sebagai chip yang bisa diklik (dicoret bila sudah dihapus). Link juga bisa dibuka langsung di browser untuk membuka file & menyorot elemennya. Link dari file lain tidak dikonversi. Logika di `src/lib/elementLink.ts` & `src/lib/mentions.ts`
