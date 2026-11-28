@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReactFlow, useViewport } from '@xyflow/react'
-import { ChevronDown, Database, Download, FileImage, FileJson, FileText, Loader2, GitBranch, Presentation, Grid3x3, Hand, Home, ImageDown, MousePointer2, Pencil, Redo2, Undo2, Upload, ZoomIn } from 'lucide-react'
+import { ChevronDown, Database, Download, FileImage, FileJson, FileText, Loader2, GitBranch, Presentation, Grid3x3, Hand, ImageDown, MousePointer2, Pencil, Redo2, Undo2, Upload, ZoomIn } from 'lucide-react'
 import { useDocStore } from '../store/useDocStore'
 import { exportJson, exportPdf, exportPng, exportSql, exportSvg, readJsonFile } from '../lib/exporters'
 import { autoLayout } from '../lib/layout'
@@ -9,11 +9,42 @@ import { Logo } from './Logo'
 import { MermaidDialog } from './MermaidDialog'
 import { usePresentation } from '../store/usePresentation'
 import { toast } from './Toast'
+import { moveItem } from './ProjectTree'
+import { useFiles } from '../store/useFiles'
+import { writeFile } from '../lib/api'
+import { serializeCanvas } from '../lib/canvasFile'
+import { parentOf, renamedPath, uniqueChildPath, validName } from '../lib/pathTree'
+import { displayName } from '../../shared/fileApi'
 
-type Props = { tool: 'select' | 'hand'; setTool: (t: 'select' | 'hand') => void; onHome: () => void; onImported: (id: string) => void }
+/** Desain dari file JSON export → file kanvas baru di folder `dir`. */
+async function importAsFile(file: File, dir: string): Promise<string> {
+  const data = await readJsonFile(file)
+  const path = uniqueChildPath(useFiles.getState().tree, dir, validName(data.name) ?? 'Import', 'canvas')
+  const r = await writeFile(path, serializeCanvas(data), null)
+  if (!r.ok) throw new Error(`"${path}" sudah ada`)
+  await useFiles.getState().refreshTree()
+  return path
+}
 
-export function TopBar({ tool, setTool, onHome, onImported }: Props) {
-  const doc = useDocStore((s) => (s.currentId ? s.docs[s.currentId] : null))
+type Props = { tool: 'select' | 'hand'; setTool: (t: 'select' | 'hand') => void; onImported: (path: string) => void }
+
+/** Ada edit yang belum tersimpan (diperiksa setelah perubahan reda, supaya drag tidak menyerialisasi setiap frame). */
+function useDirty() {
+  const nodes = useDocStore((s) => s.nodes)
+  const edges = useDocStore((s) => s.edges)
+  const saved = useDocStore((s) => s.savedText)
+  const [dirty, setDirty] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setDirty(useDocStore.getState().isDirty()), 150)
+    return () => clearTimeout(t)
+  }, [nodes, edges, saved])
+  return dirty
+}
+
+export function TopBar({ tool, setTool, onImported }: Props) {
+  const path = useDocStore((s) => s.currentId)
+  const dirty = useDirty()
+  const doc = path ? { id: path, name: displayName(path) } : null
   const canUndo = useDocStore((s) => s.past.length > 0)
   const canRedo = useDocStore((s) => s.future.length > 0)
   const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow()
@@ -53,17 +84,17 @@ export function TopBar({ tool, setTool, onHome, onImported }: Props) {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
-      <button onClick={onHome} className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-card" title="Kembali ke Home">
+      <div className="flex items-center gap-2.5 px-1.5 py-1">
         <Logo />
         <span className="hidden text-[17px] font-bold tracking-tight 2xl:inline">Syntext</span>
-      </button>
+      </div>
       <div className="h-6 w-px shrink-0 bg-line" />
       <div className="flex min-w-[96px] shrink items-center gap-1.5">
         {editing ? (
           <input
             autoFocus
             defaultValue={doc.name}
-            onBlur={(e) => { st().renameDoc(doc.id, e.target.value.trim() || doc.name); setEditing(false) }}
+            onBlur={(e) => { const n = validName(e.target.value); setEditing(false); if (n && n !== doc.name) void moveItem(doc.id, renamedPath(doc.id, n)) }}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             className="w-56 rounded-md border border-violet bg-bg px-2 py-1 text-[15px] outline-none"
           />
@@ -74,7 +105,7 @@ export function TopBar({ tool, setTool, onHome, onImported }: Props) {
           </button>
         )}
         <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 py-0.5 font-mono text-[10.5px] text-muted 2xl:flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-ok" /> Tersimpan lokal
+          <span className={`h-1.5 w-1.5 rounded-full ${dirty ? 'bg-amber-400' : 'bg-ok'}`} /> {dirty ? 'Menyimpan…' : 'Tersimpan ke file'}
         </span>
       </div>
 
@@ -122,7 +153,7 @@ export function TopBar({ tool, setTool, onHome, onImported }: Props) {
           const f = e.target.files?.[0]
           e.target.value = ''
           if (!f) return
-          try { onImported(st().importDoc(await readJsonFile(f))) } catch (err) { void alertDialog({ title: 'Import gagal', message: (err as Error).message, tone: 'error' }) }
+          try { onImported(await importAsFile(f, parentOf(doc.id))) } catch (err) { void alertDialog({ title: 'Import gagal', message: (err as Error).message, tone: 'error' }) }
         }}
       />
       <button
@@ -173,7 +204,6 @@ export function TopBar({ tool, setTool, onHome, onImported }: Props) {
           </Menu>
         )}
       </div>
-      <button onClick={onHome} className="rounded-lg p-2 text-muted hover:bg-card hover:text-ink" title="Home"><Home size={17} /></button>
     </header>
   )
 }

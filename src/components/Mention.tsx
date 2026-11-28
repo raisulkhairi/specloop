@@ -45,10 +45,10 @@ export function MentionChip({ mention }: { mention: Mention }) {
 /** Salin link elemen (bisa beberapa, satu per baris) — tempel di komentar untuk merujuknya. */
 export function copyElementLinks(ids: string[]) {
   const st = useDocStore.getState()
-  const doc = st.currentId ? st.docs[st.currentId] : undefined
-  if (!doc?.projectId || !ids.length) return
+  const doc = st.currentId
+  if (!doc || !ids.length) return
   const base = location.origin + location.pathname
-  const text = ids.map((node) => elementLink(base, { doc: doc.id, node })).join('\n')
+  const text = ids.map((node) => elementLink(base, { doc, node })).join('\n')
   navigator.clipboard.writeText(text).then(
     () => toast(ids.length > 1 ? `${ids.length} link elemen disalin — tempel di komentar` : 'Link elemen disalin — tempel di komentar', 'success'),
     () => toast('Gagal menyalin', 'error'),

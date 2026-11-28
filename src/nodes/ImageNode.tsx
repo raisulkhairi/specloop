@@ -1,15 +1,18 @@
-import { memo, useRef } from 'react'
+import { memo, useRef, useState } from 'react'
 import { NodeResizer, type NodeProps } from '@xyflow/react'
 import { Download, ImageOff, Replace, SquareRoundCorner } from 'lucide-react'
 import type { ImageNodeT } from '../types'
 import { useDocStore } from '../store/useDocStore'
-import { getImageMeta, saveImage, useImageUrl } from '../lib/imageStore'
+import { saveImage, useImageUrl } from '../lib/imageStore'
 import { Handles } from './Handles'
 import { FloatingToolbar, IconBtn } from '../components/FloatingToolbar'
 import { toast } from '../components/Toast'
 
 function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNodeT>) {
-  const url = useImageUrl(data.imageId)
+  const src = useImageUrl(data.imageId)
+  // gambar gagal dimuat (file di assets/ hilang) → tampilkan penanda; dicoba lagi bila id berganti
+  const [broken, setBroken] = useState<string | null>(null)
+  const url = src && broken !== src ? src : null
   const fileRef = useRef<HTMLInputElement>(null)
   const set = (patch: Record<string, unknown>) => {
     const st = useDocStore.getState()
@@ -36,10 +39,9 @@ function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNod
 
   const download = async () => {
     if (!url) return
-    const meta = await getImageMeta(data.imageId)
     const a = document.createElement('a')
     a.href = url
-    a.download = meta?.name ?? data.name
+    a.download = data.name
     a.click()
   }
 
@@ -62,13 +64,12 @@ function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNod
           boxShadow: selected ? '0 0 0 2px #8b5cf6, 0 0 28px -6px #7c3aedaa' : '0 14px 30px -12px #000c',
         }}
       >
-        {url === undefined && <div className="h-full w-full animate-pulse bg-card-hi" />}
         {url === null && (
           <div className="grid h-full w-full place-items-center border border-dashed border-line-hi text-center text-xs text-muted">
             <div><ImageOff className="mx-auto mb-1" size={20} />Gambar tidak ditemukan</div>
           </div>
         )}
-        {url && <img src={url} alt={data.name} draggable={false} className="pointer-events-none h-full w-full select-none object-cover" />}
+        {url && <img src={url} alt={data.name} draggable={false} onError={() => setBroken(url)} className="pointer-events-none h-full w-full select-none object-cover" />}
         {selected && url && (
           <div className="absolute bottom-2 left-2 max-w-[90%] truncate rounded-md bg-black/70 px-2 py-0.5 font-mono text-[10.5px] text-white/90 backdrop-blur">
             {data.name} · {Math.round(width ?? 0)}×{Math.round(height ?? 0)}

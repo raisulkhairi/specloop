@@ -311,7 +311,7 @@ export function parseCanvasText(text: string): { ok: true; raw: unknown } | { ok
     return { ok: true, raw: JSON.parse(text) }
   } catch (e) {
     const before = text.slice(0, jsonErrorOffset(text)).split('\n')
-    const error = (e as Error).message.replace(/\s*\(line \d+ column \d+\)/, '').replace(/,\s*"[\s\S]*" is not valid JSON$/, '')
+    const error = (e as Error).message.replace(/\s*\(line \d+ column \d+\)/, '').replace(/,\s*(?:\.\.\.)?"[\s\S]*" is not valid JSON$/, '')
     return { ok: false, error, line: before.length, column: before.at(-1)!.length + 1 }
   }
 }

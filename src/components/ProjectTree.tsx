@@ -1,39 +1,70 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, FilePlus2, FileText, Folder as FolderIcon, FolderOpen, FolderPlus, MoreHorizontal, PanelLeftClose, Pencil, PenTool, Trash2 } from 'lucide-react'
 import { useDocStore } from '../store/useDocStore'
-import { canMoveFolder, folderContents, folderPath, projectScope } from '../lib/folders'
+import { flushAll, useFiles } from '../store/useFiles'
+import { makeFolder, movePath, removePath, writeFile } from '../lib/api'
+import { serializeCanvas } from '../lib/canvasFile'
+import { childrenOf, joinPath, parentOf, renamedPath, uniqueChildPath, validName } from '../lib/pathTree'
 import { toast } from './Toast'
 import { confirmDialog } from '../lib/dialog'
-import type { Doc, Folder, Loc } from '../types'
+import type { TreeEntry } from '../../shared/fileApi'
 
-type Item = { type: 'folder' | 'doc'; id: string }
-type Menu = { item: Item; x: number; y: number }
+type Menu = { path: string; x: number; y: number }
 const DRAG_MIME = 'application/x-syntext-tree'
 const ROW_PAD = 8
 const INDENT = 14
 
+const fail = (err: unknown) => toast((err as Error).message, 'error')
+
+/** Buat file kanvas/Doc kosong (atau folder) di `dir`; mengembalikan path-nya. */
+export async function createFile(kind: 'canvas' | 'doc' | 'folder', dir: string): Promise<string | null> {
+  const files = useFiles.getState()
+  const base = kind === 'canvas' ? 'Editor baru' : kind === 'doc' ? 'Doc baru' : 'Folder baru'
+  const path = uniqueChildPath(files.tree, dir, base, kind)
+  try {
+    if (kind === 'folder') await makeFolder(path)
+    else {
+      const r = await writeFile(path, kind === 'canvas' ? serializeCanvas({ name: base, nodes: [], edges: [] }) : '', null)
+      if (!r.ok) { toast(`"${path}" sudah ada`, 'error'); return null }
+    }
+  } catch (err) { fail(err); return null }
+  await files.refreshTree()
+  return path
+}
+
+/** Rename/pindah lewat server; referensi di file lain ikut diperbarui. */
+export async function moveItem(from: string, to: string): Promise<boolean> {
+  if (from === to) return false
+  await flushAll()
+  await useDocStore.getState().saveCurrent()
+  try {
+    const { rewritten } = await movePath(from, to)
+    if (rewritten.length) toast(`${rewritten.length} file lain diperbarui`, 'success')
+    await useFiles.getState().refreshTree()
+    return true
+  } catch (err) { fail(err); return false }
+}
+
 /**
- * Explorer project (gaya VS Code): pohon folder bersarang berisi file Editor (kanvas) & Doc.
+ * Explorer project (gaya VS Code): pohon folder `.syntext/` berisi file Editor (kanvas) & Doc.
  * Klik file untuk membukanya; klik kanan / ⋯ untuk menambah, mengganti nama, menghapus; drag untuk memindahkan.
  */
-export function ProjectTree({ projectId, activeDocId, onOpen, onCollapse }: { projectId: string; activeDocId: string | null; onOpen: (docId: string) => void; onCollapse: () => void }) {
-  const project = useDocStore((s) => s.projects[projectId])
-  const allFolders = useDocStore((s) => s.folders)
-  const allDocs = useDocStore((s) => s.docs)
-  const { folders, docs } = useMemo(() => projectScope(allFolders, allDocs, projectId), [allFolders, allDocs, projectId])
+export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: string | null; onOpen: (path: string) => void; onCollapse: () => void }) {
+  const tree = useFiles((s) => s.tree)
+  const project = useFiles((s) => s.info?.project ?? 'Project')
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
-  /** folder yang dipilih: id, `null` = root project (klik area kosong), `undefined` = ikut folder file aktif */
-  const [selectedFolder, setSelectedFolder] = useState<string | null | undefined>(undefined)
-  const [renaming, setRenaming] = useState<string | null>(null) // kunci item / 'project'
+  /** folder yang dipilih: path, `''` = root (klik area kosong), `undefined` = ikut folder file aktif */
+  const [selectedFolder, setSelectedFolder] = useState<string | undefined>(undefined)
+  const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
   const [rootOver, setRootOver] = useState(false)
 
   // buka otomatis folder induk file yang aktif (sekali per perubahan file aktif; user tetap bisa menutupnya)
-  const activeFolder = activeDocId ? docs[activeDocId]?.folderId ?? null : null
+  const activeFolder = activePath ? parentOf(activePath) : ''
   const [revealed, setRevealed] = useState<string | null>(null)
   if (activeFolder !== revealed) {
     setRevealed(activeFolder)
-    const ancestors = folderPath(folders, activeFolder).map((f) => f.id)
+    const ancestors = activeFolder ? activeFolder.split('/').map((_, i, a) => a.slice(0, i + 1).join('/')) : []
     if (ancestors.some((id) => collapsed.has(id))) setCollapsed(new Set([...collapsed].filter((id) => !ancestors.includes(id))))
   }
 
@@ -47,156 +78,134 @@ export function ProjectTree({ projectId, activeDocId, onOpen, onCollapse }: { pr
     return () => { window.removeEventListener('click', close); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', close) }
   }, [menu])
 
-  if (!project) return null
-  const st = useDocStore.getState
-  const key = (i: Item) => `${i.type}:${i.id}`
-  /** folder tujuan tombol "+" di header: folder yang dipilih, folder file aktif, atau root project */
-  const target = selectedFolder === null ? null : selectedFolder && folders[selectedFolder] ? selectedFolder : activeFolder && folders[activeFolder] ? activeFolder : null
-  const expand = (id: string | null) => { if (id) setCollapsed((c) => { const n = new Set(c); n.delete(id); return n }) }
+  const byPath = new Map(tree.map((e) => [e.path, e]))
+  const isFolder = (p: string) => byPath.get(p)?.kind === 'folder'
+  /** folder tujuan tombol "+" di header: folder yang dipilih, folder file aktif, atau root */
+  const target = selectedFolder !== undefined && (selectedFolder === '' || isFolder(selectedFolder)) ? selectedFolder : isFolder(activeFolder) ? activeFolder : ''
+  const expand = (dir: string) => { if (dir) setCollapsed((c) => { const n = new Set(c); n.delete(dir); return n }) }
 
-  const add = (kind: 'folder' | 'canvas' | 'text', parent: string | null) => {
-    const loc: Loc = { projectId, folderId: parent }
-    expand(parent)
-    if (kind === 'folder') {
-      const id = st().createFolder('Folder baru', loc)
-      setSelectedFolder(id)
-      setRenaming(key({ type: 'folder', id }))
-      return
-    }
-    const id = kind === 'canvas' ? st().createDoc('blank', 'Editor baru', loc) : st().createTextDoc(loc, 'Doc baru')
-    onOpen(id)
-    setRenaming(key({ type: 'doc', id }))
+  const add = async (kind: 'folder' | 'canvas' | 'doc', dir: string) => {
+    expand(dir)
+    const p = await createFile(kind, dir)
+    if (!p) return
+    if (kind === 'folder') setSelectedFolder(p)
+    else onOpen(p)
+    setRenaming(p)
   }
 
-  const remove = async (item: Item) => {
-    if (item.type === 'folder') {
-      const f = folders[item.id]
-      const c = folderContents(folders, docs, item.id)
-      const n = c.folders.length + c.docs.length
-      const ok = await confirmDialog({
-        title: `Hapus folder "${f.name}"?`,
-        message: n ? 'Semua subfolder dan file di dalamnya ikut terhapus. Tindakan ini tidak bisa dibatalkan.' : 'Tindakan ini tidak bisa dibatalkan.',
-        confirmLabel: 'Hapus', danger: true,
-      })
-      if (!ok) return
-      st().deleteFolder(item.id)
-      if (selectedFolder === item.id) setSelectedFolder(undefined)
-    } else {
-      const d = docs[item.id]
-      const ok = await confirmDialog({ title: `Hapus "${d.name}"?`, message: `${d.kind === 'text' ? 'Doc' : 'Editor'} ini akan dihapus permanen.`, confirmLabel: 'Hapus', danger: true })
-      if (ok) st().deleteDoc(item.id)
-    }
+  const remove = async (e: TreeEntry) => {
+    const inside = e.kind === 'folder' ? tree.filter((x) => x.path.startsWith(e.path + '/')).length : 0
+    const ok = await confirmDialog({
+      title: e.kind === 'folder' ? `Hapus folder "${e.name}"?` : `Hapus "${e.name}"?`,
+      message: e.kind === 'folder'
+        ? inside ? 'Semua subfolder dan file di dalamnya ikut terhapus dari disk.' : 'Folder kosong ini akan dihapus dari disk.'
+        : `${e.kind === 'doc' ? 'Doc' : 'Editor'} ini akan dihapus dari disk.`,
+      confirmLabel: 'Hapus', danger: true,
+    })
+    if (!ok) return
+    try {
+      await flushAll()
+      await removePath(e.path)
+      await useFiles.getState().refreshTree()
+      if (selectedFolder === e.path) setSelectedFolder(undefined)
+    } catch (err) { fail(err) }
   }
 
-  const commitRename = (item: Item | 'project', value: string) => {
+  const commitRename = async (path: string, value: string) => {
     setRenaming(null)
-    const v = value.trim()
-    if (!v) return
-    if (item === 'project') st().renameProject(projectId, v)
-    else if (item.type === 'folder') st().renameFolder(item.id, v)
-    else st().renameDoc(item.id, v)
+    const name = validName(value)
+    const cur = byPath.get(path)
+    if (!cur || value.trim() === cur.name) return
+    if (!name) { toast('Nama tidak boleh kosong, berisi "/", atau berawalan titik', 'error'); return }
+    await moveItem(path, renamedPath(path, name))
   }
 
-  const move = (raw: string, to: string | null) => {
-    const item = JSON.parse(raw) as Item
-    if (item.type === 'folder') {
-      if (item.id === to || folders[item.id]?.parentId === to) return
-      if (!canMoveFolder(folders, item.id, to)) { toast('Folder tidak bisa dipindah ke dalam dirinya sendiri', 'error'); return }
-      st().moveFolder(item.id, to)
-    } else {
-      if ((docs[item.id]?.folderId ?? null) === to) return
-      st().moveDoc(item.id, to)
-    }
-    expand(to)
+  const move = async (from: string, toDir: string) => {
+    if (parentOf(from) === toDir) return
+    if (toDir === from || toDir.startsWith(from + '/')) { toast('Folder tidak bisa dipindah ke dalam dirinya sendiri', 'error'); return }
+    if (await moveItem(from, joinPath(toDir, from.slice(from.lastIndexOf('/') + 1)))) expand(toDir)
   }
 
-  const openMenu = (e: React.MouseEvent, item: Item) => {
+  const openMenu = (e: React.MouseEvent, path: string) => {
     e.preventDefault(); e.stopPropagation()
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    setMenu({ item, x: e.type === 'contextmenu' ? e.clientX : r.right, y: e.type === 'contextmenu' ? e.clientY : r.bottom })
+    setMenu({ path, x: e.type === 'contextmenu' ? e.clientX : r.right, y: e.type === 'contextmenu' ? e.clientY : r.bottom })
   }
 
-  const renderLevel = (parent: string | null, depth: number): React.ReactNode => {
-    const c = folderContents(folders, docs, parent)
-    return (
-      <>
-        {c.folders.map((f) => (
-          <FolderRow
-            key={f.id} folder={f} depth={depth}
-            open={!collapsed.has(f.id)} selected={selectedFolder === f.id}
-            renaming={renaming === key({ type: 'folder', id: f.id })}
-            onToggle={() => { setSelectedFolder(f.id); setCollapsed((s) => { const n = new Set(s); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n }) }}
-            onMenu={(e) => openMenu(e, { type: 'folder', id: f.id })}
-            onRename={(v) => commitRename({ type: 'folder', id: f.id }, v)}
-            onCancelRename={() => setRenaming(null)}
-            onDropItem={(raw) => move(raw, f.id)}
-          >
-            {!collapsed.has(f.id) && renderLevel(f.id, depth + 1)}
-          </FolderRow>
-        ))}
-        {c.docs.map((d) => (
-          <DocRow
-            key={d.id} doc={d} depth={depth} active={d.id === activeDocId}
-            renaming={renaming === key({ type: 'doc', id: d.id })}
-            onOpen={() => { setSelectedFolder(undefined); onOpen(d.id) }}
-            onMenu={(e) => openMenu(e, { type: 'doc', id: d.id })}
-            onRename={(v) => commitRename({ type: 'doc', id: d.id }, v)}
-            onCancelRename={() => setRenaming(null)}
-            onDropItem={(raw) => move(raw, d.folderId && folders[d.folderId] ? d.folderId : null)}
-          />
-        ))}
-      </>
+  const renderLevel = (dir: string, depth: number): React.ReactNode => childrenOf(tree, dir).map((e) => (e.kind === 'folder'
+    ? (
+      <FolderRow
+        key={e.path} entry={e} depth={depth}
+        open={!collapsed.has(e.path)} selected={selectedFolder === e.path}
+        renaming={renaming === e.path}
+        onToggle={() => { setSelectedFolder(e.path); setCollapsed((s) => { const n = new Set(s); if (n.has(e.path)) n.delete(e.path); else n.add(e.path); return n }) }}
+        onMenu={(ev) => openMenu(ev, e.path)}
+        onRename={(v) => void commitRename(e.path, v)}
+        onCancelRename={() => setRenaming(null)}
+        onDropItem={(raw) => void move(raw, e.path)}
+      >
+        {!collapsed.has(e.path) && renderLevel(e.path, depth + 1)}
+      </FolderRow>
     )
-  }
+    : (
+      <DocRow
+        key={e.path} entry={e} depth={depth} active={e.path === activePath}
+        renaming={renaming === e.path}
+        onOpen={() => { setSelectedFolder(undefined); onOpen(e.path) }}
+        onMenu={(ev) => openMenu(ev, e.path)}
+        onRename={(v) => void commitRename(e.path, v)}
+        onCancelRename={() => setRenaming(null)}
+        onDropItem={(raw) => void move(raw, dir)}
+      />
+    )))
 
-  const empty = Object.keys(folders).length === 0 && Object.keys(docs).length === 0
-  const menuFolder = menu?.item.type === 'folder' ? menu.item.id : null
+  const menuEntry = menu ? byPath.get(menu.path) : undefined
+  const menuFolder = menuEntry?.kind === 'folder' ? menuEntry.path : null
+  const where = target ? ` di "${byPath.get(target)?.name ?? target}"` : ''
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-panel" aria-label="Explorer project">
       <div className="flex h-14 shrink-0 items-center gap-1 border-b border-line pl-3 pr-1.5">
-        {renaming === 'project'
-          ? <RenameInput value={project.name} onCommit={(v) => commitRename('project', v)} onCancel={() => setRenaming(null)} className="text-[13px] font-semibold" />
-          : <button onDoubleClick={() => setRenaming('project')} title="Double-click untuk ganti nama project" className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold">{project.name}</button>}
-        <IconBtn title={target ? `Folder baru di "${folders[target].name}"` : 'Folder baru'} onClick={() => add('folder', target)}><FolderPlus size={15} /></IconBtn>
-        <IconBtn title={target ? `Editor baru di "${folders[target].name}"` : 'Editor baru'} onClick={() => add('canvas', target)}><PenTool size={14} /></IconBtn>
-        <IconBtn title={target ? `Doc baru di "${folders[target].name}"` : 'Doc baru'} onClick={() => add('text', target)}><FilePlus2 size={15} /></IconBtn>
+        <span title="Folder .syntext/ di project ini" className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold">{project}</span>
+        <IconBtn title={`Folder baru${where}`} onClick={() => void add('folder', target)}><FolderPlus size={15} /></IconBtn>
+        <IconBtn title={`Editor baru${where}`} onClick={() => void add('canvas', target)}><PenTool size={14} /></IconBtn>
+        <IconBtn title={`Doc baru${where}`} onClick={() => void add('doc', target)}><FilePlus2 size={15} /></IconBtn>
         <IconBtn title="Sembunyikan explorer" onClick={onCollapse}><PanelLeftClose size={15} /></IconBtn>
       </div>
 
       <div
         role="tree"
         className={`scroll-thin min-h-0 flex-1 overflow-y-auto py-1.5 ${rootOver ? 'bg-violet/5' : ''}`}
-        onClick={(e) => { if (e.target === e.currentTarget) setSelectedFolder(null) }}
+        onClick={(e) => { if (e.target === e.currentTarget) setSelectedFolder('') }}
         onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_MIME)) { e.preventDefault(); setRootOver(true) } }}
         onDragLeave={(e) => { if (e.target === e.currentTarget) setRootOver(false) }}
-        onDrop={(e) => { setRootOver(false); const raw = e.dataTransfer.getData(DRAG_MIME); if (raw) { e.preventDefault(); move(raw, null) } }}
+        onDrop={(e) => { setRootOver(false); const raw = e.dataTransfer.getData(DRAG_MIME); if (raw) { e.preventDefault(); void move(raw, '') } }}
       >
-        {empty ? (
+        {tree.length === 0 ? (
           <div className="px-4 py-6 text-center text-[13px] text-muted">
-            Project masih kosong.
-            <button onClick={() => add('folder', null)} className="mx-auto mt-3 flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-ink hover:bg-card"><FolderPlus size={14} /> Folder baru</button>
+            Folder .syntext/ masih kosong.
+            <button onClick={() => void add('folder', '')} className="mx-auto mt-3 flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-ink hover:bg-card"><FolderPlus size={14} /> Folder baru</button>
           </div>
-        ) : renderLevel(null, 0)}
+        ) : renderLevel('', 0)}
       </div>
 
-      {menu && (
+      {menu && menuEntry && (
         <div
           role="menu"
           className="fixed z-50 w-48 rounded-xl border border-line bg-card p-1 shadow-2xl"
           style={{ left: Math.min(menu.x, window.innerWidth - 200), top: Math.min(menu.y + 4, window.innerHeight - 220) }}
           onClick={(e) => e.stopPropagation()}
         >
-          {menuFolder && (
+          {menuFolder !== null && (
             <>
-              <MenuItem icon={<FolderPlus size={14} />} onClick={() => { setMenu(null); add('folder', menuFolder) }}>Subfolder baru</MenuItem>
-              <MenuItem icon={<PenTool size={13} />} onClick={() => { setMenu(null); add('canvas', menuFolder) }}>Editor baru</MenuItem>
-              <MenuItem icon={<FilePlus2 size={14} />} onClick={() => { setMenu(null); add('text', menuFolder) }}>Doc baru</MenuItem>
+              <MenuItem icon={<FolderPlus size={14} />} onClick={() => { setMenu(null); void add('folder', menuFolder) }}>Subfolder baru</MenuItem>
+              <MenuItem icon={<PenTool size={13} />} onClick={() => { setMenu(null); void add('canvas', menuFolder) }}>Editor baru</MenuItem>
+              <MenuItem icon={<FilePlus2 size={14} />} onClick={() => { setMenu(null); void add('doc', menuFolder) }}>Doc baru</MenuItem>
               <div className="my-1 h-px bg-line" />
             </>
           )}
-          <MenuItem icon={<Pencil size={13} />} onClick={() => { setRenaming(key(menu.item)); setMenu(null) }}>Ganti nama</MenuItem>
-          <MenuItem icon={<Trash2 size={13} />} danger onClick={() => { const i = menu.item; setMenu(null); void remove(i) }}>Hapus</MenuItem>
+          <MenuItem icon={<Pencil size={13} />} onClick={() => { setRenaming(menu.path); setMenu(null) }}>Ganti nama</MenuItem>
+          <MenuItem icon={<Trash2 size={13} />} danger onClick={() => { setMenu(null); void remove(menuEntry) }}>Hapus</MenuItem>
         </div>
       )}
     </aside>
@@ -205,8 +214,8 @@ export function ProjectTree({ projectId, activeDocId, onOpen, onCollapse }: { pr
 
 const rowCls = 'group flex h-7 w-full cursor-pointer items-center gap-1.5 pr-1 text-[13px] outline-none'
 
-function FolderRow({ folder, depth, open, selected, renaming, onToggle, onMenu, onRename, onCancelRename, onDropItem, children }: {
-  folder: Folder; depth: number; open: boolean; selected: boolean; renaming: boolean
+function FolderRow({ entry: folder, depth, open, selected, renaming, onToggle, onMenu, onRename, onCancelRename, onDropItem, children }: {
+  entry: TreeEntry; depth: number; open: boolean; selected: boolean; renaming: boolean
   onToggle: () => void; onMenu: (e: React.MouseEvent) => void; onRename: (v: string) => void; onCancelRename: () => void; onDropItem: (raw: string) => void
   children: React.ReactNode
 }) {
@@ -215,7 +224,7 @@ function FolderRow({ folder, depth, open, selected, renaming, onToggle, onMenu, 
     <div role="treeitem" aria-expanded={open} aria-selected={selected}>
       <div
         draggable={!renaming}
-        onDragStart={(e) => { e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ type: 'folder', id: folder.id })); e.dataTransfer.effectAllowed = 'move' }}
+        onDragStart={(e) => { e.dataTransfer.setData(DRAG_MIME, folder.path); e.dataTransfer.effectAllowed = 'move' }}
         onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_MIME)) { e.preventDefault(); e.stopPropagation(); setOver(true) } }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { setOver(false); const raw = e.dataTransfer.getData(DRAG_MIME); if (raw) { e.preventDefault(); e.stopPropagation(); onDropItem(raw) } }}
@@ -242,18 +251,18 @@ function FolderRow({ folder, depth, open, selected, renaming, onToggle, onMenu, 
   )
 }
 
-function DocRow({ doc, depth, active, renaming, onOpen, onMenu, onRename, onCancelRename, onDropItem }: {
-  doc: Doc; depth: number; active: boolean; renaming: boolean
+function DocRow({ entry: doc, depth, active, renaming, onOpen, onMenu, onRename, onCancelRename, onDropItem }: {
+  entry: TreeEntry; depth: number; active: boolean; renaming: boolean
   onOpen: () => void; onMenu: (e: React.MouseEvent) => void; onRename: (v: string) => void; onCancelRename: () => void
   /** item yang di-drop ke sebuah file masuk ke folder file itu */
   onDropItem: (raw: string) => void
 }) {
-  const isText = doc.kind === 'text'
+  const isText = doc.kind === 'doc'
   return (
     <div
       role="treeitem" aria-selected={active} tabIndex={0}
       draggable={!renaming}
-      onDragStart={(e) => { e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ type: 'doc', id: doc.id })); e.dataTransfer.effectAllowed = 'move' }}
+      onDragStart={(e) => { e.dataTransfer.setData(DRAG_MIME, doc.path); e.dataTransfer.effectAllowed = 'move' }}
       onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_MIME)) { e.preventDefault(); e.stopPropagation() } }}
       onDrop={(e) => { const raw = e.dataTransfer.getData(DRAG_MIME); if (raw) { e.preventDefault(); e.stopPropagation(); onDropItem(raw) } }}
       onClick={renaming ? undefined : onOpen}

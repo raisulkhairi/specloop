@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { TextStyleKit } from '@tiptap/extension-text-style'
@@ -8,11 +8,18 @@ import { TableKit } from '@tiptap/extension-table'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { CharacterCount, Placeholder } from '@tiptap/extensions'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { ChevronLeft } from 'lucide-react'
+import { AlertTriangle, Loader2 } from 'lucide-react'
 import { useDocStore } from '../store/useDocStore'
+import { onFileEvent, registerFlush, useFiles } from '../store/useFiles'
 import { Logo } from '../components/Logo'
-import { folderPath } from '../lib/folders'
-import { markdownToHtml } from '../lib/docMarkdown'
+import { toast } from '../components/Toast'
+import { moveItem } from '../components/ProjectTree'
+import { readFile, writeFile } from '../lib/api'
+import { confirmDialog } from '../lib/dialog'
+import { detectUnsupported, docWriteText, htmlToMarkdown, markdownToHtml, type Unsupported } from '../lib/docMarkdown'
+import { conflictMessage, copyText, decideOnExternalChange } from '../lib/sync'
+import { parentOf, renamedPath, validName } from '../lib/pathTree'
+import { displayName } from '../../shared/fileApi'
 import { cleanPastedHtml } from '../lib/pasteClean'
 import type { EmbedRef } from '../lib/embed'
 import { EmbedPicker } from '../components/EmbedPicker'
@@ -43,24 +50,44 @@ function embedRefs(node: PMNode): EmbedRef[] {
   return out
 }
 
-/** Editor dokumen tulisan (rich text, seperti dokumen biasa) di dalam folder. */
-export function DocPage({ id, onHome }: { id: string; onHome: () => void }) {
-  const doc = useDocStore((s) => s.docs[id])
-  const folders = useDocStore((s) => s.folders)
-  const [name, setName] = useState(doc?.name ?? '')
-  // ikuti ganti nama dari luar (mis. Explorer)
-  const [syncedName, setSyncedName] = useState(doc?.name)
-  if (doc && doc.name !== syncedName) { setSyncedName(doc.name); setName(doc.name) }
+type Loaded = { html: string; md: string; version: string; unsupported: Unsupported[] }
+type SaveState = 'saved' | 'saving' | 'dirty' | 'blocked'
+
+/** Doc = file Markdown di `.syntext/`. Dimuat dulu, lalu editor dibuat dengan isi awalnya. */
+export function DocPage({ path }: { path: string }) {
+  const [file, setFile] = useState<Loaded | 'missing' | null>(null)
+  useEffect(() => {
+    let alive = true
+    readFile(path).then(
+      ({ content, version }) => alive && setFile({ md: content, html: markdownToHtml(content), version, unsupported: detectUnsupported(content) }),
+      () => alive && setFile('missing'),
+    )
+    return () => { alive = false }
+  }, [path])
+  if (file === null) return <div className="grid h-full place-items-center"><Loader2 className="animate-spin text-muted" /></div>
+  if (file === 'missing') return <Missing path={path} />
+  return <DocEditor path={path} initial={file} />
+}
+
+function Missing({ path }: { path: string }) {
+  return <div className="grid h-full place-items-center p-6 text-center"><div><p className="text-lg font-semibold text-ink/80">File tidak ditemukan</p><p className="mt-1 text-sm text-muted">{path} sudah dihapus atau dipindah dari luar Syntext.</p></div></div>
+}
+
+/** Editor dokumen tulisan (rich text). Disimpan sebagai Markdown hanya setelah benar-benar diedit. */
+function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
+  const tree = useFiles((s) => s.tree)
+  const canvases = useFiles((s) => s.canvases)
   const [picker, setPicker] = useState(false)
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
-
-  // doc lama berformat markdown dikonversi sekali ke HTML; tersimpan sebagai HTML pada edit berikutnya
-  const [initial] = useState(() => (doc?.format === 'html' ? doc.content ?? '' : markdownToHtml(doc?.content ?? '')))
-  const latest = useRef<string | null>(null)
+  const [unsupported, setUnsupported] = useState(initial.unsupported)
+  const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [missing, setMissing] = useState(false)
+  // state penyimpanan di ref: dipakai di callback async tanpa menunggu render
+  const sync = useRef({ base: initial.version as string | null, baseline: null as string | null, dirty: false, confirmed: false, blocked: false, chain: Promise.resolve() })
 
   const editor = useEditor({
     extensions: EXTENSIONS,
-    content: initial,
+    content: initial.html,
     // fokus ke isi dokumen, kecuali user sedang mengetik di input lain (mis. ganti nama di Explorer)
     autofocus: document.activeElement instanceof HTMLInputElement ? false : 'start',
     editorProps: {
@@ -68,7 +95,6 @@ export function DocPage({ id, onHome }: { id: string; onHome: () => void }) {
       // tempel dari Google Docs/Word: buang warna hitam/putih, latar, font & ukuran pt bawaan (Ctrl+Shift+V = tanpa format, bawaan ProseMirror)
       transformPastedHTML: cleanPastedHtml,
     },
-    onUpdate: ({ editor: e }) => { latest.current = e.isEmpty ? '' : e.getHTML() },
   })
 
   const info = useEditorState({
@@ -77,52 +103,143 @@ export function DocPage({ id, onHome }: { id: string; onHome: () => void }) {
     equalityFn: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   })
 
-  // autosave (debounce) + simpan saat halaman ditutup
+  const currentMd = useCallback(() => (editor ? htmlToMarkdown(editor.isEmpty ? '' : editor.getHTML()) : ''), [editor])
+  // baseline: isi awal menurut editor; hanya perbedaan dari baseline yang dianggap edit
+  useEffect(() => { if (editor && sync.current.baseline === null) sync.current.baseline = currentMd() }, [editor, currentMd])
+
+  /** Ganti isi editor dengan versi disk (tanpa menandai sebagai edit). */
+  const reload = useCallback(async () => {
+    const s = sync.current
+    let file: { content: string; version: string }
+    try { file = await readFile(path) } catch { setMissing(true); s.base = null; return }
+    setMissing(false)
+    s.base = file.version; s.dirty = false; s.blocked = false; s.confirmed = false
+    setUnsupported(detectUnsupported(file.content))
+    setSaveState('saved')
+    if (!editor) return
+    const { from, to } = editor.state.selection
+    editor.commands.setContent(markdownToHtml(file.content), { emitUpdate: false })
+    const max = editor.state.doc.content.size
+    editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) })
+    s.baseline = currentMd()
+  }, [editor, path, currentMd])
+
+  const discardLocal = useCallback(async () => {
+    await copyText(currentMd())
+    toast(conflictMessage('doc'), 'error')
+  }, [currentMd])
+
+  const unsupportedRef = useRef(unsupported)
+  useEffect(() => { unsupportedRef.current = unsupported }, [unsupported])
+
+  const saveNow = useCallback(async (ask = false) => {
+    const s = sync.current
+    if (!s.dirty || (s.blocked && !ask)) return
+    const text = docWriteText(currentMd(), s.baseline ?? '')
+    if (text === null) { s.dirty = false; setSaveState('saved'); return }
+    if (unsupportedRef.current.length && !s.confirmed) {
+      const ok = await confirmDialog({
+        title: 'Simpan dan hapus konten tak didukung?',
+        message: `Doc ini berisi ${unsupportedRef.current.length} bagian yang tidak bisa ditampilkan editor. Bagian itu akan hilang dari file bila disimpan.`,
+        confirmLabel: 'Simpan', danger: true,
+      })
+      if (!ok) { s.blocked = true; setSaveState('blocked'); return }
+      s.confirmed = true; s.blocked = false
+    }
+    setSaveState('saving')
+    const r = await writeFile(path, text, s.base)
+    if (r.ok) { s.base = r.version; s.baseline = text.trimEnd(); s.dirty = false; setSaveState('saved'); setUnsupported([]); return }
+    await discardLocal()
+    await reload()
+  }, [path, currentMd, discardLocal, reload])
+
+  /** simpan berurutan (baseVersion bergantung pada penyimpanan sebelumnya) */
+  const save = useCallback((ask = false) => {
+    const s = sync.current
+    s.chain = s.chain.then(() => saveNow(ask), () => saveNow(ask))
+    return s.chain
+  }, [saveNow])
+
+  // edit pengguna → tandai dan simpan (debounce); simpan juga saat Doc ditutup
   useEffect(() => {
     if (!editor) return
-    let t: ReturnType<typeof setTimeout> | undefined
-    const save = () => {
-      const html = latest.current
-      const d = useDocStore.getState().docs[id]
-      if (html !== null && d && (d.content !== html || d.format !== 'html')) useDocStore.getState().updateTextDoc(id, html)
+    const timer: { id?: ReturnType<typeof setTimeout> } = {}
+    const onUpdate = () => {
+      sync.current.dirty = true
+      if (!sync.current.blocked) setSaveState('dirty')
+      clearTimeout(timer.id)
+      timer.id = setTimeout(() => void save(), 400)
     }
-    const onUpdate = () => { clearTimeout(t); t = setTimeout(save, 300) }
     editor.on('update', onUpdate)
-    return () => { editor.off('update', onUpdate); clearTimeout(t); save() }
-  }, [editor, id])
+    const unregister = registerFlush(() => { clearTimeout(timer.id); return save() })
+    return () => { editor.off('update', onUpdate); unregister(); clearTimeout(timer.id); void save() }
+  }, [editor, save])
 
-  if (!doc) return null
-  const path = folderPath(folders, doc.folderId ?? null)
+  // perubahan file dari luar (Claude, editor lain)
+  useEffect(() => onFileEvent((e) => {
+    if (e.type === 'renamed' || e.path !== path) return
+    void (async () => {
+      await sync.current.chain
+      const decision = decideOnExternalChange({ dirty: sync.current.dirty, baseVersion: sync.current.base }, e.type === 'removed' ? null : e.version ?? null)
+      if (decision === 'ignore') return
+      if (decision === 'reload-discard') await discardLocal()
+      await reload()
+    })()
+  }), [path, discardLocal, reload])
+
+  const name = displayName(path)
+  const [title, setTitle] = useState(name)
+  const [syncedName, setSyncedName] = useState(name)
+  if (name !== syncedName) { setSyncedName(name); setTitle(name) }
   const commitName = () => {
-    const n = name.trim()
-    if (n && n !== doc.name) useDocStore.getState().renameDoc(id, n)
-    else setName(doc.name)
+    const n = validName(title)
+    if (n && n !== name) void moveItem(path, renamedPath(path, n))
+    else setTitle(name)
   }
   const insertEmbed = (ref: EmbedRef) => { setPicker(false); editor?.chain().focus().insertCanvasEmbed(ref).run() }
   const embeds = info?.embeds ?? []
   const st = useDocStore.getState()
-  const broken = embeds.filter((r) => { const d = st.docs[r.doc]; const ns = d && (st.currentId === d.id ? st.nodes : d.nodes); return !d || (r.node ? !ns?.some((n) => n.id === r.node) : false) }).length
+  const broken = embeds.filter((r) => {
+    if (!tree.some((e) => e.path === r.doc && e.kind === 'canvas')) return true
+    if (!r.node) return false
+    const c = st.currentId === r.doc ? { nodes: st.nodes } : canvases[r.doc]
+    return !!c && ('error' in c || !c.nodes.some((n) => n.id === r.node))
+  }).length
+  const folder = parentOf(path)
+
+  if (missing) return <Missing path={path} />
 
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-panel px-4">
-        <button onClick={onHome} title="Kembali ke Home" className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-card hover:text-ink">
-          <ChevronLeft size={16} /> <Logo size={24} />
-        </button>
+        <Logo size={24} />
         <div className="min-w-0">
-          {path.length > 0 && <div className="truncate font-mono text-[11px] text-dim">{path.map((f) => f.name).join(' / ')}</div>}
+          {folder && <div className="truncate font-mono text-[11px] text-dim">{folder.split('/').join(' / ')}</div>}
           <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
             onBlur={commitName}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setName(doc.name); e.currentTarget.blur() } }}
-            aria-label="Judul dokumen"
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setTitle(name); e.currentTarget.blur() } }}
+            aria-label="Nama file"
             className="w-[min(420px,50vw)] truncate rounded bg-transparent text-[15px] font-semibold outline-none focus:bg-card"
           />
         </div>
       </header>
 
       {editor && <DocEditorToolbar editor={editor} onEmbed={() => setPicker(true)} />}
+
+      {unsupported.length > 0 && (
+        <div className="flex items-start gap-2.5 border-b border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-[13px] text-amber-100" role="alert">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-300" />
+          <div className="min-w-0 flex-1">
+            <p>{saveState === 'blocked' ? 'Perubahan tidak disimpan. ' : ''}Doc ini berisi konten yang tidak didukung editor dan akan hilang bila disimpan:</p>
+            <ul className="mt-1 list-disc pl-5 font-mono text-[12px] text-amber-100/80">
+              {unsupported.map((u, i) => <li key={i} className="truncate">baris {u.line}: {u.kind} — {u.snippet}</li>)}
+            </ul>
+          </div>
+          {saveState === 'blocked' && <button onClick={() => void save(true)} className="shrink-0 rounded-lg border border-amber-300/40 px-2.5 py-1 hover:bg-amber-400/10">Simpan sekarang</button>}
+        </div>
+      )}
 
       {/* klik area kosong di sekitar halaman → kursor ke akhir dokumen */}
       <div ref={setScroller} className="scroll-thin min-h-0 flex-1 overflow-y-auto bg-bg px-4" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); editor?.commands.focus('end') } }}>
@@ -132,9 +249,10 @@ export function DocPage({ id, onHome }: { id: string; onHome: () => void }) {
         </div>
       </div>
       <footer className="flex h-7 shrink-0 items-center border-t border-line bg-panel px-4 font-mono text-[11px] text-dim">
-        {info?.words ?? 0} kata{embeds.length > 0 && <> · {embeds.length} embed{broken > 0 && <span className="text-bad"> ({broken} rusak)</span>}</>} · tersimpan otomatis
+        {info?.words ?? 0} kata{embeds.length > 0 && <> · {embeds.length} embed{broken > 0 && <span className="text-bad"> ({broken} rusak)</span>}</>}
+        {' · '}{saveState === 'saved' ? 'tersimpan ke file' : saveState === 'saving' ? 'menyimpan…' : saveState === 'blocked' ? <span className="text-amber-300">tidak tersimpan</span> : 'belum tersimpan'}
       </footer>
-      {picker && doc.projectId && <EmbedPicker projectId={doc.projectId} onPick={insertEmbed} onClose={() => { setPicker(false); editor?.commands.focus() }} />}
+      {picker && <EmbedPicker onPick={insertEmbed} onClose={() => { setPicker(false); editor?.commands.focus() }} />}
     </div>
   )
 }

@@ -154,3 +154,46 @@ function placeComments(nodes: AppNode[]): AppNode[] {
   }
   return out
 }
+
+const NEW_GAP = 120
+
+/**
+ * Tata hanya node `ids` (node tanpa posisi di file). Node lain tidak dipindah: hasil tata letak diletakkan
+ * di kanan bounding box node yang sudah berposisi, atau mulai (0,0) bila semua node baru.
+ * Komentar baru yang menempel ke node berposisi diletakkan di samping node itu.
+ */
+export function placeUnpositioned(nodes: AppNode[], edges: AppEdge[], ids: string[], direction: 'TB' | 'LR' = 'TB'): AppNode[] {
+  if (!ids.length) return nodes
+  const fresh = new Set(ids)
+  const fixed = nodes.filter((n) => !fresh.has(n.id))
+  const fixedIds = new Set(fixed.map((n) => n.id))
+  const pinnedToFixed = (n: AppNode) => n.type === 'comment' && !!n.data.target && fixedIds.has(n.data.target)
+  const group = nodes.filter((n) => fresh.has(n.id) && !pinnedToFixed(n))
+  const groupIds = new Set(group.map((n) => n.id))
+  const laid = group.length ? autoLayout(group, edges.filter((e) => groupIds.has(e.source) && groupIds.has(e.target)), direction) : []
+
+  let dx = 0, dy = 0
+  if (laid.length) {
+    const minX = Math.min(...laid.map((n) => n.position.x)), minY = Math.min(...laid.map((n) => n.position.y))
+    if (fixed.length) {
+      dx = Math.max(...fixed.map((n) => n.position.x + nodeSize(n).width)) + NEW_GAP - minX
+      dy = Math.min(...fixed.map((n) => n.position.y)) - minY
+    } else { dx = -minX; dy = -minY }
+  }
+  const pos = new Map(laid.map((n) => [n.id, { x: Math.round(n.position.x + dx), y: Math.round(n.position.y + dy) }]))
+  const sized = new Map(laid.map((n) => [n.id, n]))
+  const out = nodes.map((n) => {
+    const p = pos.get(n.id)
+    if (!p) return n
+    const l = sized.get(n.id)!
+    return { ...n, position: p, ...(l.width !== n.width || l.height !== n.height ? { width: l.width, height: l.height } : {}) } as AppNode
+  })
+  // komentar baru → di samping target berposisinya (berurutan)
+  for (let i = 0; i < out.length; i++) {
+    const c = out[i]
+    if (!fresh.has(c.id) || !pinnedToFixed(c) || c.type !== 'comment') continue
+    const t = out.find((n) => n.id === c.data.target)!
+    out[i] = { ...c, position: besideTarget(t, out.slice(0, i), c.id) }
+  }
+  return out
+}

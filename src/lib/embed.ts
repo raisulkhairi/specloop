@@ -2,14 +2,14 @@
  * Embed elemen kanvas di Doc (PRD, spesifikasi, …). Disimpan di markdown sebagai blok kode berbahasa `embed`:
  *
  *   ```embed
- *   doc: <id file Editor>
+ *   doc: <path file kanvas, mis. flows/login.canvas.json>
  *   node: <id elemen>        ← tanpa baris ini = seluruh kanvas
  *   ```
  *
  * Isi tidak disalin: pratinjau Doc selalu membaca elemen terbaru dari file Editor-nya,
  * jadi perubahan di Editor langsung terlihat di Doc. Viewer markdown lain tetap menampilkannya sebagai blok kode.
  */
-import type { AppNode, Doc } from '../types'
+import type { AppNode } from '../types'
 import { nodeLabel } from './presentation'
 
 export const EMBED_LANG = 'embed'
@@ -50,10 +50,4 @@ export function findEmbeds(markdown: string): EmbedRef[] {
     if (r) out.push(r)
   }
   return out
-}
-
-/** Node terkini sebuah file kanvas: state editor bila file itu sedang dibuka, selain itu data tersimpan. */
-export function canvasNodes(doc: Doc | undefined, current: { id: string | null; nodes: AppNode[] }): AppNode[] {
-  if (!doc) return []
-  return current.id === doc.id ? current.nodes : doc.nodes
 }

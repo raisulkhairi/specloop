@@ -1,34 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Blocks, LayoutTemplate, PenTool, Search, X } from 'lucide-react'
-import { useDocStore } from '../store/useDocStore'
-import { folderPath } from '../lib/folders'
-import { canvasNodes, embeddable, type EmbedRef } from '../lib/embed'
+import { useFiles } from '../store/useFiles'
+import { useCanvasSource } from '../store/useCanvasSource'
+import { embeddable, type EmbedRef } from '../lib/embed'
+import { parentOf } from '../lib/pathTree'
 import { DocEmbed } from './DocEmbed'
 
-type Props = { projectId: string; onPick: (ref: EmbedRef) => void; onClose: () => void }
+type Props = { onPick: (ref: EmbedRef) => void; onClose: () => void }
 const WHOLE = '__whole__'
 
 /** Dialog memilih elemen kanvas (file Editor di project yang sama) untuk di-embed di Doc. */
-export function EmbedPicker({ projectId, onPick, onClose }: Props) {
-  const docs = useDocStore((s) => s.docs)
-  const folders = useDocStore((s) => s.folders)
-  const currentId = useDocStore((s) => s.currentId)
-  const currentNodes = useDocStore((s) => s.nodes)
-  const canvases = useMemo(
-    () => Object.values(docs).filter((d) => d.projectId === projectId && (d.kind ?? 'canvas') === 'canvas').sort((a, b) => b.updatedAt - a.updatedAt),
-    [docs, projectId],
-  )
-  const [docId, setDocId] = useState(() => canvases.find((d) => d.nodes.some((n) => n.type === 'api'))?.id ?? canvases[0]?.id ?? null)
+export function EmbedPicker({ onPick, onClose }: Props) {
+  const tree = useFiles((s) => s.tree)
+  const canvases = useMemo(() => tree.filter((e) => e.kind === 'canvas').sort((a, b) => b.mtime - a.mtime), [tree])
+  const [docId, setDocId] = useState(() => canvases[0]?.path ?? null)
+  const source = useCanvasSource(docId)
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
   const items = useMemo(() => {
-    const all = embeddable(canvasNodes(docId ? docs[docId] : undefined, { id: currentId, nodes: currentNodes }))
+    const all = embeddable(source.nodes)
     const s = q.trim().toLowerCase()
     return s ? all.filter((i) => `${i.label} ${i.type}`.toLowerCase().includes(s)) : all
-  }, [docId, docs, currentId, currentNodes, q])
+  }, [source.nodes, q])
   // pilihan default: elemen pertama (biasanya API contract)
   const sel = picked && (picked === WHOLE || items.some((i) => i.node.id === picked)) ? picked : items[0]?.node.id ?? (docId ? WHOLE : null)
   const ref: EmbedRef | null = docId && sel ? (sel === WHOLE ? { doc: docId } : { doc: docId, node: sel }) : null
@@ -73,9 +69,9 @@ export function EmbedPicker({ projectId, onPick, onClose }: Props) {
             <nav aria-label="File Editor" className="w-[210px] shrink-0 overflow-y-auto border-r border-line p-2 scroll-thin">
               <h3 className="px-2 pb-1.5 pt-1 font-mono text-[10.5px] uppercase tracking-widest text-dim">File Editor</h3>
               {canvases.map((d) => {
-                const path = folderPath(folders, d.folderId ?? null).map((f) => f.name).join(' / ')
+                const path = parentOf(d.path).split('/').join(' / ')
                 return (
-                  <button key={d.id} onClick={() => { setDocId(d.id); setPicked(null) }} aria-current={d.id === docId} className={rowCls(d.id === docId)}>
+                  <button key={d.path} onClick={() => { setDocId(d.path); setPicked(null) }} aria-current={d.path === docId} className={rowCls(d.path === docId)}>
                     <PenTool size={13} className="shrink-0 text-violet-soft" />
                     <span className="min-w-0"><span className="block truncate">{d.name}</span>{path && <span className="block truncate font-mono text-[10.5px] text-dim">{path}</span>}</span>
                   </button>

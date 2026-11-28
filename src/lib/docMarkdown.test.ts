@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectUnsupported, embedHtml, htmlToMarkdown, markdownToHtml } from './docMarkdown'
+import { detectUnsupported, docWriteText, embedHtml, htmlToMarkdown, markdownToHtml } from './docMarkdown'
 
 describe('markdownToHtml', () => {
   it('kosong tetap kosong', () => {
@@ -97,5 +97,15 @@ describe('detectUnsupported', () => {
   })
   it('footnote di dalam blok kode tidak dilaporkan', () => {
     expect(detectUnsupported('```\nx[^1]\n```')).toEqual([])
+  })
+})
+
+describe('docWriteText', () => {
+  it('sama dengan baseline (isi awal setelah konversi editor) → null, tidak ditulis', () => {
+    expect(docWriteText('# A', '# A')).toBeNull()
+  })
+  it('berbeda → ditulis dengan satu newline di akhir', () => {
+    expect(docWriteText('# B', '# A')).toBe('# B\n')
+    expect(docWriteText('', '# A')).toBe('')
   })
 })

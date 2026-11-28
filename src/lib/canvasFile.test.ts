@@ -170,4 +170,8 @@ describe('parseCanvasText', () => {
     expect(parseCanvasText('{"a": [1, 2,]}')).toMatchObject({ ok: false, line: 1, column: 13 })
     expect(parseCanvasText('{"a": 1')).toMatchObject({ ok: false, line: 1, column: 8 })
   })
+  it('pesan error tanpa potongan isi file', () => {
+    const r = parseCanvasText('{\n  "nodes": [\n  rusak\n}')
+    expect(r.ok === false && r.error).toBe("Unexpected token 'r'")
+  })
 })

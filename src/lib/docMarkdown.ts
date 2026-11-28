@@ -225,3 +225,13 @@ export function detectUnsupported(md: string): Unsupported[] {
   walk(markedDefault.lexer(md))
   return out.sort((a, b) => a.line - b.line)
 }
+
+/**
+ * Teks yang perlu ditulis ke file Doc, atau null bila tidak ada edit nyata.
+ * `baseline` = Markdown hasil konversi isi editor tepat setelah file dimuat: transaksi editor yang tidak
+ * mengubah isi (mis. klik yang merapikan tabel) tidak boleh menulis ulang file tulisan Claude.
+ */
+export function docWriteText(current: string, baseline: string): string | null {
+  if (current === baseline) return null
+  return current ? current + '\n' : ''
+}

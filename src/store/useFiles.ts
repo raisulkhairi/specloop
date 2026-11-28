@@ -30,6 +30,16 @@ export function onFileEvent(fn: Listener): () => void {
   return () => { listeners.delete(fn) }
 }
 
+/** Simpan semua edit yang tertunda (Editor & Doc) — dipanggil sebelum rename/pindah/hapus lewat Explorer. */
+const flushers = new Set<() => Promise<void>>()
+export function registerFlush(fn: () => Promise<void>): () => void {
+  flushers.add(fn)
+  return () => { flushers.delete(fn) }
+}
+export async function flushAll(): Promise<void> {
+  await Promise.all([...flushers].map((f) => f().catch(() => undefined)))
+}
+
 let unsubscribe: (() => void) | null = null
 const loading = new Set<string>()
 

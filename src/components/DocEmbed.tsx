@@ -1,10 +1,11 @@
 import { useContext, useEffect, useId, useMemo, useState } from 'react'
 import { ExternalLink, Link2Off } from 'lucide-react'
 import type { AppEdge, AppNode } from '../types'
-import { useDocStore } from '../store/useDocStore'
+import { useCanvasSource } from '../store/useCanvasSource'
+import { displayName } from '../../shared/fileApi'
 import { buildSvg, exportedNodes } from '../lib/svgExport'
 import { canvasMeasure } from '../lib/measure'
-import { canvasNodes, TYPE_LABEL, type EmbedRef } from '../lib/embed'
+import { TYPE_LABEL, type EmbedRef } from '../lib/embed'
 import { EmbedNav } from '../lib/embedContext'
 import { nodeLabel } from '../lib/presentation'
 import { getImageBase64 } from '../lib/imageStore'
@@ -13,15 +14,15 @@ import { ApiCard } from './ApiCard'
 
 /** Elemen kanvas yang di-embed di Doc. Selalu membaca data terbaru dari file Editor-nya. */
 export function DocEmbed({ embed, framed = true }: { embed: EmbedRef; framed?: boolean }) {
-  const doc = useDocStore((s) => s.docs[embed.doc])
-  const live = useDocStore((s) => (s.currentId === embed.doc ? s.nodes : null))
-  const liveEdges = useDocStore((s) => (s.currentId === embed.doc ? s.edges : null))
-  const nodes = canvasNodes(doc, { id: live ? embed.doc : null, nodes: live ?? [] })
-  const edges = liveEdges ?? doc?.edges ?? []
+  const src = useCanvasSource(embed.doc)
+  const { nodes, edges } = src
+  const doc = { name: displayName(embed.doc) }
   const target = embed.node ? nodes.find((n) => n.id === embed.node) : undefined
   const open = useContext(EmbedNav)
 
-  const missing = !doc || doc.kind === 'text' ? 'File Editor sumber tidak ditemukan (mungkin sudah dihapus).'
+  if (src.loading) return <div className="not-prose my-4 h-16 animate-pulse rounded-xl border border-line bg-card/40" aria-label="Memuat embed" />
+  const missing = !src.exists ? `File Editor "${embed.doc}" tidak ditemukan (mungkin sudah dihapus atau dipindah).`
+    : src.error ? `File Editor "${doc.name}" tidak bisa dibaca: ${src.error}`
     : embed.node && !target ? `Elemen tidak ditemukan di "${doc.name}" (mungkin sudah dihapus).`
     : !nodes.length ? `Kanvas "${doc.name}" masih kosong.` : null
   if (missing)
