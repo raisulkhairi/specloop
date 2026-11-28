@@ -109,3 +109,12 @@ describe('docWriteText', () => {
     expect(docWriteText('', '# A')).toBe('')
   })
 })
+
+describe('file contoh examples/.syntext', () => {
+  it.each(['prd-auth.md', 'design-system.md'])('%s stabil lewat editor', async (name) => {
+    const { readFile } = await import('node:fs/promises')
+    const md = await readFile(new URL(`../../examples/.syntext/${name}`, import.meta.url), 'utf8')
+    expect(htmlToMarkdown(markdownToHtml(md))).toBe(md.trimEnd())
+    expect(detectUnsupported(md)).toEqual([])
+  })
+})
