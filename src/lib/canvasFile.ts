@@ -262,16 +262,57 @@ export function serializeCanvas(c: Canvas): string {
 
 // ---------------------------------------------------------------- parse
 
+/** Offset karakter pertama yang membuat JSON tidak valid (pesan JSON.parse tidak selalu menyebut posisi). */
+function jsonErrorOffset(t: string): number {
+  let i = 0
+  const fail = (): never => { throw i }
+  const ws = () => { while (i < t.length && ' \t\n\r'.includes(t[i])) i++ }
+  const str = () => {
+    i++
+    while (i < t.length && t[i] !== '"') { if (t[i] === '\\') i++; else if (t[i] < ' ') fail(); i++ }
+    if (i >= t.length) fail()
+    i++
+  }
+  const value = (): void => {
+    ws()
+    const c = t[i]
+    if (c === '{') {
+      i++; ws()
+      if (t[i] === '}') { i++; return }
+      for (;;) {
+        ws(); if (t[i] !== '"') fail(); str(); ws()
+        if (t[i] !== ':') fail()
+        i++; value(); ws()
+        if (t[i] === ',') { i++; continue }
+        if (t[i] === '}') { i++; return }
+        fail()
+      }
+    }
+    if (c === '[') {
+      i++; ws()
+      if (t[i] === ']') { i++; return }
+      for (;;) {
+        value(); ws()
+        if (t[i] === ',') { i++; continue }
+        if (t[i] === ']') { i++; return }
+        fail()
+      }
+    }
+    if (c === '"') { str(); return }
+    const m = /^(-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?|true|false|null)/.exec(t.slice(i))
+    if (!m) fail()
+    i += m![0].length
+  }
+  try { value(); ws(); if (i < t.length) fail(); return t.length } catch (e) { return typeof e === 'number' ? e : t.length }
+}
+
 export function parseCanvasText(text: string): { ok: true; raw: unknown } | { ok: false; error: string; line: number; column: number } {
   try {
     return { ok: true, raw: JSON.parse(text) }
   } catch (e) {
-    const msg = (e as Error).message
-    const lc = msg.match(/line (\d+) column (\d+)/)
-    if (lc) return { ok: false, error: msg.replace(/\s*\(line \d+ column \d+\)/, ''), line: Number(lc[1]), column: Number(lc[2]) }
-    const pos = Number(msg.match(/position (\d+)/)?.[1] ?? text.length)
-    const before = text.slice(0, pos).split('\n')
-    return { ok: false, error: msg, line: before.length, column: before.at(-1)!.length + 1 }
+    const before = text.slice(0, jsonErrorOffset(text)).split('\n')
+    const error = (e as Error).message.replace(/\s*\(line \d+ column \d+\)/, '').replace(/,\s*"[\s\S]*" is not valid JSON$/, '')
+    return { ok: false, error, line: before.length, column: before.at(-1)!.length + 1 }
   }
 }
 

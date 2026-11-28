@@ -4,11 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -k -n api,web -c blue,magenta \"tsx watch server/index.ts --dir examples/.syntext --port 8787\" vite",
     "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
     "start": "tsx server/index.ts",
+    "check": "tsx scripts/check.ts",
     "preview": "vite preview",
-    "typecheck": "tsc -b && tsc -p tsconfig.server.json",
+    "typecheck": "tsc -b && tsc -p tsconfig.server.json && tsc -p tsconfig.scripts.json",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -56,6 +57,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/turndown": "5.0.6",
     "@vitejs/plugin-react": "^6.1.2",
+    "concurrently": "9.2.5",
     "oxlint": "^1.89.0",
     "tailwindcss": "4.3.4",
     "tsx": "4.23.15",

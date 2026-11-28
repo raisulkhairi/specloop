@@ -1,0 +1,20 @@
+{
+  "syntext": 1,
+  "name": "Login",
+  "nodes": [
+    { "id": "start", "type": "shape", "data": { "shape": "terminal", "label": "Start" } },
+    { "id": "input", "type": "shape", "data": { "shape": "io", "label": "Input email & password" } },
+    { "id": "valid", "type": "shape", "data": { "shape": "decision", "label": "Valid?" } },
+    { "id": "login_api", "type": "shape", "data": { "shape": "process", "label": "POST /api/login" } },
+    { "id": "error", "type": "shape", "data": { "shape": "display", "label": "Tampilkan error", "color": "#ef4444" } },
+    { "id": "dashboard", "type": "shape", "data": { "shape": "terminal", "label": "Dashboard", "color": "#10b981" } }
+  ],
+  "edges": [
+    { "id": "e1", "source": "start", "target": "input" },
+    { "id": "e2", "source": "input", "target": "valid" },
+    { "id": "e3", "source": "valid", "target": "login_api", "label": "Ya" },
+    { "id": "e4", "source": "valid", "target": "error", "label": "Tidak" },
+    { "id": "e5", "source": "error", "target": "input", "data": { "dashed": true } },
+    { "id": "e6", "source": "login_api", "target": "dashboard" }
+  ]
+}

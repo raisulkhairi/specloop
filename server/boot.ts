@@ -1,0 +1,53 @@
+/** Persiapan server: argumen, folder `.syntext/`, port bebas, dan file runtime untuk skill. */
+import type { Server } from 'node:http'
+import { existsSync, rmSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+
+export const DEFAULT_PORT = 8787
+export const RUNTIME_FILE = '.runtime.json'
+export const GITIGNORE = '.runtime.json\n.history/\n'
+
+function flag(argv: string[], name: string): string | undefined {
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === `--${name}`) return argv[i + 1]
+    if (argv[i].startsWith(`--${name}=`)) return argv[i].slice(name.length + 3)
+  }
+  return undefined
+}
+
+export function parseArgs(argv: string[], env: NodeJS.ProcessEnv, cwd: string): { dir: string; port: number } {
+  const dir = flag(argv, 'dir') ?? env.SYNTEXT_DIR ?? '.syntext'
+  const port = Number(flag(argv, 'port') ?? env.PORT ?? DEFAULT_PORT)
+  return { dir: resolve(cwd, dir), port: Number.isInteger(port) && port > 0 ? port : DEFAULT_PORT }
+}
+
+export async function ensureDir(dir: string): Promise<void> {
+  await mkdir(dir, { recursive: true })
+  const gi = join(dir, '.gitignore')
+  if (!existsSync(gi)) await writeFile(gi, GITIGNORE)
+}
+
+/** Listen di 127.0.0.1 mulai `start`; port terpakai → coba berikutnya. */
+export function listenFree(server: Server, start: number, tries = 20): Promise<{ server: Server; port: number }> {
+  return new Promise((ok, fail) => {
+    let port = start
+    const attempt = () => {
+      const onError = (err: NodeJS.ErrnoException) => {
+        if (err.code === 'EADDRINUSE' && port < start + tries - 1) { port++; attempt() }
+        else fail(err)
+      }
+      server.once('error', onError)
+      server.listen(port, '127.0.0.1', () => { server.off('error', onError); ok({ server, port }) })
+    }
+    attempt()
+  })
+}
+
+export async function writeRuntime(dir: string, port: number): Promise<void> {
+  await writeFile(join(dir, RUNTIME_FILE), JSON.stringify({ port, pid: process.pid, dir }, null, 2) + '\n')
+}
+
+export function removeRuntime(dir: string): void {
+  rmSync(join(dir, RUNTIME_FILE), { force: true })
+}

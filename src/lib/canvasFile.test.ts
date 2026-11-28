@@ -165,4 +165,9 @@ describe('parseCanvasText', () => {
     expect(r).toMatchObject({ ok: false, line: 3 })
     expect(r.ok === false && r.column).toBeGreaterThan(0)
   })
+  it('lokasi tetap tepat walau pesan JSON.parse tidak menyebut posisi', () => {
+    expect(parseCanvasText('{\n  "nodes": [\n  oops\n}')).toMatchObject({ ok: false, line: 3, column: 3 })
+    expect(parseCanvasText('{"a": [1, 2,]}')).toMatchObject({ ok: false, line: 1, column: 13 })
+    expect(parseCanvasText('{"a": 1')).toMatchObject({ ok: false, line: 1, column: 8 })
+  })
 })

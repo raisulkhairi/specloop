@@ -1,16 +1,48 @@
+/**
+ * Server Syntext untuk satu project: `npm start -- --dir <project>/.syntext [--port 8787]`.
+ * Menyajikan UI (dist/) dan API file; hanya listen di 127.0.0.1.
+ */
 import express from 'express'
-import { existsSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { existsSync, readFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createFileStore } from './files.ts'
+import { createApp } from './app.ts'
+import { watchDir } from './watch.ts'
+import { ensureDir, listenFree, parseArgs, removeRuntime, writeRuntime } from './boot.ts'
 
-const PORT = Number(process.env.PORT ?? 8787)
 const DIST = fileURLToPath(new URL('../dist', import.meta.url))
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
 
-if (!existsSync(DIST)) {
-  console.error('Folder dist/ belum ada. Jalankan `npm run build` dulu.')
-  process.exit(1)
+const { dir, port } = parseArgs(process.argv.slice(2), process.env, process.cwd())
+await ensureDir(dir)
+
+const store = createFileStore(dir)
+const { app, emit } = createApp({ store, info: { dir, project: basename(dirname(dir)), version: pkg.version } })
+const stopWatch = await watchDir(store, emit)
+
+if (existsSync(DIST)) {
+  app.use(express.static(DIST))
+  app.use((req, res, next) => (req.method === 'GET' && !req.path.startsWith('/api/') ? res.sendFile(join(DIST, 'index.html')) : next()))
+} else {
+  console.warn('Folder dist/ belum ada — hanya API yang berjalan. Jalankan `npm run build` dulu, atau `npm run dev` untuk pengembangan.')
 }
 
-// Produksi (`npm run build && npm start`): sajikan hasil build Vite
-const app = express()
-app.use(express.static(DIST))
-app.listen(PORT, () => console.log(`Syntext → http://localhost:${PORT}`))
+const { server, port: actual } = await listenFree(createServer(app), port)
+await writeRuntime(dir, actual)
+if (actual !== port) console.warn(`Port ${port} sudah terpakai, memakai ${actual}.`)
+console.log(`Syntext → http://localhost:${actual}  (${dir})`)
+
+let stopping = false
+const stop = () => {
+  if (stopping) return
+  stopping = true
+  stopWatch()
+  removeRuntime(dir)
+  server.closeAllConnections()
+  server.close(() => process.exit(0))
+}
+process.on('SIGINT', stop)
+process.on('SIGTERM', stop)
+process.on('exit', () => removeRuntime(dir))
