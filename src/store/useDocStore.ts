@@ -158,13 +158,16 @@ export const useDocStore = create<State>()(
         return saving
       },
       applyExternal: async (diskVersion) => {
-        const s = get()
-        if (!s.currentId) return
+        const path = get().currentId
+        // token diambil sebelum menunggu: bila file lain dibuka sementara itu, event ini tidak berlaku lagi
+        const token = openToken
+        if (!path) return
         await saving
+        if (token !== openToken || get().currentId !== path) return
         const decision = decideOnExternalChange({ dirty: get().isDirty(), baseVersion: get().baseVersion }, diskVersion)
         if (decision === 'ignore') return
         if (decision === 'reload-discard') await discardLocal()
-        await loadFromDisk(s.currentId, openToken, true)
+        await loadFromDisk(path, token, true)
       },
       closeDoc: async () => {
         await get().saveCurrent()
@@ -389,6 +392,7 @@ async function loadFromDisk(path: string, token: number, keepSelection = false) 
 async function saveNow() {
   const s = useDocStore.getState()
   const path = s.currentId
+  const token = openToken
   if (!path || s.status !== 'ready') return
   const text = currentText(s)
   if (text === s.savedText) return
@@ -400,10 +404,10 @@ async function saveNow() {
     toastOffline(err)
     return
   }
-  if (useDocStore.getState().currentId !== path) return
+  if (token !== openToken || useDocStore.getState().currentId !== path) return
   if (r.ok) { useDocStore.setState({ baseVersion: r.version, savedText: text }); return }
   await discardLocal(text)
-  await loadFromDisk(path, openToken, true)
+  await loadFromDisk(path, token, true)
 }
 
 let lastOfflineToast = 0

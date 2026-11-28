@@ -17,7 +17,7 @@ import { moveItem } from '../components/ProjectTree'
 import { readFile, writeFile } from '../lib/api'
 import { confirmDialog } from '../lib/dialog'
 import { detectUnsupported, docWriteText, htmlToMarkdown, markdownToHtml, type Unsupported } from '../lib/docMarkdown'
-import { conflictMessage, copyText, decideOnExternalChange } from '../lib/sync'
+import { conflictMessage, copyText, decideOnExternalChange, EditTracker, externalVersion } from '../lib/sync'
 import { parentOf, renamedPath, validName } from '../lib/pathTree'
 import { displayName } from '../../shared/fileApi'
 import { cleanPastedHtml } from '../lib/pasteClean'
@@ -83,7 +83,7 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [missing, setMissing] = useState(false)
   // state penyimpanan di ref: dipakai di callback async tanpa menunggu render
-  const sync = useRef({ base: initial.version as string | null, baseline: null as string | null, dirty: false, confirmed: false, blocked: false, chain: Promise.resolve() })
+  const sync = useRef({ base: initial.version as string | null, baseline: null as string | null, edits: new EditTracker(), confirmed: false, blocked: false, chain: Promise.resolve() })
 
   const editor = useEditor({
     extensions: EXTENSIONS,
@@ -113,7 +113,7 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
     let file: { content: string; version: string }
     try { file = await readFile(path) } catch { setMissing(true); s.base = null; return }
     setMissing(false)
-    s.base = file.version; s.dirty = false; s.blocked = false; s.confirmed = false
+    s.base = file.version; s.edits.reset(); s.blocked = false; s.confirmed = false
     setUnsupported(detectUnsupported(file.content))
     setSaveState('saved')
     if (!editor) return
@@ -134,9 +134,10 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
 
   const saveNow = useCallback(async (ask = false) => {
     const s = sync.current
-    if (!s.dirty || (s.blocked && !ask)) return
+    if (!s.edits.dirty || (s.blocked && !ask)) return
+    const mark = s.edits.beginSave()
     const text = docWriteText(currentMd(), s.baseline ?? '')
-    if (text === null) { s.dirty = false; setSaveState('saved'); return }
+    if (text === null) { s.edits.saved(mark); setSaveState(s.edits.dirty ? 'dirty' : 'saved'); return }
     if (unsupportedRef.current.length && !s.confirmed) {
       const ok = await confirmDialog({
         title: 'Simpan dan hapus konten tak didukung?',
@@ -149,7 +150,8 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
     setSaveState('saving')
     let r: Awaited<ReturnType<typeof writeFile>>
     try { r = await writeFile(path, text, s.base) } catch (err) { toastOffline(err); setSaveState('dirty'); return }
-    if (r.ok) { s.base = r.version; s.baseline = text.trimEnd(); s.dirty = false; setSaveState('saved'); setUnsupported([]); return }
+    // ketikan yang masuk selama PUT berjalan tetap belum tersimpan → disimpan oleh debounce berikutnya
+    if (r.ok) { s.base = r.version; s.baseline = text.trimEnd(); s.edits.saved(mark); setSaveState(s.edits.dirty ? 'dirty' : 'saved'); setUnsupported([]); return }
     await discardLocal()
     await reload()
   }, [path, currentMd, discardLocal, reload])
@@ -166,7 +168,7 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
     if (!editor) return
     const timer: { id?: ReturnType<typeof setTimeout> } = {}
     const onUpdate = () => {
-      sync.current.dirty = true
+      sync.current.edits.edit()
       if (!sync.current.blocked) setSaveState('dirty')
       clearTimeout(timer.id)
       timer.id = setTimeout(() => void save(), 400)
@@ -178,10 +180,11 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
 
   // perubahan file dari luar (Claude, editor lain)
   useEffect(() => onFileEvent((e) => {
-    if (e.type === 'renamed' || e.path !== path) return
+    const diskVersion = externalVersion(e, path, useFiles.getState().tree)
+    if (diskVersion === undefined) return
     void (async () => {
       await sync.current.chain
-      const decision = decideOnExternalChange({ dirty: sync.current.dirty, baseVersion: sync.current.base }, e.type === 'removed' ? null : e.version ?? null)
+      const decision = decideOnExternalChange({ dirty: sync.current.edits.dirty, baseVersion: sync.current.base }, diskVersion)
       if (decision === 'ignore') return
       if (decision === 'reload-discard') await discardLocal()
       await reload()

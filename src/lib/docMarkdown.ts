@@ -195,7 +195,8 @@ const ALLOWED_TAG = [
 function isAllowedHtml(t: Tokens.HTML | Tokens.Tag): boolean {
   const text = t.text.trim()
   if ('block' in t && t.block) return ALIGN_BLOCK.test(text)
-  return ALLOWED_TAG.some((re) => re.test(text))
+  // tag penutup tidak dilaporkan sendiri: tag pembukanya sudah dilaporkan
+  return text.startsWith('</') || ALLOWED_TAG.some((re) => re.test(text))
 }
 
 export function detectUnsupported(md: string): Unsupported[] {
@@ -216,7 +217,11 @@ export function detectUnsupported(md: string): Unsupported[] {
       else if (t.type === 'text' && /\[\^[^\]\s]+\]/.test(t.raw)) report('footnote', t.raw.match(/\[\^[^\]\s]+\]/)![0])
       if ('tokens' in t && t.tokens) walk(t.tokens)
       else if ('items' in t && Array.isArray(t.items)) walk(t.items as Token[])
-      if (t.type !== 'paragraph' && t.type !== 'list' && t.type !== 'list_item' && t.type !== 'blockquote') {
+      else if (t.type === 'table') {
+        const tbl = t as Tokens.Table
+        for (const cell of [...tbl.header, ...tbl.rows.flat()]) walk(cell.tokens)
+      }
+      if (t.type !== 'paragraph' && t.type !== 'list' && t.type !== 'list_item' && t.type !== 'blockquote' && t.type !== 'table') {
         const at = md.indexOf(t.raw, cursor)
         if (at >= 0) cursor = at + t.raw.length
       }

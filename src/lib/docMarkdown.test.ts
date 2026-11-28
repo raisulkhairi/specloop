@@ -97,6 +97,10 @@ describe('detectUnsupported', () => {
   it('definisi link referensi dilaporkan', () => {
     expect(detectUnsupported('a\n\n[ref]: http://x').map((u) => u.kind)).toEqual(['referensi link'])
   })
+  it('gambar & HTML di dalam sel tabel dilaporkan (temuan review I3)', () => {
+    expect(detectUnsupported('| A | B |\n| --- | --- |\n| ![x](y.png) | <div>z</div> |').map((u) => [u.kind, u.line])).toEqual([['gambar', 3], ['html', 3]])
+    expect(detectUnsupported('| A |\n| --- |\n| <span style="color:#ef4444">a</span> |')).toEqual([])
+  })
   it('footnote di dalam blok kode tidak dilaporkan', () => {
     expect(detectUnsupported('```\nx[^1]\n```')).toEqual([])
   })
@@ -116,5 +120,12 @@ describe('file contoh examples/.syntext', () => {
   it.each([['prd-auth.md', prdMd], ['design-system.md', designMd]])('%s stabil lewat editor', (_name, md) => {
     expect(htmlToMarkdown(markdownToHtml(md))).toBe(md.trimEnd())
     expect(detectUnsupported(md)).toEqual([])
+  })
+})
+
+describe('embed berspasi (temuan review C1)', () => {
+  it('round-trip tidak memotong path', () => {
+    const md = '```embed\ndoc: flows/Editor baru.canvas.json\nnode: a\n```'
+    expect(htmlToMarkdown(markdownToHtml(md))).toBe(md)
   })
 })

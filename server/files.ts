@@ -77,16 +77,32 @@ export function createFileStore(root: string) {
     await rename(tmp, abs)
   }
 
-  async function write(rel: string, content: string, baseVersion: string | null): Promise<WriteResult> {
+  /** penulisan ke path yang sama dijalankan berurutan (dua tab / autosave bersamaan) */
+  const locks = new Map<string, Promise<unknown>>()
+  function withLock<T>(rel: string, fn: () => Promise<T>): Promise<T> {
+    const prev = locks.get(rel) ?? Promise.resolve()
+    const run = prev.then(fn, fn)
+    const tail = run.catch(() => undefined)
+    locks.set(rel, tail)
+    void tail.then(() => { if (locks.get(rel) === tail) locks.delete(rel) })
+    return run
+  }
+
+  function write(rel: string, content: string, baseVersion: string | null): Promise<WriteResult> {
     const abs = resolve(rel)
-    const cur = await readText(rel)
-    const curVersion = cur === null ? null : version(cur)
-    if (curVersion !== baseVersion) return { conflict: { content: cur, version: curVersion } }
-    if (cur !== null) await backup(rel, cur)
-    // dicatat sebelum rename supaya watcher langsung mengenalinya sebagai tulisan sendiri
-    known.set(rel, content)
-    await atomicWrite(abs, content)
-    return { version: version(content) }
+    return withLock(rel, async () => {
+      const cur = await readText(rel)
+      const curVersion = cur === null ? null : version(cur)
+      if (curVersion !== baseVersion) return { conflict: { content: cur, version: curVersion } }
+      if (cur !== null) await backup(rel, cur)
+      // periksa ulang tepat sebelum menulis: penulis dari luar (Claude) bisa masuk selama backup
+      const now = await readText(rel)
+      if (now !== cur) return { conflict: { content: now, version: now === null ? null : version(now) } }
+      // dicatat sebelum rename supaya watcher langsung mengenalinya sebagai tulisan sendiri
+      known.set(rel, content)
+      await atomicWrite(abs, content)
+      return { version: version(content) }
+    })
   }
 
   async function tree(): Promise<TreeEntry[]> {

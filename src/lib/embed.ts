@@ -20,7 +20,8 @@ export function embedSnippet(ref: EmbedRef): string {
 }
 
 export function parseEmbed(body: string): EmbedRef | null {
-  const get = (k: string) => body.match(new RegExp(`^\\s*${k}\\s*[:=]\\s*(\\S+)`, 'm'))?.[1]
+  // path boleh berisi spasi → ambil sampai akhir baris
+  const get = (k: string) => body.match(new RegExp(`^\\s*${k}\\s*[:=][ \\t]*(.+?)[ \\t]*$`, 'm'))?.[1]
   const doc = get('doc')
   return doc ? { doc, ...(get('node') ? { node: get('node') } : {}) } : null
 }

@@ -40,6 +40,13 @@ describe('read/write', () => {
     expect(await s.write('a.md', 'tiga', v1)).toMatchObject({ conflict: { content: 'dua' } })
     expect(await readFile(join(root, 'a.md'), 'utf8')).toBe('dua')
   })
+  it('dua penulisan bersamaan dengan baseVersion sama → hanya satu yang berhasil (temuan review I1)', async () => {
+    const v = ok(await s.write('a.md', 'awal', null))
+    const [r1, r2] = await Promise.all([s.write('a.md', 'tab satu', v), s.write('a.md', 'tab dua', v)])
+    expect([r1, r2].filter((r) => 'version' in r)).toHaveLength(1)
+    const winner = 'version' in r1 ? 'tab satu' : 'tab dua'
+    expect(await readFile(join(root, 'a.md'), 'utf8')).toBe(winner)
+  })
   it('folder induk dibuat; tidak ada file sementara tertinggal', async () => {
     ok(await s.write('x/y/z.md', 'isi', null))
     expect(await readdir(join(root, 'x/y'))).toEqual(['z.md'])

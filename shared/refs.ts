@@ -27,9 +27,9 @@ function moved(path: string, from: string, to: string): string | null {
 /** Ganti semua referensi ke `from` (file, atau folder beserta isinya) dengan `to`. */
 export function rewriteRefs(text: string, from: string, to: string): string {
   return text
-    .replace(/^(\s*doc\s*[:=]\s*)(\S+)/gm, (all, head: string, path: string) => {
+    .replace(/^([ \t]*doc[ \t]*[:=][ \t]*)(.+?)([ \t]*)$/gm, (all, head: string, path: string, tail: string) => {
       const next = moved(path, from, to)
-      return next === null ? all : head + next
+      return next === null ? all : head + next + tail
     })
     .replace(new RegExp(String.raw`#\/f\/(${LINK_PATH})`, 'g'), (all, enc: string) => {
       const path = decodePath(enc)

@@ -9,6 +9,7 @@ import { DocPage } from './DocPage'
 import { Logo } from '../components/Logo'
 import { EmbedNav, useFocusRequest } from '../lib/embedContext'
 import { latestFile } from '../lib/pathTree'
+import { externalVersion } from '../lib/sync'
 import { kindOf } from '../../shared/fileApi'
 
 type Props = { path: string | null; onOpen: (path: string | null, replace?: boolean) => void }
@@ -42,13 +43,12 @@ export function Workspace({ path, onOpen }: Props) {
   // perubahan dari luar: file kanvas yang terbuka dimuat ulang; rename lewat Explorer mengikuti path baru
   useEffect(() => onFileEvent((e) => {
     const st = useDocStore.getState()
-    if (e.type === 'renamed') {
-      if (path && (path === e.from || path.startsWith(e.from + '/'))) onOpen(e.to + path.slice(e.from.length), true)
-      else if (st.currentId && e.rewritten.includes(st.currentId)) void st.applyExternal(useFiles.getState().tree.find((x) => x.path === st.currentId)?.version ?? null)
-      return
-    }
-    if (!st.currentId || (e.path !== st.currentId && !st.currentId.startsWith(e.path + '/'))) return
-    void st.applyExternal(e.type === 'removed' ? null : e.version ?? null)
+    if (e.type === 'renamed' && path && (path === e.from || path.startsWith(e.from + '/'))) { onOpen(e.to + path.slice(e.from.length), true); return }
+    if (!st.currentId) return
+    // folder induk file yang terbuka dihapus dari luar
+    if (e.type === 'removed' && st.currentId.startsWith(e.path + '/')) { void st.applyExternal(null); return }
+    const v = externalVersion(e, st.currentId, useFiles.getState().tree)
+    if (v !== undefined) void st.applyExternal(v)
   }), [path, onOpen])
 
   // "Buka di Editor" dari embed di Doc: buka file kanvasnya lalu sorot elemennya

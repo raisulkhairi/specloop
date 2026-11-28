@@ -37,3 +37,9 @@ describe('rewriteRefs', () => {
     expect(rewriteRefs('tidak ada apa-apa', 'a.md', 'b.md')).toBe('tidak ada apa-apa')
   })
 })
+
+describe('rewriteRefs path berspasi (temuan review C1)', () => {
+  it('rename file berspasi memperbarui baris doc:', () => {
+    expect(rewriteRefs('```embed\ndoc: Editor baru.canvas.json\n```', 'Editor baru.canvas.json', 'Login.canvas.json')).toBe('```embed\ndoc: Login.canvas.json\n```')
+  })
+})

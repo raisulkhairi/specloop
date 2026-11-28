@@ -26,3 +26,10 @@ describe('embed', () => {
     expect(embeddable(nodes)[0]).toMatchObject({ label: 'Buat user baru', type: 'API contract' })
   })
 })
+
+describe('path embed berspasi (temuan review C1)', () => {
+  it('parseEmbed membaca path sampai akhir baris', () => {
+    expect(parseEmbed('doc: flows/Editor baru.canvas.json\nnode: a')).toEqual({ doc: 'flows/Editor baru.canvas.json', node: 'a' })
+    expect(parseEmbed('doc: dokumen/rencana ü.canvas.json  ')).toEqual({ doc: 'dokumen/rencana ü.canvas.json' })
+  })
+})

@@ -114,6 +114,19 @@ describe('applyExternal', () => {
     expect(st().past).toEqual([])
     expect(clipboard).toEqual([])
   })
+  it('event untuk file lama yang datang saat file lain dibuka tidak memuat file lama (temuan review I5)', async () => {
+    files.set('a.canvas.json', MIN)
+    files.set('b.canvas.json', MIN.replace('"A"', '"isi B"'))
+    await st().openDoc('a.canvas.json')
+    files.set('a.canvas.json', MIN.replace('"A"', '"A baru"'))
+    const ext = st().applyExternal(version(files.get('a.canvas.json')!))
+    const open = st().openDoc('b.canvas.json')
+    await Promise.all([ext, open])
+    expect(st().currentId).toBe('b.canvas.json')
+    const a = st().nodes.find((n) => n.id === 'a')!
+    expect(a.type === 'shape' && a.data.label).toBe('isi B')
+    expect(st().baseVersion).toBe(version(files.get('b.canvas.json')!))
+  })
   it('versi sama dengan base → diabaikan', async () => {
     files.set('a.canvas.json', MIN)
     await st().openDoc('a.canvas.json')
