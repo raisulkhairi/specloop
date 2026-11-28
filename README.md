@@ -10,9 +10,13 @@ Yang perlu disimpan di project hanya **skill `syntext`**. Pasang dengan:
 
 ```bash
 mkdir -p .claude/skills
-git clone --depth 1 https://github.com/raisulkhairi/canva-flow.git /tmp/syntext-skill
+git clone --depth 1 --branch v0.1.0 https://github.com/raisulkhairi/canva-flow.git /tmp/syntext-skill
 cp -r /tmp/syntext-skill/skill/syntext .claude/skills/ && rm -rf /tmp/syntext-skill
 ```
+
+Ganti `v0.1.0` dengan versi terbaru di halaman *Releases*. Skill memasang app dengan versi yang sama, jadi update Syntext = pasang ulang skill dari tag yang lebih baru.
+
+**Kebutuhan:** Claude Code, git, Node.js 20+, dan shell bash. Diuji di Linux; macOS seharusnya jalan; Windows lewat WSL.
 
 Lalu minta Claude, misalnya: *"buatkan flow checkout dan PRD-nya di Syntext"*. Skill akan:
 
@@ -72,3 +76,12 @@ Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile
 - Template (dipilih saat kanvas kosong), autosave ke file (`.syntext/`; gambar di `.syntext/assets/`), export PNG/JSON (gambar ikut tertanam), import JSON (menjadi file kanvas baru)
 - **Export SVG & PDF vektor**: setiap node digambar ulang sebagai SVG murni (tanpa `foreignObject`/CSS/`marker`) sehingga bisa dibuka & diedit di Figma, Illustrator, Inkscape; code block tetap ber-syntax highlight. PDF satu klik dengan font Inter & JetBrains Mono tersemat (teks bisa diseleksi). Opsi *Hanya yang dipilih* berlaku untuk PNG/SVG/PDF. Renderer di `src/lib/svgExport.ts`; font OFL di `public/fonts`
 - **Link elemen → rujuk di komentar**: tombol *Salin link elemen* (ikon 🔗) di toolbar elemen — atau di toolbar multi-seleksi untuk beberapa elemen sekaligus — menyalin URL `…/#/f/<path>?node=<id>`. Tempel (Ctrl+V) di balasan komentar → menjadi `@Label` (disimpan sebagai `@[Label](id)`) dan tampil sebagai chip yang bisa diklik (dicoret bila sudah dihapus). Link juga bisa dibuka langsung di browser untuk membuka file & menyorot elemennya. Link dari file lain tidak dikonversi. Logika di `src/lib/elementLink.ts` & `src/lib/mentions.ts`
+
+## Rilis
+
+1. Naikkan `version` di `package.json` dan `VERSION` di `skill/syntext/scripts/syntext.sh` ke angka yang sama.
+2. Commit, lalu `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+
+## Lisensi
+
+MIT. Lihat [LICENSE](LICENSE).

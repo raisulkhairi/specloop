@@ -1,7 +1,8 @@
 {
   "name": "syntext",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,magenta \"tsx watch server/index.ts --dir examples/.syntext --port 8787\" vite",

@@ -59,3 +59,4 @@ Lalu:
 - `bash S stop "$PWD"`: hentikan server project ini.
 - `bash S feedback "$PWD"`: komentar terbuka dan perubahan dari developer (lihat di atas).
 - `SYNTEXT_REPO=<url atau path>`: ganti sumber clone, misalnya untuk menguji versi lokal.
+- `SYNTEXT_REF=<tag atau branch>`: pakai versi app lain. Default-nya versi yang tertulis di `scripts/syntext.sh` (`VERSION`), jadi skill dan app selalu cocok.

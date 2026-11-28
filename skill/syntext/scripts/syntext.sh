@@ -7,10 +7,14 @@
 #   syntext.sh feedback [root]     komentar terbuka + perubahan dari developer sejak terakhir dibaca
 #   syntext.sh stop  [root]        hentikan server project ini
 #
-# Env opsional: SYNTEXT_REPO (URL/path repo, default GitHub), SYNTEXT_HOME (default ~/.syntext)
+# Env opsional: SYNTEXT_REPO (URL/path repo, default GitHub), SYNTEXT_REF (tag/branch, default versi skill ini),
+#               SYNTEXT_HOME (default ~/.syntext)
 set -euo pipefail
 
+# Versi app yang cocok dengan skill ini. Naikkan bersama tag baru saat rilis.
+VERSION="v0.1.0"
 REPO="${SYNTEXT_REPO:-https://github.com/raisulkhairi/canva-flow.git}"
+REF="${SYNTEXT_REF:-$VERSION}"
 HOME_DIR="${SYNTEXT_HOME:-$HOME/.syntext}"
 APP="$HOME_DIR/app"
 
@@ -29,16 +33,22 @@ ensure() {
   [ "$major" -ge 20 ] || die "butuh Node.js 20 atau lebih baru (sekarang $(node -v))"
   mkdir -p "$HOME_DIR"
   if [ ! -d "$APP/.git" ]; then
-    git clone --quiet --depth 1 "$REPO" "$APP" >&2
+    git clone --quiet --depth 1 --branch "$REF" "$REPO" "$APP" >&2 2>/dev/null \
+      || die "tidak bisa mengambil Syntext $REF dari $REPO"
     build
   else
     local before after
     before=$(git -C "$APP" rev-parse HEAD)
-    git -C "$APP" pull --quiet --ff-only >&2 || echo "syntext: git pull gagal, memakai versi yang sudah ada" >&2
+    # ambil persis versi $REF (tag atau branch); app tidak ikut berubah setiap ada push baru
+    if git -C "$APP" fetch --quiet --depth 1 "$REPO" "$REF" >&2 2>/dev/null; then
+      git -C "$APP" checkout --quiet --force FETCH_HEAD >&2
+    else
+      echo "syntext: gagal mengambil $REF, memakai versi yang sudah ada" >&2
+    fi
     after=$(git -C "$APP" rev-parse HEAD)
     if [ "$before" != "$after" ] || [ ! -d "$APP/dist" ] || [ ! -d "$APP/node_modules" ]; then build; fi
   fi
-  echo "Syntext siap: $APP ($(git -C "$APP" rev-parse --short HEAD))"
+  echo "Syntext siap: $APP ($REF, $(git -C "$APP" rev-parse --short HEAD))"
 }
 
 project_dir() { (cd "${1:-.}" && pwd) | sed 's#$#/.syntext#'; }
