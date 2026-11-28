@@ -48,7 +48,7 @@ export function copyElementLinks(ids: string[]) {
   const doc = st.currentId ? st.docs[st.currentId] : undefined
   if (!doc?.projectId || !ids.length) return
   const base = location.origin + location.pathname
-  const text = ids.map((node) => elementLink(base, { project: doc.projectId!, doc: doc.id, node })).join('\n')
+  const text = ids.map((node) => elementLink(base, { doc: doc.id, node })).join('\n')
   navigator.clipboard.writeText(text).then(
     () => toast(ids.length > 1 ? `${ids.length} link elemen disalin — tempel di komentar` : 'Link elemen disalin — tempel di komentar', 'success'),
     () => toast('Gagal menyalin', 'error'),

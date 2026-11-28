@@ -1,26 +1,41 @@
 /**
- * Link elemen kanvas: URL biasa yang membuka editor & menyorot satu elemen,
- * `<origin>/#/p/<project>/<file>?node=<id>`. Ditempel di balasan komentar → jadi referensi elemen.
+ * Link elemen kanvas: URL yang membuka file & menyorot satu elemen, `<origin>/#/f/<path>?node=<id>`.
+ * Yang disalin ke clipboard memakai origin (bisa dibuka di browser); yang disimpan di file berbentuk relatif,
+ * karena port server bisa berubah. Ditempel di balasan komentar → jadi referensi elemen.
  * Murni (tanpa React/store) supaya bisa diuji.
  */
+import { filePathToHash, hashToFilePath, LINK_PATH } from '../../shared/refs'
 
-export type ElementRef = { project: string; doc: string; node: string }
+export type ElementRef = { doc: string; node: string }
 
 export function elementLink(base: string, ref: ElementRef): string {
-  return `${base}#/p/${encodeURIComponent(ref.project)}/${encodeURIComponent(ref.doc)}?node=${encodeURIComponent(ref.node)}`
+  return `${base}${filePathToHash(ref.doc)}?node=${encodeURIComponent(ref.node)}`
 }
 
-const LINK_RE = /https?:\/\/[^\s#]*#\/p\/([^/\s?#]+)\/([^/\s?#]+)\?node=([^\s&#]+)/g
+const NODE = String.raw`([^\s&#)"'\]<>]+)`
+const LINK_RE = new RegExp(String.raw`(?:https?:\/\/[^\s#]*)?(#\/f\/${LINK_PATH})\?node=${NODE}`, 'g')
+/** format lama (sebelum berbasis file): `http…#/p/<project>/<file>?node=<id>` */
+const LEGACY_RE = new RegExp(String.raw`https?:\/\/[^\s#]*#\/p\/[^/\s?#]+\/([^/\s?#]+)\?node=${NODE}`, 'g')
+
+const decode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 
 /** Semua link elemen di sebuah teks (urut kemunculan), beserta posisinya. */
 export function findElementLinks(text: string): (ElementRef & { start: number; end: number })[] {
-  return [...text.matchAll(LINK_RE)].map((m) => ({
-    project: decodeURIComponent(m[1]), doc: decodeURIComponent(m[2]), node: decodeURIComponent(m[3]),
-    start: m.index, end: m.index + m[0].length,
-  }))
+  const out: (ElementRef & { start: number; end: number })[] = []
+  for (const m of text.matchAll(LINK_RE)) {
+    const doc = hashToFilePath(m[1])
+    if (doc !== null) out.push({ doc, node: decode(m[2]), start: m.index, end: m.index + m[0].length })
+  }
+  for (const m of text.matchAll(LEGACY_RE)) out.push({ doc: decode(m[1]), node: decode(m[2]), start: m.index, end: m.index + m[0].length })
+  return out.sort((a, b) => a.start - b.start)
 }
 
-/** Hash router: pisahkan `?node=` dari path. `#/p/a/b?node=x` → { path: '#/p/a/b', node: 'x' } */
+/** Link elemen ber-origin lokal → bentuk relatif `#/f/…` untuk disimpan di file. */
+export function relativizeElementLinks(href: string): string {
+  return href.match(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/?[^#\s]*(#\/f\/\S*)$/)?.[1] ?? href
+}
+
+/** Hash router: pisahkan `?node=` dari path. `#/f/a/b.md?node=x` → { path: '#/f/a/b.md', node: 'x' } */
 export function splitHash(hash: string): { path: string; node: string | null } {
   const i = hash.indexOf('?')
   if (i < 0) return { path: hash, node: null }
