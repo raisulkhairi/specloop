@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { detectUnsupported, docWriteText, embedHtml, htmlToMarkdown, markdownToHtml } from './docMarkdown'
+import prdMd from '../../examples/.syntext/prd-auth.md?raw'
+import designMd from '../../examples/.syntext/design-system.md?raw'
 
 describe('markdownToHtml', () => {
   it('kosong tetap kosong', () => {
@@ -111,9 +113,7 @@ describe('docWriteText', () => {
 })
 
 describe('file contoh examples/.syntext', () => {
-  it.each(['prd-auth.md', 'design-system.md'])('%s stabil lewat editor', async (name) => {
-    const { readFile } = await import('node:fs/promises')
-    const md = await readFile(new URL(`../../examples/.syntext/${name}`, import.meta.url), 'utf8')
+  it.each([['prd-auth.md', prdMd], ['design-system.md', designMd]])('%s stabil lewat editor', (_name, md) => {
     expect(htmlToMarkdown(markdownToHtml(md))).toBe(md.trimEnd())
     expect(detectUnsupported(md)).toEqual([])
   })
