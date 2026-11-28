@@ -60,31 +60,5 @@ export type ResponsePortData = { sourceResponse?: string; targetResponse?: strin
 export type RouteData = { waypoints?: { x: number; y: number }[] }
 export type AppEdge = Edge<Partial<EdgeStyle> & RelationData & ResponsePortData & RouteData>
 
-/** `canvas` = desain di editor kanvas; `text` = dokumen tulisan (markdown). Dokumen lama tanpa `kind` = canvas. */
-export type DocKind = 'canvas' | 'text'
-
-export type Doc = {
-  id: string
-  name: string
-  nodes: AppNode[]
-  edges: AppEdge[]
-  updatedAt: number
-  kind?: DocKind
-  /** project pemilik file */
-  projectId?: string
-  /** folder induk di dalam project; null/undefined = root project */
-  folderId?: string | null
-  /** isi doc `text`: HTML editor (format 'html') atau markdown lama (format kosong, dikonversi saat dibuka) */
-  content?: string
-  format?: 'html'
-}
-
-/** Project = ruang kerja berisi pohon folder + file (Editor kanvas / Doc). */
-export type Project = { id: string; name: string; updatedAt: number }
-/** Folder di dalam project; bersarang lewat `parentId` (null = root project). */
-export type Folder = { id: string; name: string; projectId: string; parentId: string | null; updatedAt: number }
-/** Lokasi di pohon project: folder `null` = root project. */
-export type Loc = { projectId: string; folderId: string | null }
-
 export const COLORS = ['#7c3aed', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#64748b'] as const
 export const STICKY_COLORS = ['#fde68a', '#fbcfe8', '#bbf7d0', '#bfdbfe', '#ddd6fe'] as const

@@ -1,6 +1,6 @@
 /** Persiapan server: argumen, folder `.syntext/`, port bebas, dan file runtime untuk skill. */
 import type { Server } from 'node:http'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
@@ -48,6 +48,11 @@ export async function writeRuntime(dir: string, port: number): Promise<void> {
   await writeFile(join(dir, RUNTIME_FILE), JSON.stringify({ port, pid: process.pid, dir }, null, 2) + '\n')
 }
 
+/** Hapus file runtime hanya bila milik proses ini (server lain untuk folder yang sama bisa sudah menimpanya). */
 export function removeRuntime(dir: string): void {
-  rmSync(join(dir, RUNTIME_FILE), { force: true })
+  const file = join(dir, RUNTIME_FILE)
+  try {
+    if ((JSON.parse(readFileSync(file, 'utf8')) as { pid?: number }).pid !== process.pid) return
+  } catch { return }
+  rmSync(file, { force: true })
 }

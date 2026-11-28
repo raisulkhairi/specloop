@@ -9,7 +9,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { CharacterCount, Placeholder } from '@tiptap/extensions'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { useDocStore } from '../store/useDocStore'
+import { toastOffline, useDocStore } from '../store/useDocStore'
 import { onFileEvent, registerFlush, useFiles } from '../store/useFiles'
 import { Logo } from '../components/Logo'
 import { toast } from '../components/Toast'
@@ -147,7 +147,8 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
       s.confirmed = true; s.blocked = false
     }
     setSaveState('saving')
-    const r = await writeFile(path, text, s.base)
+    let r: Awaited<ReturnType<typeof writeFile>>
+    try { r = await writeFile(path, text, s.base) } catch (err) { toastOffline(err); setSaveState('dirty'); return }
     if (r.ok) { s.base = r.version; s.baseline = text.trimEnd(); s.dirty = false; setSaveState('saved'); setUnsupported([]); return }
     await discardLocal()
     await reload()

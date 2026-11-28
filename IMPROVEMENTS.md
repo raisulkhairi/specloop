@@ -3,15 +3,7 @@
 Dokumen ini mendata improvement untuk Doc editor rich-text (Tiptap): `src/pages/DocPage.tsx` dan `src/components/doc/`.
 Diurutkan dari yang paling mendesak. Centang `[x]` jika sudah selesai.
 
-Status per 9 Nov 2026: Doc sudah berupa editor rich-text dengan toolbar (tebal, ukuran huruf, warna, rata, daftar, tabel, embed kanvas). Doc lama berformat Markdown dikonversi otomatis ke HTML saat dibuka.
-
----
-
-## 0. Persiapan
-
-- [ ] **Inisialisasi git dan commit kondisi sekarang**
-  - Alasan: proyek belum berupa repo git, jadi perubahan sulit dikembalikan.
-  - Langkah: `git init`, tambahkan `.gitignore` (`node_modules`, `dist`), lalu commit awal.
+Status per 28 Nov 2026: Doc adalah file Markdown di `.syntext/` yang diedit lewat editor rich-text (Tiptap). Konversi dua arah ada di `src/lib/docMarkdown.ts`.
 
 ---
 
@@ -33,20 +25,12 @@ Status per 9 Nov 2026: Doc sudah berupa editor rich-text dengan toolbar (tebal, 
 - **Masalah sekarang:** ekstensi `Color` ikut membaca `style="color: #000"` dari sumber, sehingga teks hampir tidak terlihat di tema gelap.
 - **Catatan teknis:** gunakan `editorProps.transformPastedHTML` untuk membersihkan `color`, `background`, `font-family` bawaan, dan `font-size` dalam `pt`. Pertahankan warna yang memang dipilih pengguna.
 
-### 1.3 Pindahkan isi Doc ke IndexedDB
-- [ ] Simpan `content` Doc di IndexedDB. localStorage cukup menyimpan metadata (nama, folder, tanggal).
-- [ ] Migrasi data lama dari localStorage (naikkan `version` persist store).
-- **Masalah sekarang:** semua data ada di localStorage (`syntext`) yang batasnya sekitar 5MB. HTML lebih boros dari Markdown, jadi batas ini lebih cepat tercapai, dan tidak ada peringatan saat penuh.
-- **Catatan teknis:** pola IndexedDB sudah dipakai di `src/lib/imageStore.ts` dan `src/lib/chatStore.ts`. Poin ini adalah syarat untuk 2.1 (gambar).
-
----
-
 ## 2. Fitur utama
 
 ### 2.1 Gambar di Doc
 - [ ] Sisipkan gambar lewat tempel (Ctrl+V), seret-lepas, atau tombol di toolbar.
 - [ ] Ubah ukuran gambar dengan menarik sudutnya, atur perataan (kiri/tengah/kanan), dan beri keterangan (caption).
-- **Catatan teknis:** simpan gambar di `imageStore` dan simpan hanya ID-nya di HTML, supaya tidak menjadi base64 yang besar. Pakai `@tiptap/extension-image` dengan node view untuk resize.
+- **Catatan teknis:** simpan gambar di `.syntext/assets/` (`saveImage` di `src/lib/imageStore.ts`) dan tulis di Markdown sebagai `![keterangan](assets/<id>)`; `detectUnsupported` dan konversi Markdown perlu diperbarui supaya gambar tidak lagi dianggap konten tak didukung. Pakai `@tiptap/extension-image` dengan node view untuk resize.
 
 ### 2.2 Menu cepat
 - [ ] **Menu `/`** (slash command) seperti Notion: ketik `/` untuk memilih judul, daftar, tabel, blok kode, garis pemisah, embed, gambar.
@@ -56,13 +40,7 @@ Status per 9 Nov 2026: Doc sudah berupa editor rich-text dengan toolbar (tebal, 
 ### 2.3 Ekspor Doc
 - [ ] **PDF**: lewat print stylesheet (`window.print()`) dengan tema terang.
 - [ ] **Word (.docx)**: konversi HTML ke docx (mis. library `docx` atau `html-docx-js`).
-- [ ] **Markdown (.md)**: konversi HTML ke Markdown (mis. `turndown`). Embed kanvas ditulis kembali sebagai blok ```` ```embed ````.
 - [ ] Embed kanvas di hasil ekspor dirender sebagai gambar SVG/PNG (`src/lib/svgExport.ts` sudah ada).
-
-### 2.4 AI agent bisa membaca & menulis Doc
-- [ ] Tambah tool agent: `read_doc`, `write_doc` / `append_doc`, dan `list_docs`.
-- [ ] Contoh penggunaan: "buatkan PRD dari diagram ini", "rangkum dokumen ini", "tambahkan bagian API dari kanvas".
-- **Catatan teknis:** saat ini agent (`src/agent/canvasTools.ts`) hanya punya tool kanvas. Kirim isi Doc ke agent dalam bentuk Markdown (lihat 2.3) supaya hemat token, lalu konversi balik ke HTML dengan `markdownToHtml` (`src/lib/docHtml.ts`).
 
 ---
 
@@ -78,9 +56,8 @@ Status per 9 Nov 2026: Doc sudah berupa editor rich-text dengan toolbar (tebal, 
 - **Catatan teknis:** plugin ProseMirror dengan decoration untuk menyorot hasil.
 
 ### 3.3 Riwayat versi
-- [ ] Simpan snapshot otomatis (mis. tiap 10 menit saat ada perubahan, dan saat Doc ditutup).
-- [ ] Daftar versi dengan waktu simpan, pratinjau, dan tombol "Pulihkan versi ini".
-- **Catatan teknis:** simpan di IndexedDB (lihat 1.3) dengan batas jumlah versi per Doc.
+- [x] Server menyimpan 20 versi terakhir setiap file di `.syntext/.history/<path>/`.
+- [ ] Daftar versi dengan waktu simpan, pratinjau, dan tombol "Pulihkan versi ini" (sekarang pemulihan masih manual).
 
 ### 3.4 Mode kertas putih
 - [ ] Pilihan tampilan Doc: gelap (sekarang) atau kertas putih seperti dokumen cetak.
@@ -98,8 +75,6 @@ Status per 9 Nov 2026: Doc sudah berupa editor rich-text dengan toolbar (tebal, 
 
 ## Urutan pengerjaan yang disarankan
 
-1. **0**: git init dan commit
-2. **1.1 → 1.2 → 1.3**: perbaiki masalah yang sudah ada
-3. **2.1 → 2.2**: fitur yang paling terasa saat menulis
-4. **2.3 → 2.4**: ekspor dan integrasi AI
-5. **3.x**: sesuai kebutuhan
+1. **2.1 → 2.2**: fitur yang paling terasa saat menulis
+2. **2.3**: ekspor
+3. **3.x**: sesuai kebutuhan

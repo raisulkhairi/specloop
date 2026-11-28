@@ -392,11 +392,26 @@ async function saveNow() {
   if (!path || s.status !== 'ready') return
   const text = currentText(s)
   if (text === s.savedText) return
-  const r = await writeFile(path, text, s.baseVersion)
+  let r: Awaited<ReturnType<typeof writeFile>>
+  try {
+    r = await writeFile(path, text, s.baseVersion)
+  } catch (err) {
+    // server mati / jaringan putus: edit tetap di editor (masih dirty) dan dicoba lagi pada penyimpanan berikutnya
+    toastOffline(err)
+    return
+  }
   if (useDocStore.getState().currentId !== path) return
   if (r.ok) { useDocStore.setState({ baseVersion: r.version, savedText: text }); return }
   await discardLocal(text)
   await loadFromDisk(path, openToken, true)
+}
+
+let lastOfflineToast = 0
+/** Beri tahu sekali per 10 detik bahwa edit belum tersimpan karena server tidak bisa dihubungi. */
+export function toastOffline(err: unknown) {
+  if (Date.now() - lastOfflineToast < 10_000) return
+  lastOfflineToast = Date.now()
+  toast(`Edit belum tersimpan: server Syntext tidak bisa dihubungi (${(err as Error).message}).`, 'error')
 }
 
 /** Versi disk menang: salin edit lokal ke clipboard dan beri tahu. */

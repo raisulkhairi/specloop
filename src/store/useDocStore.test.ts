@@ -86,6 +86,20 @@ describe('openDoc / saveCurrent', () => {
   })
 })
 
+describe('server tidak bisa dihubungi', () => {
+  it('saveCurrent tidak melempar error, edit tetap dianggap belum tersimpan, lalu tersimpan saat server kembali', async () => {
+    files.set('a.canvas.json', MIN)
+    await st().openDoc('a.canvas.json')
+    st().updateNodeData('a', { label: 'offline' })
+    const api = await import('../lib/api')
+    vi.mocked(api.writeFile).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(st().saveCurrent()).resolves.toBeUndefined()
+    expect(st().isDirty()).toBe(true)
+    await st().saveCurrent()
+    expect(JSON.parse(files.get('a.canvas.json')!).nodes[0].data.label).toBe('offline')
+  })
+})
+
 describe('applyExternal', () => {
   it('tanpa edit lokal → muat ulang, pilihan dipertahankan, undo di-reset', async () => {
     files.set('a.canvas.json', MIN)

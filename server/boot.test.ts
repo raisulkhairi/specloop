@@ -43,6 +43,12 @@ describe('ensureDir & runtime', () => {
     removeRuntime(base)
     expect(existsSync(join(base, '.runtime.json'))).toBe(false)
   })
+  it('removeRuntime tidak menghapus file milik server lain (pid berbeda)', async () => {
+    base = await mkdtemp(join(tmpdir(), 'syntext-boot-'))
+    await writeFile(join(base, '.runtime.json'), JSON.stringify({ port: 9000, pid: process.pid + 1, dir: base }))
+    removeRuntime(base)
+    expect(existsSync(join(base, '.runtime.json'))).toBe(true)
+  })
 })
 
 describe('listenFree', () => {
