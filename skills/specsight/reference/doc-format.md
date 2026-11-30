@@ -1,44 +1,44 @@
-# Format Doc (`*.md`)
+# Doc format (`*.md`)
 
-Doc adalah file Markdown GFM biasa di `.specsight/`. Isinya bisa dibaca di GitHub maupun editor lain.
+A Doc is a plain GFM Markdown file in `.specsight/`. It reads fine on GitHub and in other editors.
 
-## Yang didukung editor
+## Supported by the editor
 
-- Judul `#` sampai `######`, paragraf, **tebal**, *miring*, ~~coret~~, `kode`
-- Daftar `-` dan `1.`, bersarang dengan indentasi 2 spasi
-- Checklist `- [ ]` / `- [x]`
-- Tabel GFM
-- Kutipan `>` dan garis `---`
-- Blok kode berbahasa: ```` ```ts ````
-- Link `[teks](url)`
+- Headings `#` through `######`, paragraphs, **bold**, *italic*, ~~strikethrough~~, `code`
+- `-` and `1.` lists, nested with 2-space indentation
+- Checklists `- [ ]` / `- [x]`
+- GFM tables
+- Blockquotes `>` and rules `---`
+- Code blocks with a language: ```` ```ts ````
+- Links `[text](url)`
 
-### Format tambahan (potongan HTML)
+### Extra formatting (HTML snippets)
 
-Format yang tidak ada di Markdown ditulis persis dengan bentuk berikut:
+Formatting that Markdown lacks is written exactly in these forms:
 
-| Format | Tulis |
+| Format | Write |
 | --- | --- |
-| Warna teks | `<span style="color:#ef4444">teks</span>` |
-| Ukuran huruf | `<span style="font-size:18px">teks</span>` |
-| Warna + ukuran | `<span style="color:#ef4444;font-size:18px">teks</span>` |
-| Sorotan | `<mark style="background:#fde68a">teks</mark>` |
-| Garis bawah | `<u>teks</u>` |
-| Rata tengah/kanan | `<p align="center">teks</p>`, `<h2 align="right">Judul</h2>` |
+| Text color | `<span style="color:#ef4444">text</span>` |
+| Font size | `<span style="font-size:18px">text</span>` |
+| Color + size | `<span style="color:#ef4444;font-size:18px">text</span>` |
+| Highlight | `<mark style="background:#fde68a">text</mark>` |
+| Underline | `<u>text</u>` |
+| Center/right align | `<p align="center">text</p>`, `<h2 align="right">Heading</h2>` |
 
-Warna selalu ditulis dalam hex huruf kecil.
+Colors are always lowercase hex.
 
-## Embed elemen kanvas
+## Embedding canvas elements
 
-Bagian kanvas bisa ditampilkan langsung di Doc. Isinya selalu versi terbaru dari file kanvasnya:
+Parts of a canvas can be shown directly in a Doc. They always show the latest version of the canvas file:
 
 ````markdown
-## Alur login
+## Login flow
 
 ```embed
 doc: flows/login.canvas.json
 ```
 
-## Kontrak endpoint
+## Endpoint contract
 
 ```embed
 doc: api/auth.canvas.json
@@ -46,23 +46,23 @@ node: api_login
 ```
 ````
 
-- `doc:` berisi path file kanvas, relatif terhadap `.specsight/`.
-- `node:` berisi id elemen. Tanpa `node:`, yang ditampilkan seluruh kanvas.
-- Embed paling berguna untuk API contract, tabel ERD, sequence, dan flowchart.
+- `doc:` is the canvas file path, relative to `.specsight/`.
+- `node:` is the element id. Without `node:`, the whole canvas is shown.
+- Embeds are most useful for API contracts, ERD tables, sequences, and flowcharts.
 
-## Link ke file atau elemen lain
+## Links to other files or elements
 
 ```markdown
-Lihat [alur login](#/f/flows/login.canvas.json) dan [langkah validasi](#/f/flows/login.canvas.json?node=valid).
+See the [login flow](#/f/flows/login.canvas.json) and the [validation step](#/f/flows/login.canvas.json?node=valid).
 ```
 
-Path di link di-encode per segmen; spasi ditulis `%20`. Jangan menulis `http://localhost:…` karena port server bisa berubah.
+Link paths are encoded per segment; spaces are written as `%20`. Don't write `http://localhost:…` because the server port can change.
 
-## Yang tidak didukung (akan hilang bila developer mengedit Doc)
+## Not supported (lost when the developer edits the Doc)
 
-- Gambar Markdown `![]()`
-- Footnote `[^1]`
-- Definisi link referensi `[x]: url`
-- HTML di luar potongan di atas
+- Markdown images `![]()`
+- Footnotes `[^1]`
+- Reference-style link definitions `[x]: url`
+- HTML other than the snippets above
 
-`check` menandai konten ini sebagai error. Bila tetap ada, browser menampilkan peringatan dan meminta konfirmasi sebelum menyimpan. Hindari konten-konten tersebut. Untuk gambar, minta developer menempelkannya ke kanvas lalu embed node gambarnya.
+`check` flags this content as an error. If it remains, the browser shows a warning and asks for confirmation before saving. Avoid it. For images, ask the developer to paste them onto a canvas and embed the image node.

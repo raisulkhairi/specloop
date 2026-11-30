@@ -1,62 +1,62 @@
 ---
 name: specsight
-description: Tampilkan flow, flowchart, alur fitur, sequence diagram, ERD/skema database, API contract, PRD, spesifikasi, atau design system project ini secara visual di Specsight (editor kanvas + Doc di localhost). Gunakan saat developer meminta membuat/memperbarui diagram atau dokumen tersebut, meminta "tampilkan di Specsight", atau meminta Claude membaca komentar/edit yang mereka buat di Specsight.
+description: Show this project's flows, flowcharts, feature flows, sequence diagrams, ERDs/database schemas, API contracts, PRDs, specs, or design system visually in Specsight (a canvas + Doc editor on localhost). Use when the developer asks to create/update such diagrams or documents, asks to "show it in Specsight", or asks Claude to read the comments/edits they made in Specsight.
 ---
 
 # Specsight
 
-Specsight menampilkan file di folder `.specsight/` (di root project) sebagai kanvas dan dokumen di browser. Claude menulis filenya; developer melihat dan mengedit di browser; hasil edit tersimpan kembali ke file yang sama.
+Specsight shows the files in the `.specsight/` folder (at the project root) as canvases and documents in the browser. Claude writes the files; the developer views and edits them in the browser; edits are saved back to the same files.
 
-- `*.canvas.json`: kanvas (flowchart, sequence, ERD, API contract, swimlane, …). Formatnya: [reference/canvas-format.md](reference/canvas-format.md)
-- `*.md`: Doc (PRD, spesifikasi, design system). Formatnya: [reference/doc-format.md](reference/doc-format.md)
-- Cara menyusun isi yang sering diminta: [reference/recipes.md](reference/recipes.md)
+- `*.canvas.json`: canvases (flowchart, sequence, ERD, API contract, swimlane, …). Format: [reference/canvas-format.md](reference/canvas-format.md)
+- `*.md`: Docs (PRD, spec, design system). Format: [reference/doc-format.md](reference/doc-format.md)
+- How to build commonly requested content: [reference/recipes.md](reference/recipes.md)
 
-`S` di bawah adalah `scripts/specsight.sh` di folder skill ini (folder tempat SKILL.md ini berada, yang disebut sebagai *base directory* saat skill dimuat). Biasanya `.claude/skills/specsight/scripts/specsight.sh` di project, atau `~/.claude/skills/specsight/scripts/specsight.sh` bila dipasang global.
+`S` below is `scripts/specsight.sh` in this skill's folder (the folder containing this SKILL.md, given as the *base directory* when the skill is loaded). Usually `.claude/skills/specsight/scripts/specsight.sh` in the project, or `~/.claude/skills/specsight/scripts/specsight.sh` when installed globally.
 
-## Langkah
+## Steps
 
-1. **Siapkan Specsight** (sekali per device; selanjutnya hanya mengecek update):
+1. **Set up Specsight** (once per device; afterwards it only checks for updates):
    `bash S ensure`
-   Skrip ini membutuhkan git dan Node.js 20+, lalu meng-clone Specsight ke `~/.specsight/app`. Bila gagal, sampaikan pesan error-nya ke developer.
-2. **Jalankan server** untuk project ini:
+   The script needs git and Node.js 20+, and clones Specsight into `~/.specsight/app`. If it fails, pass the error message on to the developer.
+2. **Start the server** for this project:
    `bash S start "$PWD"`
-   Skrip mencetak URL, misalnya `http://localhost:8787`. Server yang sudah berjalan untuk project ini dipakai ulang, dan port yang sama dipakai lagi setelah restart. Bila skrip memberi tahu portnya berubah, link lama tidak berlaku lagi: beri developer link baru.
-3. **Tulis atau ubah file** di `.specsight/` mengikuti reference. Kelompokkan dalam folder, misalnya:
-   - `flows/` untuk flowchart,
-   - `api/` untuk API contract,
-   - `data/` untuk ERD,
-   - `docs/` untuk PRD.
-4. **Periksa:**
+   The script prints the URL, e.g. `http://localhost:8787`. A server already running for this project is reused, and the same port is reused after a restart. If the script says the port changed, old links no longer work: give the developer the new link.
+3. **Write or change files** in `.specsight/` following the reference. Group them in folders, for example:
+   - `flows/` for flowcharts,
+   - `api/` for API contracts,
+   - `data/` for ERDs,
+   - `docs/` for PRDs.
+4. **Check:**
    `bash S check "$PWD"`
-   Perbaiki semua error (✗), termasuk konten Doc yang tidak didukung editor (akan hilang begitu developer mengedit Doc). Warning (⚠) berarti ada bagian yang diperbaiki atau dibuang otomatis; perbaiki juga bila itu bukan maksudmu.
-   `check` juga mencatat isi file saat ini sebagai sudah kamu baca, jadi tulisanmu sendiri tidak muncul di `feedback`.
-5. **Beri developer link langsung** ke filenya: `<URL>/#/f/<path>`, misalnya `http://localhost:8787/#/f/flows/checkout.canvas.json`. Spasi di path ditulis `%20`. Minta developer memeriksa dan memberi komentar di browser.
+   Fix every error (✗), including Doc content the editor doesn't support (it will be lost as soon as the developer edits the Doc). A warning (⚠) means something was fixed or dropped automatically; fix that too if it isn't what you intended.
+   `check` also records the current file contents as read by you, so your own writes don't show up in `feedback`.
+5. **Give the developer a direct link** to the file: `<URL>/#/f/<path>`, e.g. `http://localhost:8787/#/f/flows/checkout.canvas.json`. Spaces in the path are written as `%20`. Ask the developer to review it and leave comments in the browser.
 
-## Aturan aman saat mengedit
+## Safe editing rules
 
-- **Baca ulang file tepat sebelum mengubahnya.** Jangan pakai isi dari bacaan sebelumnya, karena developer mungkin baru saja menggeser node, menambah komentar, atau mengetik di Doc lewat browser. Ubah bagian yang perlu saja, dan pertahankan `position`, ukuran, serta komentar yang sudah ada.
-- **Jangan menghapus komentar developer** (node `comment`) kecuali diminta. Baca `data.thread`-nya sebagai feedback.
-- **Bila edit developer tertimpa,** versi sebelumnya ada di `.specsight/.history/<path>/` (20 versi terakhir per file). Salin kembali isi yang dibutuhkan.
-- **Saat rename atau memindah file,** perbarui sendiri referensinya: `doc:` di blok embed dan link `#/f/<path>` di file lain. Rename yang dilakukan lewat Explorer di browser memperbarui referensi secara otomatis.
-- **Jangan mengubah** `.specsight/.runtime.json` dan `.specsight/.gitignore`.
+- **Re-read a file right before changing it.** Don't rely on an earlier read, because the developer may have just moved a node, added a comment, or typed in a Doc in the browser. Change only what's needed, and keep existing `position`s, sizes, and comments.
+- **Don't delete the developer's comments** (`comment` nodes) unless asked. Read their `data.thread` as feedback.
+- **If the developer's edits were overwritten,** previous versions are in `.specsight/.history/<path>/` (the last 20 versions per file). Copy back what's needed.
+- **When renaming or moving a file,** update its references yourself: `doc:` in embed blocks and `#/f/<path>` links in other files. Renames done through the Explorer in the browser update references automatically.
+- **Don't modify** `.specsight/.runtime.json` or `.specsight/.gitignore`.
 
-## Membaca feedback dari browser
+## Reading feedback from the browser
 
-Bila developer berkata "cek komentar saya di Specsight" atau "sudah saya ubah di Specsight", jalankan:
+When the developer says "check my comments in Specsight" or "I changed it in Specsight", run:
 `bash S feedback "$PWD"`
 
-Hasilnya:
-- **komentar terbuka** di semua kanvas: id komentar, elemen yang dikomentari, dan isi thread-nya,
-- **file yang diubah developer** sejak terakhir kamu menjalankan `check` atau `feedback`, lengkap dengan diff per baris.
+The output contains:
+- **open comments** across all canvases: comment id, the element commented on, and its thread,
+- **files changed by the developer** since you last ran `check` or `feedback`, with a line-by-line diff.
 
-Lalu:
-- kerjakan permintaan di komentar, dan baca ulang file sebelum mengubahnya;
-- setelah sebuah komentar ditangani, tambahkan balasan ke `data.thread` (`{ "id": "m<n>", "text": "…", "at": <epoch ms> }`) dan set `"resolved": true`, supaya komentar itu hilang dari daftar terbuka;
-- `git diff .specsight/` tetap berguna untuk melihat semua perubahan sejak commit terakhir.
+Then:
+- do what the comments ask, and re-read a file before changing it;
+- once a comment is handled, add a reply to `data.thread` (`{ "id": "m<n>", "text": "…", "at": <epoch ms> }`) and set `"resolved": true`, so it drops off the open list;
+- `git diff .specsight/` is still useful for seeing all changes since the last commit.
 
-## Perintah lain
+## Other commands
 
-- `bash S stop "$PWD"`: hentikan server project ini.
-- `bash S feedback "$PWD"`: komentar terbuka dan perubahan dari developer (lihat di atas).
-- `SPECSIGHT_REPO=<url atau path>`: ganti sumber clone, misalnya untuk menguji versi lokal.
-- `SPECSIGHT_REF=<tag atau branch>`: pakai versi app lain. Default-nya versi yang tertulis di `scripts/specsight.sh` (`VERSION`), jadi skill dan app selalu cocok.
+- `bash S stop "$PWD"`: stop this project's server.
+- `bash S feedback "$PWD"`: open comments and changes from the developer (see above).
+- `SPECSIGHT_REPO=<url or path>`: change the clone source, e.g. to test a local version.
+- `SPECSIGHT_REF=<tag or branch>`: use a different app version. Defaults to the version written in `scripts/specsight.sh` (`VERSION`), so the skill and app always match.

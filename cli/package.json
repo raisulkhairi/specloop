@@ -1,6 +1,6 @@
 {
   "name": "specsight-skill",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Pasang skill Specsight untuk Claude Code: flow, PRD, ERD, dan API contract yang ditulis Claude, dilihat dan diedit di browser (localhost).",
   "type": "module",
   "bin": { "specsight-skill": "index.mjs" },

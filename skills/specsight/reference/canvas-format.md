@@ -1,6 +1,6 @@
-# Format file kanvas (`*.canvas.json`)
+# Canvas file format (`*.canvas.json`)
 
-Satu file berisi satu kanvas. Path-nya relatif terhadap `.specsight/`, misalnya `flows/login.canvas.json`.
+One file holds one canvas. Its path is relative to `.specsight/`, e.g. `flows/login.canvas.json`.
 
 ```json
 {
@@ -16,58 +16,58 @@ Satu file berisi satu kanvas. Path-nya relatif terhadap `.specsight/`, misalnya 
 }
 ```
 
-## Aturan umum
+## General rules
 
-- **Tulis hanya yang perlu.** Field yang dikosongkan diisi default: warna, ukuran, dan tinggi tabel/API/tree/sequence dihitung dari isinya.
-- **`position` boleh dikosongkan.** Node tanpa posisi ditata otomatis saat file pertama kali dibuka di browser, lalu posisinya disimpan ke file. Node yang sudah punya posisi tidak dipindah. Jadi untuk diagram baru, kosongkan saja semua posisi.
-- **Id node harus unik dan mudah dibaca** (`start`, `login_api`, `tbl_users`). Id dipakai oleh edge, embed di Doc (`node: login_api`), dan link elemen.
-- **Edge** cukup berisi `source` dan `target`. Tanpa `id`, id-nya otomatis `e_<source>_<target>`.
-- **Jangan menulis** `measured`, `selected`, `dragging`, atau `internals`. Field itu milik editor dan akan dibuang.
-- Setelah developer mengedit di browser, file ditulis ulang secara rapi (indentasi 2 spasi). Isinya tetap ringkas: hanya field yang berbeda dari default yang ditulis.
-- Node yang tidak valid (type tidak dikenal, id duplikat) dan edge ke node yang tidak ada **dibuang**. Periksa dengan `specsight.sh check`.
+- **Write only what's needed.** Omitted fields get defaults: colors, sizes, and the heights of tables/API/tree/sequence nodes are computed from their content.
+- **`position` can be omitted.** Nodes without a position are laid out automatically the first time the file is opened in the browser, and their positions are then saved to the file. Nodes that already have a position aren't moved. So for a new diagram, leave all positions out.
+- **Node ids must be unique and readable** (`start`, `login_api`, `tbl_users`). Ids are used by edges, Doc embeds (`node: login_api`), and element links.
+- **An edge** only needs `source` and `target`. Without an `id`, its id is automatically `e_<source>_<target>`.
+- **Don't write** `measured`, `selected`, `dragging`, or `internals`. Those fields belong to the editor and are dropped.
+- After the developer edits in the browser, the file is rewritten neatly (2-space indentation). It stays compact: only fields that differ from the default are written.
+- Invalid nodes (unknown type, duplicate id) and edges to nonexistent nodes are **dropped**. Check with `specsight.sh check`.
 
 ## Shape (flowchart)
 
 ```json
-{ "id": "bayar", "type": "shape", "data": { "shape": "process", "label": "Proses pembayaran" } }
+{ "id": "pay", "type": "shape", "data": { "shape": "process", "label": "Process payment" } }
 ```
 
-`shape` bisa berisi:
+`shape` can be:
 - `terminal`: start/end
-- `process`: langkah
-- `decision`: ya/tidak, dengan tepat dua edge keluar berlabel
-- `io`: input/output pengguna
+- `process`: a step
+- `decision`: yes/no, with exactly two labeled outgoing edges
+- `io`: user input/output
 - `document`, `multidoc`
 - `database`
-- `subroutine`: sub-proses
+- `subroutine`: a sub-process
 - `manual_input`, `preparation`, `manual_op`
 - `delay`
-- `display`: tampilan ke pengguna
+- `display`: something shown to the user
 - `connector`, `offpage`
 - `merge`
 - `annotation`
 
-Utamakan empat bentuk dasar (`terminal`, `process`, `decision`, `io`). `color` opsional dan berupa hex, misalnya `"#10b981"`.
+Prefer the four basic shapes (`terminal`, `process`, `decision`, `io`). `color` is optional and is a hex value, e.g. `"#10b981"`.
 
 ## Edge
 
 ```json
 {
   "nodes": [
-    { "id": "a", "type": "shape", "data": { "shape": "decision", "label": "Stok ada?" } },
-    { "id": "b", "type": "shape", "data": { "shape": "process", "label": "Kirim" } },
-    { "id": "c", "type": "shape", "data": { "shape": "display", "label": "Habis", "color": "#ef4444" } }
+    { "id": "a", "type": "shape", "data": { "shape": "decision", "label": "In stock?" } },
+    { "id": "b", "type": "shape", "data": { "shape": "process", "label": "Ship" } },
+    { "id": "c", "type": "shape", "data": { "shape": "display", "label": "Out of stock", "color": "#ef4444" } }
   ],
   "edges": [
-    { "id": "ya", "source": "a", "target": "b", "label": "Ya", "data": { "color": "#10b981" } },
-    { "id": "tidak", "source": "a", "target": "c", "label": "Tidak", "data": { "dashed": true } }
+    { "id": "yes", "source": "a", "target": "b", "label": "Yes", "data": { "color": "#10b981" } },
+    { "id": "no", "source": "a", "target": "c", "label": "No", "data": { "dashed": true } }
   ]
 }
 ```
 
-Isi `data` (semuanya opsional):
+`data` fields (all optional):
 
-| Field | Nilai | Default |
+| Field | Values | Default |
 | --- | --- | --- |
 | `line` | `step`, `straight`, `curve` | `step` |
 | `dashed` | `true` / `false` | `false` |
@@ -77,24 +77,24 @@ Isi `data` (semuanya opsional):
 
 ## Sequence diagram
 
-Tulis sumbernya sebagai Mermaid `sequenceDiagram` (tanpa baris `sequenceDiagram`) di `data.source`:
+Write the source as a Mermaid `sequenceDiagram` (without the `sequenceDiagram` line) in `data.source`:
 
 ```json
-{ "id": "seq_login", "type": "sequence", "data": { "source": "title: Login\nactor User\nparticipant Web\nparticipant API\ndatabase DB\nUser->>Web: Isi email & password\nWeb->>API: POST /login\nAPI->>DB: cari user\nDB-->>API: user\nalt password benar\n  API-->>Web: 200 + token\nelse salah\n  API-->>Web: 401\nend\nWeb-->>User: hasil" } }
+{ "id": "seq_login", "type": "sequence", "data": { "source": "title: Login\nactor User\nparticipant Web\nparticipant API\ndatabase DB\nUser->>Web: Enter email & password\nWeb->>API: POST /login\nAPI->>DB: find user\nDB-->>API: user\nalt password correct\n  API-->>Web: 200 + token\nelse wrong\n  API-->>Web: 401\nend\nWeb-->>User: result" } }
 ```
 
-Aturan Mermaid-nya:
-- **Participant:** `participant`, `actor`, `database`, atau `queue`.
-- **Pesan:**
-  - `->>`: panggilan,
-  - `-->>`: balasan,
+Mermaid rules:
+- **Participants:** `participant`, `actor`, `database`, or `queue`.
+- **Messages:**
+  - `->>`: call,
+  - `-->>`: reply,
   - `-)`: async/event.
-- **Fragmen:** `alt`/`else`/`end`, `opt`, `loop`, `par`.
-- **Catatan:** `Note over A,B: teks`.
+- **Fragments:** `alt`/`else`/`end`, `opt`, `loop`, `par`.
+- **Notes:** `Note over A,B: text`.
 
-Setelah developer mengedit sequence di browser, file menyimpan data terstruktur (`participants`, `messages`) dan tidak lagi berupa `source`.
+After the developer edits a sequence in the browser, the file stores structured data (`participants`, `messages`) instead of `source`.
 
-## Tabel (ERD)
+## Table (ERD)
 
 ```json
 {
@@ -115,61 +115,61 @@ Setelah developer mengedit sequence di browser, file menyimpan data terstruktur 
 }
 ```
 
-- **Id kolom** otomatis `c_<nama kolom>`. Pakai id itu di `sourceColumn`/`targetColumn` supaya garis relasi menempel ke baris kolomnya.
+- **Column ids** are automatically `c_<column name>`. Use them in `sourceColumn`/`targetColumn` so the relation line attaches to the column row.
 - **`relation`:**
   - `1-1`,
   - `1-n`,
-  - `n-1`: banyak baris sumber → satu baris tujuan,
+  - `n-1`: many source rows → one target row,
   - `n-n`.
-- **Field kolom opsional:** `pk`, `fk`, `unique`, `nullable`, `note`.
+- **Optional column fields:** `pk`, `fk`, `unique`, `nullable`, `note`.
 
 ## API contract
 
 ```json
 { "id": "api_login", "type": "api", "data": {
   "title": "Login", "method": "POST", "url": "/api/v1/login",
-  "description": "Tukar email & password dengan token.",
+  "description": "Exchange email & password for a token.",
   "headers": "Content-Type: application/json",
   "query": "",
-  "body": "{\n  \"email\": \"budi@mail.com\",\n  \"password\": \"rahasia123\"\n}",
+  "body": "{\n  \"email\": \"jane@mail.com\",\n  \"password\": \"secret123\"\n}",
   "responses": [
     { "status": 200, "body": "{\n  \"token\": \"eyJ...\"\n}" },
-    { "status": 401, "description": "Email atau password salah", "body": "{\n  \"error\": \"INVALID_CREDENTIALS\"\n}" }
+    { "status": 401, "description": "Wrong email or password", "body": "{\n  \"error\": \"INVALID_CREDENTIALS\"\n}" }
   ]
 } }
 ```
 
-- **`headers` dan `query`:** satu baris per entri, `Key: value  # catatan`.
-- **`responses`:** `description` default diisi dari status (200 → OK), dan id otomatis `<node>_r1`, `<node>_r2`, dan seterusnya.
+- **`headers` and `query`:** one entry per line, `Key: value  # note`.
+- **`responses`:** `description` defaults from the status (200 → OK), and ids are automatically `<node>_r1`, `<node>_r2`, and so on.
 
-## Struktur folder (tree)
+## Folder structure (tree)
 
 ```json
-{ "id": "struktur", "type": "tree", "data": { "title": "Struktur project", "source": "app/\n  src/\n    routes/\n      auth.ts  # login & register\n    db.ts\n  package.json" } }
+{ "id": "structure", "type": "tree", "data": { "title": "Project structure", "source": "app/\n  src/\n    routes/\n      auth.ts  # login & register\n    db.ts\n  package.json" } }
 ```
 
-Indentasi 2 spasi. Akhiran `/` menandai folder. `# teks` menjadi catatan.
+2-space indentation. A trailing `/` marks a folder. `# text` becomes a note.
 
 ## Swimlane
 
 ```json
 {
   "nodes": [
-    { "id": "pesan", "type": "shape", "data": { "shape": "process", "label": "Pesan barang" } },
-    { "id": "cek", "type": "shape", "data": { "shape": "decision", "label": "Stok ada?" } },
-    { "id": "lajur", "type": "swimlane", "data": { "title": "Pemesanan", "lanes": [
-      { "label": "Pelanggan", "members": ["pesan"] },
-      { "label": "Sistem", "members": ["cek"] }
+    { "id": "order", "type": "shape", "data": { "shape": "process", "label": "Place order" } },
+    { "id": "check", "type": "shape", "data": { "shape": "decision", "label": "In stock?" } },
+    { "id": "lanes", "type": "swimlane", "data": { "title": "Ordering", "lanes": [
+      { "label": "Customer", "members": ["order"] },
+      { "label": "System", "members": ["check"] }
     ] } }
   ],
-  "edges": [{ "id": "e1", "source": "pesan", "target": "cek" }]
+  "edges": [{ "id": "e1", "source": "order", "target": "check" }]
 }
 ```
 
-- Setiap lane berisi `label` dan `members` (id node yang dikerjakan aktor itu).
-- `orientation` bisa `horizontal` (default) atau `vertical`.
+- Each lane has a `label` and `members` (ids of the nodes that actor handles).
+- `orientation` can be `horizontal` (default) or `vertical`.
 
-## Frame (grup)
+## Frame (group)
 
 ```json
 {
@@ -182,7 +182,7 @@ Indentasi 2 spasi. Akhiran `/` menandai folder. `# teks` menjadi catatan.
 }
 ```
 
-Pakai frame untuk lapisan arsitektur atau fase proses. Tidak perlu untuk diagram kecil (kurang dari 6 node).
+Use frames for architecture layers or process phases. Not needed for small diagrams (fewer than 6 nodes).
 
 ## Code block
 
@@ -190,34 +190,34 @@ Pakai frame untuk lapisan arsitektur atau fase proses. Tidak perlu untuk diagram
 { "id": "hash_pw", "type": "code", "data": { "title": "auth.ts", "language": "typescript", "code": "export const hash = (pw: string) => bcrypt.hash(pw, 12)\n" } }
 ```
 
-`language` bisa berisi `javascript`, `typescript`, `python`, `java`, `cpp`, `sql`, `html`, `css`, atau `json`.
+`language` can be `javascript`, `typescript`, `python`, `java`, `cpp`, `sql`, `html`, `css`, or `json`.
 
-## Sticky note, teks, komentar
+## Sticky note, text, comment
 
 ```json
-{ "id": "catatan", "type": "sticky", "data": { "text": "Rate limit: 5x / 15 menit", "color": "#fde68a" } }
+{ "id": "note", "type": "sticky", "data": { "text": "Rate limit: 5x / 15 minutes", "color": "#fde68a" } }
 ```
 
 ```json
-{ "id": "judul", "type": "text", "data": { "text": "Alur Login", "fontSize": 28 } }
+{ "id": "heading", "type": "text", "data": { "text": "Login Flow", "fontSize": 28 } }
 ```
 
 ```json
 {
   "nodes": [
-    { "id": "cek", "type": "shape", "data": { "shape": "decision", "label": "Token valid?" } },
-    { "id": "tanya", "type": "comment", "data": { "target": "cek", "text": "Perlu cek expiry juga?" } }
+    { "id": "check", "type": "shape", "data": { "shape": "decision", "label": "Token valid?" } },
+    { "id": "question", "type": "comment", "data": { "target": "check", "text": "Should we check expiry too?" } }
   ],
   "edges": []
 }
 ```
 
-- **Komentar dengan `target`** menempel ke node tersebut.
-- **Balasan developer** tersimpan di `data.thread` (`[{ "id", "text", "at" }]`). Bacalah thread ini untuk melihat feedback.
-- **Referensi elemen** di dalam teks komentar berbentuk `@[Label](id_node)`.
+- **A comment with a `target`** attaches to that node.
+- **The developer's replies** are stored in `data.thread` (`[{ "id", "text", "at" }]`). Read this thread for feedback.
+- **Element references** inside comment text look like `@[Label](node_id)`.
 
-## Gambar
+## Image
 
 `{ "type": "image", "data": { "imageId": "img_abc.png", "name": "mockup.png" }, "width": 480, "height": 300 }`
 
-File gambarnya ada di `.specsight/assets/<imageId>`. Biasanya gambar ditambahkan developer lewat paste di browser.
+The image file lives at `.specsight/assets/<imageId>`. Images are usually added by the developer by pasting in the browser.

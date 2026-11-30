@@ -1,109 +1,109 @@
-# Resep
+# Recipes
 
-Panduan menyusun isi yang sering diminta. Semua file ditulis di `.specsight/` di root project.
+How to build commonly requested content. All files are written to `.specsight/` at the project root.
 
-## Prinsip diagram yang baik
+## Principles of a good diagram
 
-- **Bentuk dasar** flowchart: `terminal` untuk Start/End, `process` untuk langkah, `decision` untuk pertanyaan ya/tidak, `io` untuk input/output pengguna.
-- **Decision** punya tepat dua edge keluar dengan label (`Ya`/`Tidak`).
-- **Label** singkat dan konkret. Usahakan 5–15 node per kanvas; proses besar dipecah ke beberapa kanvas, lalu ditautkan dengan link `#/f/...` di Doc.
-- **Warna bermakna**, dan pakai konsisten:
-  - jalur berhasil hijau `#10b981`,
-  - error merah `#ef4444`,
-  - sistem eksternal cyan `#06b6d4`.
-- **Garis putus-putus** (`"dashed": true`) untuk alur opsional, async, atau proses latar.
-- **Pilih jenis diagram sesuai isinya:**
-  - sequence untuk "siapa memanggil siapa" dari waktu ke waktu (request/response API, OAuth, callback pembayaran, antrean),
-  - swimlane untuk proses yang melibatkan beberapa peran (pelanggan/sistem/admin),
-  - frame untuk mengelompokkan lapisan arsitektur.
-- **Saat mengubah diagram yang sudah ada:** baca file terbaru, pakai ulang id node yang ada, dan pertahankan `position` serta `width`/`height` yang sudah ditulis developer.
+- **Basic flowchart shapes:** `terminal` for Start/End, `process` for steps, `decision` for yes/no questions, `io` for user input/output.
+- **A decision** has exactly two labeled outgoing edges (`Yes`/`No`).
+- **Labels** are short and concrete. Aim for 5–15 nodes per canvas; split large processes across several canvases and link them with `#/f/...` links in a Doc.
+- **Colors carry meaning**; use them consistently:
+  - success path green `#10b981`,
+  - errors red `#ef4444`,
+  - external systems cyan `#06b6d4`.
+- **Dashed lines** (`"dashed": true`) for optional, async, or background flows.
+- **Pick the diagram type that fits the content:**
+  - sequence for "who calls whom" over time (API request/response, OAuth, payment callbacks, queues),
+  - swimlane for processes involving several roles (customer/system/admin),
+  - frame for grouping architecture layers.
+- **When changing an existing diagram:** read the latest file, reuse existing node ids, and keep any `position` and `width`/`height` the developer has set.
 
-## Flow fitur
+## Feature flow
 
-1. Baca kode fitur (route, handler, komponen) supaya alurnya sesuai implementasi, bukan tebakan.
-2. Tulis `flows/<fitur>.canvas.json` tanpa posisi. Contohnya:
+1. Read the feature's code (routes, handlers, components) so the flow matches the implementation, not a guess.
+2. Write `flows/<feature>.canvas.json` without positions. For example:
 
 ```json
 {
   "specsight": 1,
   "name": "Checkout",
   "nodes": [
-    { "id": "start", "type": "shape", "data": { "shape": "terminal", "label": "Keranjang" } },
-    { "id": "alamat", "type": "shape", "data": { "shape": "io", "label": "Isi alamat & kurir" } },
-    { "id": "stok", "type": "shape", "data": { "shape": "decision", "label": "Stok cukup?" } },
-    { "id": "bayar", "type": "shape", "data": { "shape": "process", "label": "Buat invoice & bayar" } },
-    { "id": "habis", "type": "shape", "data": { "shape": "display", "label": "Tampilkan stok habis", "color": "#ef4444" } },
-    { "id": "selesai", "type": "shape", "data": { "shape": "terminal", "label": "Pesanan dibuat", "color": "#10b981" } }
+    { "id": "start", "type": "shape", "data": { "shape": "terminal", "label": "Cart" } },
+    { "id": "address", "type": "shape", "data": { "shape": "io", "label": "Enter address & courier" } },
+    { "id": "stock", "type": "shape", "data": { "shape": "decision", "label": "Enough stock?" } },
+    { "id": "pay", "type": "shape", "data": { "shape": "process", "label": "Create invoice & pay" } },
+    { "id": "out_of_stock", "type": "shape", "data": { "shape": "display", "label": "Show out of stock", "color": "#ef4444" } },
+    { "id": "done", "type": "shape", "data": { "shape": "terminal", "label": "Order created", "color": "#10b981" } }
   ],
   "edges": [
-    { "id": "e1", "source": "start", "target": "alamat" },
-    { "id": "e2", "source": "alamat", "target": "stok" },
-    { "id": "e3", "source": "stok", "target": "bayar", "label": "Ya" },
-    { "id": "e4", "source": "stok", "target": "habis", "label": "Tidak" },
-    { "id": "e5", "source": "bayar", "target": "selesai" }
+    { "id": "e1", "source": "start", "target": "address" },
+    { "id": "e2", "source": "address", "target": "stock" },
+    { "id": "e3", "source": "stock", "target": "pay", "label": "Yes" },
+    { "id": "e4", "source": "stock", "target": "out_of_stock", "label": "No" },
+    { "id": "e5", "source": "pay", "target": "done" }
   ]
 }
 ```
 
 ## PRD
 
-File `docs/prd-<fitur>.md` berisi bagian-bagian berikut:
-- tujuan,
-- pengguna,
-- alur (embed flow),
-- kebutuhan (checklist),
-- API (embed API contract),
-- data (embed tabel ERD),
-- kriteria selesai (tabel),
-- di luar cakupan.
+The file `docs/prd-<feature>.md` has these sections:
+- goals,
+- users,
+- flow (embed the flow),
+- requirements (checklist),
+- API (embed API contracts),
+- data (embed ERD tables),
+- acceptance criteria (table),
+- out of scope.
 
 ````markdown
 # PRD: Checkout
 
-## Tujuan
+## Goals
 
-Pelanggan bisa menyelesaikan pembelian dari keranjang dalam satu halaman.
+Customers can complete a purchase from the cart on a single page.
 
-## Alur
+## Flow
 
 ```embed
 doc: flows/checkout.canvas.json
 ```
 
-## Kebutuhan
+## Requirements
 
-- [ ] Alamat tersimpan bisa dipilih ulang
-- [ ] Stok dicek ulang sebelum invoice dibuat
+- [ ] Saved addresses can be selected again
+- [ ] Stock is re-checked before the invoice is created
 
-## Kriteria selesai
+## Acceptance criteria
 
-| Kasus | Hasil |
+| Case | Result |
 | --- | --- |
-| Stok cukup | Invoice dibuat, pelanggan diarahkan ke pembayaran |
-| Stok habis | Pesan <span style="color:#ef4444">stok habis</span>, keranjang tidak berubah |
+| Enough stock | Invoice created, customer redirected to payment |
+| Out of stock | <span style="color:#ef4444">Out of stock</span> message, cart unchanged |
 
-## Di luar cakupan
+## Out of scope
 
-- Voucher dan poin
+- Vouchers and points
 ````
 
 ## Design system
 
-File `design-system.md` berisi tabel token dan blok kode. Ambil nilainya dari kode (CSS variables, konfigurasi Tailwind, theme); jangan mengarang.
+The file `design-system.md` holds token tables and code blocks. Take the values from the code (CSS variables, Tailwind config, theme); don't make them up.
 
 ````markdown
 # Design system
 
-## Warna
+## Colors
 
-| Token | Nilai | Pemakaian |
+| Token | Value | Usage |
 | --- | --- | --- |
-| `primary` | `#7c3aed` | Tombol utama, link |
-| `danger` | `#ef4444` | Error, aksi berbahaya |
+| `primary` | `#7c3aed` | Primary buttons, links |
+| `danger` | `#ef4444` | Errors, destructive actions |
 
-## Tipografi
+## Typography
 
-| Token | Ukuran | Berat | Tinggi baris |
+| Token | Size | Weight | Line height |
 | --- | --- | --- | --- |
 | `heading-1` | 32px | 700 | 1.2 |
 | `body` | 15px | 400 | 1.6 |
@@ -116,19 +116,19 @@ File `design-system.md` berisi tabel token dan blok kode. Ambil nilainya dari ko
 --space-4: 16px;
 ```
 
-## Komponen
+## Components
 
-| Komponen | Varian | Catatan |
+| Component | Variants | Notes |
 | --- | --- | --- |
-| Button | primary, secondary, danger | Tinggi 36px, radius 8px |
+| Button | primary, secondary, danger | 36px tall, 8px radius |
 ````
 
-## ERD dari skema
+## ERD from a schema
 
-Baca skema (migrasi SQL, Prisma, model ORM), lalu tulis `data/erd.canvas.json`:
-- satu node `table` per tabel, dengan id `tbl_<nama>`,
-- satu edge per foreign key dengan `relation` dan `sourceColumn`/`targetColumn` (`c_<nama kolom>`); arahnya dari tabel yang memegang FK ke tabel yang dirujuk,
-- gunakan nama tabel dan tipe persis seperti di skema.
+Read the schema (SQL migrations, Prisma, ORM models), then write `data/erd.canvas.json`:
+- one `table` node per table, with id `tbl_<name>`,
+- one edge per foreign key with `relation` and `sourceColumn`/`targetColumn` (`c_<column name>`); it points from the table holding the FK to the referenced table,
+- use table names and types exactly as in the schema.
 
 ```json
 {
@@ -151,15 +151,15 @@ Baca skema (migrasi SQL, Prisma, model ORM), lalu tulis `data/erd.canvas.json`:
 }
 ```
 
-## API contract dari route
+## API contract from routes
 
-Baca definisi route dan validasinya, lalu tulis `api/<modul>.canvas.json`:
-- satu node `api` per endpoint, dengan id `api_<nama>`,
-- body contoh realistis sesuai validasi,
-- response untuk status sukses dan error yang benar-benar dikembalikan kode.
+Read the route definitions and their validation, then write `api/<module>.canvas.json`:
+- one `api` node per endpoint, with id `api_<name>`,
+- realistic example bodies that match the validation,
+- responses for the success and error statuses the code actually returns.
 
-Kelompokkan endpoint per modul dengan `frame`, lalu embed setiap endpoint di PRD.
+Group endpoints per module with a `frame`, then embed each endpoint in the PRD.
 
-## Sequence untuk integrasi
+## Sequence for integrations
 
-Gunakan node `sequence` dengan `data.source` Mermaid (lihat canvas-format.md) untuk alur seperti login OAuth, webhook pembayaran, atau worker antrean. Satu sequence untuk satu skenario. Gunakan `alt`/`else` untuk cabang error.
+Use a `sequence` node with a Mermaid `data.source` (see canvas-format.md) for flows like OAuth login, payment webhooks, or queue workers. One sequence per scenario. Use `alt`/`else` for error branches.

@@ -1,93 +1,95 @@
 # Specsight
 
-Alat pribadi untuk developer yang membangun project dengan vibe coding: melihat secara visual apakah flow, PRD, API contract, ERD, dan design system yang dibuat Claude sudah sesuai. Berjalan di localhost, bukan untuk di-hosting.
+A personal tool for developers who build projects by vibe coding: see visually whether the flows, PRDs, API contracts, ERDs, and design systems Claude produces are right. It runs on localhost and is not meant to be hosted.
 
-Semua isi disimpan sebagai file di folder **`.specsight/`** di project Anda. Claude menulis file itu; Anda membuka Specsight di browser untuk melihat dan mengedit; hasil edit tersimpan kembali ke file yang sama (ikut git).
+Everything is stored as files in the **`.specsight/`** folder of your project. Claude writes those files; you open Specsight in the browser to view and edit them; your edits are saved back to the same files (and tracked by git).
 
-## Memakai di project Anda
+## Using it in your project
 
-Yang perlu disimpan di project hanya **skill `specsight`**. Pasang dari folder project:
+The only thing your project needs is the **`specsight` skill**. Install it from your project folder:
 
 ```bash
 npx specsight-skill
 ```
 
-Installer menanyakan apakah skill dipasang untuk project ini (`./.claude/skills/`) atau semua project (`~/.claude/skills/`), lalu langsung menyiapkan app-nya sehingga permintaan pertama ke Claude tidak perlu menunggu build. Opsi: `-p` (project), `-g` (global), `-y` (tanpa pertanyaan), `--no-setup` (lewati penyiapan app). Untuk update, jalankan `npx specsight-skill@latest` lagi.
+The installer asks whether to install the skill for this project (`./.claude/skills/`) or for all projects (`~/.claude/skills/`), then prepares the app right away so your first request to Claude doesn't have to wait for a build. Options: `-p` (project), `-g` (global), `-y` (no questions), `--no-setup` (skip app setup). To update, run `npx specsight-skill@latest` again.
 
-Cara lain:
+Other ways:
 
-- [skills CLI](https://github.com/vercel-labs/skills): `npx skills add raisulkhairi/specsight --skill specsight -a claude-code` (tambah `-g` untuk global).
-- Manual: salin folder `skills/specsight/` dari repo ini ke `.claude/skills/`.
+- [skills CLI](https://github.com/vercel-labs/skills): `npx skills add raisulkhairi/specsight --skill specsight -a claude-code` (add `-g` for global).
+- Manual: copy the `skills/specsight/` folder from this repo into `.claude/skills/`.
 
-*Dulu bernama Specloop (dan sebelumnya Syntext).* Project lama dengan folder `.specloop/` atau `.syntext/` dipindah otomatis ke `.specsight/` saat skill pertama kali dijalankan.
+*Formerly called Specloop (and before that, Syntext).* Older projects with a `.specloop/` or `.syntext/` folder are moved to `.specsight/` automatically the first time the skill runs.
 
-**Kebutuhan:** Claude Code, git, Node.js 20+ (22.20+ untuk `npx skills`), dan shell bash. Diuji di Linux; macOS seharusnya jalan; Windows lewat WSL.
+**Requirements:** Claude Code, git, Node.js 20+ (22.20+ for `npx skills`), and a bash shell. Tested on Linux; macOS should work; Windows via WSL.
 
-Lalu minta Claude, misalnya: *"buatkan flow checkout dan PRD-nya di Specsight"*. Skill akan:
+Then ask Claude, for example: *"create the checkout flow and its PRD in Specsight"*. The skill will:
 
-1. meng-clone dan build Specsight sekali di `~/.specsight/app` (butuh git dan Node.js 20+),
-2. menjalankan server untuk project ini (`http://localhost:8787`, atau port bebas berikutnya; port yang sama dipakai lagi setelah restart),
-3. menulis file di `.specsight/`, memeriksanya, dan memberi Anda link ke file tersebut.
+1. clone and build Specsight once into `~/.specsight/app` (requires git and Node.js 20+),
+2. start a server for this project (`http://localhost:8787`, or the next free port; the same port is reused after a restart),
+3. write files in `.specsight/`, check them, and give you a link to them.
 
-Isi `.specsight/`:
+Contents of `.specsight/`:
 
-| Path | Isi |
+| Path | Contents |
 | --- | --- |
-| `**/*.canvas.json` | Kanvas (flowchart, sequence, ERD, API contract, …). Format: `skills/specsight/reference/canvas-format.md` |
-| `**/*.md` | Doc (Markdown + embed kanvas). Format: `skills/specsight/reference/doc-format.md` |
-| `assets/` | Gambar yang ditempel di kanvas |
-| `.history/` | 20 versi terakhir per file, untuk memulihkan edit yang tertimpa (tidak di-commit) |
-| `.runtime.json` | Port server yang sedang jalan (tidak di-commit) |
+| `**/*.canvas.json` | Canvases (flowchart, sequence, ERD, API contract, …). Format: `skills/specsight/reference/canvas-format.md` |
+| `**/*.md` | Docs (Markdown + canvas embeds). Format: `skills/specsight/reference/doc-format.md` |
+| `assets/` | Images pasted onto canvases |
+| `.history/` | The last 20 versions of each file, for recovering overwritten edits (not committed) |
+| `.runtime.json` | Port of the running server (not committed) |
 
-Bila Claude mengubah file yang sedang Anda buka, tampilan langsung diperbarui. Bila Anda juga punya edit yang belum tersimpan, versi di disk yang tampil, dan banner di atas file menyimpan edit Anda: **Lihat perbedaan**, **Pakai edit saya** (menimpa file; versi yang ditimpa tetap ada di `.history/`), atau **Salin edit saya**. Menutup tab dengan edit yang belum tersimpan memunculkan konfirmasi browser.
+When Claude changes a file you have open, the view updates immediately. If you also have unsaved edits, the version on disk is shown and a banner above the file keeps your edits: **Lihat perbedaan** (view diff), **Pakai edit saya** (use my edits: overwrites the file; the overwritten version stays in `.history/`), or **Salin edit saya** (copy my edits). Closing a tab with unsaved edits triggers a browser confirmation.
 
-Untuk memberi feedback ke Claude, tambahkan komentar di kanvas. Panel **Komentar terbuka** di bawah Explorer mendaftar semua komentar yang belum selesai. Lalu minta Claude *"cek komentar saya di Specsight"*: skill menjalankan `feedback`, yang mencetak komentar terbuka dan diff file yang Anda ubah sejak Claude terakhir membaca.
+To give Claude feedback, add comments on the canvas. The **Komentar terbuka** (open comments) panel below the Explorer lists every unresolved comment. Then ask Claude to *"check my comments in Specsight"*: the skill runs `feedback`, which prints the open comments and a diff of the files you changed since Claude last read them.
 
-## Mengembangkan Specsight
+> UI labels are quoted as they appear in the app (Indonesian), with an English gloss in parentheses.
+
+## Developing Specsight
 
 ```bash
 npm install
-npm run dev        # web http://localhost:5173 + API untuk examples/.specsight
-npm test           # unit test (Vitest)
+npm run dev        # web http://localhost:5173 + API for examples/.specsight
+npm test           # unit tests (Vitest)
 npm run typecheck
 
-# produksi untuk satu project
-npm run build && npm start -- --dir /path/ke/project/.specsight
-npm run check -- --dir /path/ke/project/.specsight   # periksa semua file
+# production for a single project
+npm run build && npm start -- --dir /path/to/project/.specsight
+npm run check -- --dir /path/to/project/.specsight   # check all files
 ```
 
-Server: `server/` (Express, hanya `127.0.0.1`). Format file: `src/lib/canvasFile.ts` dan `src/lib/docMarkdown.ts`. Skill: `skills/specsight/`.
+Server: `server/` (Express, `127.0.0.1` only). File formats: `src/lib/canvasFile.ts` and `src/lib/docMarkdown.ts`. Skill: `skills/specsight/`.
 
-## Fitur
-- **Explorer**: pohon folder `.specsight/` di kiri (gaya VS Code). Folder di Explorer = folder di disk. Tambah folder, file **Editor** (`*.canvas.json`) dan **Doc** (`*.md`, rich text dengan toolbar format; disimpan sebagai Markdown) lewat tombol di header atau klik kanan / ⋯. Ganti nama, hapus, dan drag & drop memindahkan file di disk; embed dan link di file lain ikut diperbarui. URL `#/f/<path>`. Logika di `src/lib/pathTree.ts` dan `server/files.ts`
-- **Embed elemen di Doc** (PRD, spesifikasi, README): tombol **Embed** di toolbar Doc membuka pemilih elemen dari file Editor di project yang sama (API contract, ERD, struktur folder, sequence, swimlane, frame, code block, … atau seluruh kanvas) dengan pratinjau. Di Editor, pilih elemen → ikon *Salin kode embed* → tempel di Doc. Embed disimpan sebagai blok ```` ```embed ```` (`doc:` path file kanvas + `node:`) dan **tidak menyalin isi**: pratinjau Doc selalu merender versi terbaru, jadi perubahan di Editor langsung terlihat di Doc. API contract tampil sebagai kartu HTML (teks bisa disalin), elemen lain sebagai SVG vektor (renderer yang sama dengan Export). *Buka di Editor* membuka file sumber dan menyorot elemennya; embed yang elemennya terhapus ditandai *rusak* (juga dihitung di footer Doc). Logika di `src/lib/embed.ts`
-- Shape flowchart dasar: Start/End, Process, Decision, I/O. Bentuk lanjutan (Document, Database, Delay, dll.) tidak ditampilkan di UI, tapi tetap dirender untuk dokumen lama dan import Mermaid. Definisinya terpusat di `shared/shapeKinds.ts`
-- Garis & panah: siku/lurus/lengkung, solid/putus-putus, kepala panah ujung/dua arah/tanpa, warna, animasi aliran. Toolbar muncul saat panah diklik. Ada juga panah bebas yang ujungnya bisa ditarik ke dua shape untuk menyambungkannya
-- **Sequence diagram (UML)**: participant (participant/actor/database/queue) dengan lifeline, pesan sync/async/reply/self, activation bar otomatis, fragment `loop`/`alt`/`opt`/`par`, note (`over`/`left of`/`right of`), `box` pengelompok participant, `create`/`destroy` participant, activation otomatis atau manual (`+`/`-`, `activate`/`deactivate`), penomoran otomatis. Edit label dengan double-click, klik pesan/participant untuk mengubah arah, jenis, urutan; atau edit sebagai teks **Mermaid** (`sequenceDiagram`) dan salin sebagai Mermaid. Logika (parser, layout) di `shared/sequence.ts`
-- **Import Mermaid**: tempel (Ctrl+V) teks Mermaid `flowchart`/`graph` atau `sequenceDiagram` langsung di kanvas (blok ```` ```mermaid ```` dari README juga bisa), atau lewat **Import → Mermaid**. Bentuk node (termasuk sintaks `@{ shape }` v11), label panah, garis putus-putus/tanpa kepala/dua arah, warna dari `classDef`/`style`, dan judul front matter ikut terbaca; diagram baru diletakkan dan dirapikan di kanan konten yang ada (satu langkah undo). Parser di `shared/mermaid.ts`
-- **Frame / grup**: kotak berjudul di belakang isinya (tile *Frame / Grup*, atau pilih beberapa node lalu **Ctrl+G**; **Ctrl+Shift+G** melepas grup tanpa menghapus isi). Node yang di-drop ke dalam frame menjadi anggotanya dan ikut bergeser saat frame digeser; frame bisa bersarang, di-resize, diberi warna, dan disambung panah. Auto layout menjaga anggota tetap di dalam frame-nya. `subgraph` Mermaid diimpor sebagai frame
-- **Mode presentasi** (tombol *Presentasi* di atas): menelusuri alur langkah demi langkah mengikuti panah — cabang "Ya" lebih dulu, loop ditampilkan sebagai "kembali ke …", dan sequence diagram per pesan. Node aktif menyala, sisanya diredupkan, kamera mengikuti. Panah yang keluar dari **response API contract** menyorot response itu di kartu (bagian kartu lain diredupkan), kamera membingkai baris response + tujuannya, cabang diurutkan dari status terkecil (2xx dulu), dan label langkah otomatis `400 Bad Request → …`. Navigasi ← → / Spasi, **P** putar otomatis, layar penuh, **Esc** keluar. Mulai dari node yang sedang dipilih bila ada. Tidak mengubah dokumen
-- **Database / ERD**: node tabel (kolom, tipe, PK/FK/UQ/nullable) dan relasi dengan notasi crow's foot (1–1, 1–N, N–1, N–N, opsional). Tarik dari titik di tepi baris kolom ke kolom tabel lain untuk membuat relasi FK → PK yang menempel di barisnya. Paste SQL `CREATE TABLE` (atau Mermaid `erDiagram`) langsung di kanvas untuk impor skema — FK ke tabel yang sudah ada ikut tersambung. Salin tabel sebagai SQL, atau Export → SQL. Template *Database (ERD)*. Parser di `shared/erd.ts`
-- **Swimlane** (alur lintas peran/departemen): pool berisi lajur horizontal (alur kiri → kanan) atau vertikal (atas → bawah). Drop node ke pita lajur untuk memasukkannya; pool membawa isinya saat digeser. Tambah/hapus lajur, ganti nama dengan double-click, seret garis antar lajur untuk mengubah tebalnya (lajur di bawahnya ikut bergeser), ganti orientasi, dan *Rapikan* menyusun alur dengan setiap node tetap di lajurnya. Ada template *Swimlane* (Pelanggan / Sistem / Gudang)
-- **Struktur Folder**: diagram pohon folder & file dengan garis cabang (├ └ │), ikon per jenis file, dan komentar. Double-click isinya untuk menulis sebagai teks berindentasi (nama berakhiran `/` = folder, `# komentar` setelah nama; Tab/Shift+Tab mengatur indentasi, Enter mempertahankan indentasi). Paste keluaran perintah `tree` langsung ke kanvas, atau salin kembali sebagai teks `tree`. Tinggi node mengikuti jumlah baris. Parser di `src/lib/fileTree.ts`
-- **API Contract**: kartu kontrak satu endpoint — method (warna per method), URL dengan parameter path `{id}` / `:id` disorot, deskripsi, headers & query params (`Key: value  # catatan`), request body, dan daftar response per status code (200/201/204/400/401/403/404/422/500, warna per kelas status) dengan body contoh ber-highlight JSON. Double-click untuk membuka form edit (validasi & rapikan JSON, tambah response sekali klik, Ctrl+Enter simpan). Salin sebagai **cURL** atau **Markdown** (siap ditempel ke Doc), atau salin body **per response** lewat tombol *Salin* yang muncul saat hover di baris status (juga di embed Doc). Setiap response punya **titik sambung sendiri** di kiri & kanan baris statusnya: tarik panah dari `201` ke langkah sukses dan dari `400` ke penanganan error; panah menempel di baris response itu (ikut bergeser saat isi kartu berubah, terhapus bila response-nya dihapus, ikut ter-export). Ikut ter-export ke SVG/PNG/PDF. Logika di `src/lib/apiContract.ts`
-- **Align & distribute**: pilih ≥ 2 node (Shift+klik atau seret area) → toolbar seleksi: rata kiri/tengah/kanan/atas/tengah/bawah, jarak sama horizontal/vertikal (≥ 3 node), grup, duplikat, hapus. Shortcut gaya Figma: Alt+A/H/D, Alt+W/V/S, Alt+Shift+H/V. Frame ikut membawa isinya
-- **Komentar** (seperti komentar di Figma): Komentar pada elemen tertentu tampil sebagai **pin** (badge jumlah pesan, ✓ bila selesai) di samping elemennya dengan garis penunjuk; **hover** pin untuk membaca thread, **klik** pin supaya kartu tetap terbuka. Balas di kotak balasan (**Enter** = simpan). Tandai *Selesai* (pin meredup dengan ✓); balasan baru membukanya lagi. Pesan bisa **diedit** (✏️ → pesan dimuat ke kotak input yang sama dengan balasan; Enter simpan · Esc batal, draf balasan dikembalikan; ditandai *diedit*) atau **dihapus** (🗑, Ctrl+Z untuk membatalkan; komentar ikut terhapus bila tidak ada pesan tersisa). Dibuat dari tile *Komentar*. Komentar tidak ikut export / embed. Komentar **menempel ke elemennya**: ikut bergeser saat elemen digeser / dirapikan, dan pin tidak bisa berada lebih dari 64 px dari tepi elemen (komentar lama yang terlanjur jauh didekatkan saat file dibuka). Logika di `src/lib/comments.ts`
-- Code block (9 bahasa, syntax highlight, copy; lebar & tinggi bisa di-resize; baris yang lebih panjang dari lebar code block **otomatis turun ke bawah** (soft wrap, nomor baris tetap) sehingga tanpa scroll horizontal — export SVG/PNG/PDF membungkus baris dengan cara yang sama; lebar awal code block baru pas dengan kodenya (maks. 720 px). Logika di `src/lib/codeSize.ts`), teks, sticky note
-- Drag & drop, sambung panah (klik panah lalu **seret titik di ujung / pangkalnya** ke elemen lain untuk memindahkan sambungan — juga ke titik response API / kolom ERD; dilepas di area kosong = batal; **double-click panah** untuk menambah / mengubah label — Enter simpan, Esc batal; klik biasa hanya memilih panah), double-click untuk edit teks, floating toolbar (warna, shape, duplikat, hapus)
-- **Data selalu konsisten**: menghapus node (Delete atau tombol hapus) juga membuang id-nya dari daftar lajur swimlane, anggota frame, target komentar, dan panah yang menempel; container yang dihapus menyerahkan isinya ke container induk. Dokumen lama dibersihkan saat dibuka. Satu kali hapus = satu langkah undo. Logika di `src/lib/integrity.ts`
-- Undo/redo (Ctrl+Z / Ctrl+Y), copy/paste (Ctrl+C / Ctrl+V), duplikat (Ctrl+D), auto layout (dagre), minimap
-- **Gambar**: paste (Ctrl+V) screenshot/gambar, paste URL gambar, paste markup `<svg>` (mis. *Copy as SVG* dari Figma, ikon Lucide/Heroicons) atau data URL `data:image/…`. Format mengikuti clipboard: *Copy as SVG* → gambar vektor, *Copy as PNG* → PNG. Logika di `src/lib/pasteSvg.ts`. Bisa juga drag & drop file, atau tab **Uploads**. Gambar bisa di-resize (rasio terkunci), sudut membulat, ganti, download, dan disambung panah.
-- Template (dipilih saat kanvas kosong), autosave ke file (`.specsight/`; gambar di `.specsight/assets/`), export PNG/JSON (gambar ikut tertanam), import JSON (menjadi file kanvas baru)
-- **Export SVG & PDF vektor**: setiap node digambar ulang sebagai SVG murni (tanpa `foreignObject`/CSS/`marker`) sehingga bisa dibuka & diedit di Figma, Illustrator, Inkscape; code block tetap ber-syntax highlight. PDF satu klik dengan font Inter & JetBrains Mono tersemat (teks bisa diseleksi). Opsi *Hanya yang dipilih* berlaku untuk PNG/SVG/PDF. Renderer di `src/lib/svgExport.ts`; font OFL di `public/fonts`
-- **Link elemen → rujuk di komentar**: tombol *Salin link elemen* (ikon 🔗) di toolbar elemen — atau di toolbar multi-seleksi untuk beberapa elemen sekaligus — menyalin URL `…/#/f/<path>?node=<id>`. Tempel (Ctrl+V) di balasan komentar → menjadi `@Label` (disimpan sebagai `@[Label](id)`) dan tampil sebagai chip yang bisa diklik (dicoret bila sudah dihapus). Link juga bisa dibuka langsung di browser untuk membuka file & menyorot elemennya. Link dari file lain tidak dikonversi. Logika di `src/lib/elementLink.ts` & `src/lib/mentions.ts`
+## Features
+- **Explorer**: a tree of the `.specsight/` folder on the left (VS Code style). Folders in the Explorer are folders on disk. Add folders, **Editor** files (`*.canvas.json`), and **Doc** files (`*.md`, rich text with a formatting toolbar; saved as Markdown) via the header buttons or right-click / ⋯. Rename, delete, and drag & drop move files on disk; embeds and links in other files are updated too. URL `#/f/<path>`. Logic in `src/lib/pathTree.ts` and `server/files.ts`
+- **Embed elements in Docs** (PRDs, specs, READMEs): the **Embed** button in the Doc toolbar opens a picker of elements from Editor files in the same project (API contracts, ERDs, folder structures, sequences, swimlanes, frames, code blocks, … or the whole canvas) with a preview. In the Editor, select an element → *Salin kode embed* (copy embed code) icon → paste into a Doc. Embeds are stored as ```` ```embed ```` blocks (`doc:` canvas file path + `node:`) and **do not copy the content**: the Doc preview always renders the latest version, so Editor changes show up in the Doc immediately. API contracts render as HTML cards (text is copyable), other elements as vector SVG (the same renderer as Export). *Buka di Editor* (open in Editor) opens the source file and highlights the element; embeds whose element was deleted are marked *rusak* (broken) and counted in the Doc footer. Logic in `src/lib/embed.ts`
+- Basic flowchart shapes: Start/End, Process, Decision, I/O. Advanced shapes (Document, Database, Delay, etc.) are not offered in the UI but are still rendered for older documents and Mermaid imports. Their definitions live in `shared/shapeKinds.ts`
+- Lines & arrows: step/straight/curved, solid/dashed, arrowhead at end/both ends/none, color, flow animation. A toolbar appears when an arrow is clicked. There is also a free arrow whose ends can be dragged onto two shapes to connect them
+- **Sequence diagrams (UML)**: participants (participant/actor/database/queue) with lifelines, sync/async/reply/self messages, automatic activation bars, `loop`/`alt`/`opt`/`par` fragments, notes (`over`/`left of`/`right of`), `box` to group participants, `create`/`destroy` participants, automatic or manual activation (`+`/`-`, `activate`/`deactivate`), autonumbering. Edit labels by double-clicking, click a message/participant to change direction, type, order; or edit as **Mermaid** text (`sequenceDiagram`) and copy as Mermaid. Logic (parser, layout) in `shared/sequence.ts`
+- **Mermaid import**: paste (Ctrl+V) Mermaid `flowchart`/`graph` or `sequenceDiagram` text straight onto the canvas (```` ```mermaid ```` blocks from a README work too), or use **Import → Mermaid**. Node shapes (including the v11 `@{ shape }` syntax), arrow labels, dashed/headless/bidirectional lines, colors from `classDef`/`style`, and front-matter titles are all read; the new diagram is placed and laid out to the right of the existing content (one undo step). Parser in `shared/mermaid.ts`
+- **Frames / groups**: titled boxes behind their contents (the *Frame / Grup* tile, or select several nodes and press **Ctrl+G**; **Ctrl+Shift+G** ungroups without deleting the contents). Nodes dropped into a frame become members and move with it; frames can nest, be resized, colored, and connected with arrows. Auto layout keeps members inside their frame. Mermaid `subgraph`s are imported as frames
+- **Presentation mode** (the *Presentasi* button at the top): walks the flow step by step following the arrows — the "Yes" branch first, loops shown as "back to …", and sequence diagrams message by message. The active node lights up, the rest are dimmed, and the camera follows. Arrows leaving an **API contract response** highlight that response on the card (the rest of the card is dimmed), the camera frames the response row + its target, branches are ordered from the lowest status (2xx first), and step labels are generated automatically, e.g. `400 Bad Request → …`. Navigate with ← → / Space, **P** to autoplay, fullscreen, **Esc** to exit. Starts from the selected node if any. Does not modify the document
+- **Database / ERD**: table nodes (columns, types, PK/FK/UQ/nullable) and relations in crow's foot notation (1–1, 1–N, N–1, N–N, optional). Drag from the handle at the edge of a column row to a column in another table to create an FK → PK relation attached to its row. Paste SQL `CREATE TABLE` (or Mermaid `erDiagram`) straight onto the canvas to import a schema — FKs to existing tables are connected too. Copy a table as SQL, or Export → SQL. *Database (ERD)* template. Parser in `shared/erd.ts`
+- **Swimlanes** (flows across roles/departments): a pool of horizontal lanes (left → right flow) or vertical lanes (top → bottom). Drop a node onto a lane band to add it; the pool carries its contents when moved. Add/remove lanes, rename by double-clicking, drag the line between lanes to change their thickness (lanes below shift along), switch orientation, and *Rapikan* (tidy up) lays out the flow with every node kept in its lane. There is a *Swimlane* template (Customer / System / Warehouse)
+- **Folder structure**: a folder & file tree diagram with branch lines (├ └ │), per-file-type icons, and comments. Double-click it to write it as indented text (names ending in `/` are folders, `# comment` after a name; Tab/Shift+Tab adjust indentation, Enter keeps indentation). Paste the output of the `tree` command straight onto the canvas, or copy it back as `tree` text. Node height follows the number of lines. Parser in `src/lib/fileTree.ts`
+- **API contract**: a contract card for one endpoint — method (color per method), URL with `{id}` / `:id` path parameters highlighted, description, headers & query params (`Key: value  # note`), request body, and a list of responses per status code (200/201/204/400/401/403/404/422/500, color per status class) with JSON-highlighted example bodies. Double-click to open the edit form (JSON validation & formatting, one-click add response, Ctrl+Enter to save). Copy as **cURL** or **Markdown** (ready to paste into a Doc), or copy the body **per response** via the *Salin* (copy) button that appears on hover over a status row (also in Doc embeds). Each response has **its own connection handles** on the left & right of its status row: drag an arrow from `201` to the success step and from `400` to the error handling; the arrow sticks to that response row (moves when the card content changes, is removed when the response is deleted, and is included in exports). Included in SVG/PNG/PDF export. Logic in `src/lib/apiContract.ts`
+- **Align & distribute**: select ≥ 2 nodes (Shift+click or drag a marquee) → selection toolbar: align left/center/right/top/middle/bottom, distribute horizontally/vertically (≥ 3 nodes), group, duplicate, delete. Figma-style shortcuts: Alt+A/H/D, Alt+W/V/S, Alt+Shift+H/V. Frames carry their contents
+- **Comments** (like Figma comments): comments on a specific element appear as a **pin** (message-count badge, ✓ when resolved) beside the element with a leader line; **hover** the pin to read the thread, **click** it to keep the card open. Reply in the reply box (**Enter** = save). Mark as *Selesai* (resolved; the pin dims and shows ✓); a new reply reopens it. Messages can be **edited** (✏️ → the message loads into the same input as replies; Enter saves · Esc cancels and restores the reply draft; marked *diedit* (edited)) or **deleted** (🗑, Ctrl+Z to undo; the comment is removed when no messages remain). Created from the *Komentar* (comment) tile. Comments are not included in exports / embeds. Comments **stick to their element**: they move when the element is moved / laid out, and a pin can't be more than 64 px from the element's edge (older comments that drifted too far are pulled closer when the file is opened). Logic in `src/lib/comments.ts`
+- Code blocks (9 languages, syntax highlighting, copy; width & height are resizable; lines longer than the block width **wrap automatically** (soft wrap, line numbers preserved) so there's no horizontal scrolling — SVG/PNG/PDF export wraps lines the same way; a new code block's initial width fits its code (max. 720 px). Logic in `src/lib/codeSize.ts`), text, sticky notes
+- Drag & drop, connecting arrows (click an arrow, then **drag the handle at its head / tail** to another element to move the connection — including API response handles / ERD columns; releasing on empty space cancels; **double-click an arrow** to add / change its label — Enter saves, Esc cancels; a single click only selects the arrow), double-click to edit text, floating toolbar (color, shape, duplicate, delete)
+- **Data always stays consistent**: deleting a node (Delete or the delete button) also removes its id from swimlane lanes, frame members, comment targets, and attached arrows; a deleted container hands its contents to its parent container. Older documents are cleaned up when opened. One delete = one undo step. Logic in `src/lib/integrity.ts`
+- Undo/redo (Ctrl+Z / Ctrl+Y), copy/paste (Ctrl+C / Ctrl+V), duplicate (Ctrl+D), auto layout (dagre), minimap
+- **Images**: paste (Ctrl+V) screenshots/images, image URLs, `<svg>` markup (e.g. *Copy as SVG* from Figma, Lucide/Heroicons icons), or `data:image/…` data URLs. The format follows the clipboard: *Copy as SVG* → vector image, *Copy as PNG* → PNG. Logic in `src/lib/pasteSvg.ts`. You can also drag & drop files, or use the **Uploads** tab. Images can be resized (aspect ratio locked), given rounded corners, replaced, downloaded, and connected with arrows.
+- Templates (offered when the canvas is empty), autosave to files (`.specsight/`; images in `.specsight/assets/`), PNG/JSON export (images embedded), JSON import (becomes a new canvas file)
+- **Vector SVG & PDF export**: every node is redrawn as pure SVG (no `foreignObject`/CSS/`marker`) so it can be opened & edited in Figma, Illustrator, Inkscape; code blocks keep their syntax highlighting. One-click PDF with Inter & JetBrains Mono fonts embedded (text is selectable). The *Hanya yang dipilih* (selection only) option applies to PNG/SVG/PDF. Renderer in `src/lib/svgExport.ts`; OFL fonts in `public/fonts`
+- **Element links → reference in comments**: the *Salin link elemen* (copy element link, 🔗 icon) button in the element toolbar — or in the multi-selection toolbar for several elements at once — copies a `…/#/f/<path>?node=<id>` URL. Paste it (Ctrl+V) into a comment reply → it becomes `@Label` (stored as `@[Label](id)`) and shows as a clickable chip (struck through if the element was deleted). The link can also be opened directly in the browser to open the file & highlight the element. Links from other files are not converted. Logic in `src/lib/elementLink.ts` & `src/lib/mentions.ts`
 
-## Rilis
+## Releasing
 
-1. Naikkan versi ke angka yang sama di tiga tempat: `package.json`, `cli/package.json`, dan `VERSION` di `skills/specsight/scripts/specsight.sh` (dijaga tes `cli/install.test.mjs`).
-2. Commit, lalu `git tag vX.Y.Z && git push origin main vX.Y.Z`.
-3. Terbitkan installer: `cd cli && npm publish`. Skill ikut dibundel otomatis saat `npm pack`/`publish`.
+1. Bump the version to the same number in three places: `package.json`, `cli/package.json`, and `VERSION` in `skills/specsight/scripts/specsight.sh` (enforced by the `cli/install.test.mjs` test).
+2. Commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+3. Publish the installer: `cd cli && npm publish`. The skill is bundled automatically on `npm pack`/`publish`.
 
-## Lisensi
+## License
 
-MIT. Lihat [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

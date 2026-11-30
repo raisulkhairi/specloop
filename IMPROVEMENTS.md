@@ -1,80 +1,80 @@
-# Rencana Improvement: Doc Editor
+# Improvement Plan: Doc Editor
 
-Dokumen ini mendata improvement untuk Doc editor rich-text (Tiptap): `src/pages/DocPage.tsx` dan `src/components/doc/`.
-Diurutkan dari yang paling mendesak. Centang `[x]` jika sudah selesai.
+This document lists improvements for the rich-text Doc editor (Tiptap): `src/pages/DocPage.tsx` and `src/components/doc/`.
+Ordered from most to least urgent. Tick `[x]` when done.
 
-Status per 28 Nov 2026: Doc adalah file Markdown di `.specsight/` yang diedit lewat editor rich-text (Tiptap). Konversi dua arah ada di `src/lib/docMarkdown.ts`.
-
----
-
-## 1. Perbaikan
-
-### 1.1 Kontrol tabel
-- [x] Menu kontekstual saat kursor berada di dalam tabel (`src/components/doc/TableMenu.tsx`):
-  - tambah baris di atas / di bawah
-  - tambah kolom di kiri / di kanan
-  - hapus baris / kolom / seluruh tabel
-  - gabung dan pisah sel
-  - nyalakan / matikan baris judul (header)
-- **Masalah sekarang:** tabel hanya bisa disisipkan. Baris baru hanya bisa ditambah dengan Tab di sel terakhir, dan kolom tidak bisa ditambah sama sekali.
-- **Catatan teknis:** perintahnya sudah ada di `TableKit` (`addRowAfter`, `addColumnBefore`, `deleteTable`, `mergeCells`, `toggleHeaderRow`, …). Yang perlu dibuat hanya UI-nya. Bisa memakai `@tiptap/extension-bubble-menu` (sudah terpasang) dengan `shouldShow` = `editor.isActive('table')`.
-
-### 1.2 Tempel dari Google Docs / Word
-- [x] Buang warna teks hitam/putih dan latar bawaan saat menempel HTML dari luar (`src/lib/pasteClean.ts`).
-- [x] Pintasan **Ctrl+Shift+V** untuk "Tempel tanpa format" (sudah bawaan ProseMirror: Shift saat paste = teks polos).
-- **Masalah sekarang:** ekstensi `Color` ikut membaca `style="color: #000"` dari sumber, sehingga teks hampir tidak terlihat di tema gelap.
-- **Catatan teknis:** gunakan `editorProps.transformPastedHTML` untuk membersihkan `color`, `background`, `font-family` bawaan, dan `font-size` dalam `pt`. Pertahankan warna yang memang dipilih pengguna.
-
-## 2. Fitur utama
-
-### 2.1 Gambar di Doc
-- [ ] Sisipkan gambar lewat tempel (Ctrl+V), seret-lepas, atau tombol di toolbar.
-- [ ] Ubah ukuran gambar dengan menarik sudutnya, atur perataan (kiri/tengah/kanan), dan beri keterangan (caption).
-- **Catatan teknis:** simpan gambar di `.specsight/assets/` (`saveImage` di `src/lib/imageStore.ts`) dan tulis di Markdown sebagai `![keterangan](assets/<id>)`; `detectUnsupported` dan konversi Markdown perlu diperbarui supaya gambar tidak lagi dianggap konten tak didukung. Pakai `@tiptap/extension-image` dengan node view untuk resize.
-
-### 2.2 Menu cepat
-- [ ] **Menu `/`** (slash command) seperti Notion: ketik `/` untuk memilih judul, daftar, tabel, blok kode, garis pemisah, embed, gambar.
-- [ ] **Toolbar mengambang** di atas teks yang diseleksi: tebal, miring, garis bawah, tautan, warna.
-- **Catatan teknis:** pakai `@tiptap/suggestion` untuk menu `/` dan `BubbleMenu` dari `@tiptap/react/menus` untuk toolbar mengambang.
-
-### 2.3 Ekspor Doc
-- [ ] **PDF**: lewat print stylesheet (`window.print()`) dengan tema terang.
-- [ ] **Word (.docx)**: konversi HTML ke docx (mis. library `docx` atau `html-docx-js`).
-- [ ] Embed kanvas di hasil ekspor dirender sebagai gambar SVG/PNG (`src/lib/svgExport.ts` sudah ada).
+Status as of 28 Nov 2026: a Doc is a Markdown file in `.specsight/` edited through a rich-text editor (Tiptap). Two-way conversion lives in `src/lib/docMarkdown.ts`.
 
 ---
 
-## 3. Pelengkap
+## 1. Fixes
 
-### 3.1 Daftar isi otomatis
-- [ ] Panel samping berisi daftar Judul 1–3. Klik judul untuk melompat ke bagiannya, dan bagian yang sedang dibaca ditandai.
-- **Catatan teknis:** pakai `@tiptap/extension-table-of-contents` atau baca node `heading` dari `editor.state.doc`.
+### 1.1 Table controls
+- [x] Context menu when the cursor is inside a table (`src/components/doc/TableMenu.tsx`):
+  - add row above / below
+  - add column left / right
+  - delete row / column / whole table
+  - merge and split cells
+  - toggle the header row
+- **Current problem:** tables can only be inserted. New rows can only be added with Tab in the last cell, and columns can't be added at all.
+- **Technical notes:** the commands already exist in `TableKit` (`addRowAfter`, `addColumnBefore`, `deleteTable`, `mergeCells`, `toggleHeaderRow`, …). Only the UI needs building. Can use `@tiptap/extension-bubble-menu` (already installed) with `shouldShow` = `editor.isActive('table')`.
 
-### 3.2 Cari & ganti
-- [ ] **Ctrl+F**: cari teks, sorot semua hasilnya, lompat ke hasil sebelumnya/berikutnya.
-- [ ] **Ctrl+H**: ganti satu atau semua hasil.
-- **Catatan teknis:** plugin ProseMirror dengan decoration untuk menyorot hasil.
+### 1.2 Pasting from Google Docs / Word
+- [x] Strip black/white text colors and default backgrounds when pasting external HTML (`src/lib/pasteClean.ts`).
+- [x] **Ctrl+Shift+V** shortcut for "Paste without formatting" (built into ProseMirror: Shift while pasting = plain text).
+- **Current problem:** the `Color` extension picks up `style="color: #000"` from the source, making text nearly invisible in the dark theme.
+- **Technical notes:** use `editorProps.transformPastedHTML` to clean default `color`, `background`, `font-family`, and `font-size` in `pt`. Keep colors the user actually chose.
 
-### 3.3 Riwayat versi
-- [x] Server menyimpan 20 versi terakhir setiap file di `.specsight/.history/<path>/`.
-- [ ] Daftar versi dengan waktu simpan, pratinjau, dan tombol "Pulihkan versi ini" (sekarang pemulihan masih manual).
+## 2. Core features
 
-### 3.4 Mode kertas putih
-- [ ] Pilihan tampilan Doc: gelap (sekarang) atau kertas putih seperti dokumen cetak.
-- [ ] Mode putih juga dipakai sebagai gaya cetak/PDF (lihat 2.3).
+### 2.1 Images in Docs
+- [ ] Insert images by paste (Ctrl+V), drag-and-drop, or a toolbar button.
+- [ ] Resize images by dragging a corner, set alignment (left/center/right), and add a caption.
+- **Technical notes:** store images in `.specsight/assets/` (`saveImage` in `src/lib/imageStore.ts`) and write them in Markdown as `![caption](assets/<id>)`; `detectUnsupported` and the Markdown conversion need updating so images are no longer treated as unsupported content. Use `@tiptap/extension-image` with a node view for resizing.
 
-### 3.5 Lain-lain (opsional)
-- [ ] Jarak baris dan spasi paragraf (`LineHeight` dari `TextStyleKit`, sekarang dimatikan).
-- [ ] Indentasi paragraf (Tab / Shift+Tab di luar daftar).
+### 2.2 Quick menus
+- [ ] **`/` menu** (slash command) like Notion: type `/` to pick a heading, list, table, code block, divider, embed, image.
+- [ ] **Floating toolbar** above selected text: bold, italic, underline, link, color.
+- **Technical notes:** use `@tiptap/suggestion` for the `/` menu and `BubbleMenu` from `@tiptap/react/menus` for the floating toolbar.
+
+### 2.3 Doc export
+- [ ] **PDF**: via a print stylesheet (`window.print()`) with a light theme.
+- [ ] **Word (.docx)**: HTML-to-docx conversion (e.g. the `docx` or `html-docx-js` library).
+- [ ] Canvas embeds in the export are rendered as SVG/PNG images (`src/lib/svgExport.ts` already exists).
+
+---
+
+## 3. Nice-to-haves
+
+### 3.1 Automatic table of contents
+- [ ] Side panel listing Headings 1–3. Click a heading to jump to its section; the section being read is highlighted.
+- **Technical notes:** use `@tiptap/extension-table-of-contents` or read `heading` nodes from `editor.state.doc`.
+
+### 3.2 Find & replace
+- [ ] **Ctrl+F**: find text, highlight all matches, jump to the previous/next match.
+- [ ] **Ctrl+H**: replace one or all matches.
+- **Technical notes:** a ProseMirror plugin with decorations to highlight matches.
+
+### 3.3 Version history
+- [x] The server keeps the last 20 versions of each file in `.specsight/.history/<path>/`.
+- [ ] A version list with save times, preview, and a "Restore this version" button (restoring is still manual today).
+
+### 3.4 White paper mode
+- [ ] Doc display option: dark (current) or white paper like a printed document.
+- [ ] White mode is also used as the print/PDF style (see 2.3).
+
+### 3.5 Miscellaneous (optional)
+- [ ] Line height and paragraph spacing (`LineHeight` from `TextStyleKit`, currently disabled).
+- [ ] Paragraph indentation (Tab / Shift+Tab outside lists).
 - [ ] Superscript / subscript.
-- [ ] Pintasan **Ctrl+K** untuk tautan (sekarang hanya lewat tombol toolbar).
-- [ ] Hitungan karakter dan perkiraan waktu baca di footer.
-- [ ] Komentar pada teks yang diseleksi.
+- [ ] **Ctrl+K** shortcut for links (currently only via the toolbar button).
+- [ ] Character count and estimated reading time in the footer.
+- [ ] Comments on selected text.
 
 ---
 
-## Urutan pengerjaan yang disarankan
+## Suggested order of work
 
-1. **2.1 → 2.2**: fitur yang paling terasa saat menulis
-2. **2.3**: ekspor
-3. **3.x**: sesuai kebutuhan
+1. **2.1 → 2.2**: the features most noticeable while writing
+2. **2.3**: export
+3. **3.x**: as needed
