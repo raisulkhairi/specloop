@@ -46,7 +46,7 @@ Hambatan saat ini: semua data Syntext tersimpan di browser (localStorage dan Ind
 
 ## Batasan
 
-- Butuh Node.js dan git di device developer. Repo `raisulkhairi/canva-flow` harus bisa di-clone.
+- Butuh Node.js dan git di device developer. Repo `raisulkhairi/specloop` harus bisa di-clone.
 - Satu server melayani satu project. Beberapa project bisa berjalan bersamaan di port yang berbeda.
 - Dikerjakan di atas kode yang ada: React + Vite + zustand di browser, Express di `server/`, logika murni di `src/lib` dan `shared/` beserta test Vitest-nya.
 

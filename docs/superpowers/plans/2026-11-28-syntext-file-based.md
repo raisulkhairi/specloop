@@ -507,7 +507,7 @@ it('409 → clipboard berisi teks lokal, state = isi disk, tidak ada PUT kedua',
 - Consumes: format dari Task 1–3, perintah dari Task 6.
 - Produces:
   - `scripts/syntext.sh` dengan subperintah `ensure` dan `start <project-root>`:
-    - `ensure`: periksa `node` (≥ 20) dan `git`. Bila `~/.syntext/app` belum ada, jalankan `git clone https://github.com/raisulkhairi/canva-flow.git ~/.syntext/app && npm ci && npm run build`. Bila sudah ada, jalankan `git pull --ff-only`. `npm ci && npm run build` hanya dijalankan bila HEAD berubah atau `dist/` belum ada.
+    - `ensure`: periksa `node` (≥ 20) dan `git`. Bila `~/.syntext/app` belum ada, jalankan `git clone https://github.com/raisulkhairi/specloop.git ~/.syntext/app && npm ci && npm run build`. Bila sudah ada, jalankan `git pull --ff-only`. `npm ci && npm run build` hanya dijalankan bila HEAD berubah atau `dist/` belum ada.
     - `start`: bila `<root>/.syntext/.runtime.json` ada dan `curl -sf 127.0.0.1:<port>/api/info` mengembalikan `dir` yang sama, cetak URL-nya. Bila tidak, jalankan `nohup npm --prefix ~/.syntext/app start -- --dir <root>/.syntext > ~/.syntext/<hash>.log 2>&1 &`, tunggu sampai `.runtime.json` muncul (maks 15 detik), lalu cetak URL.
     - `check <root>`: `npm --prefix ~/.syntext/app run check -- --dir <root>/.syntext`.
   - `SKILL.md`:
@@ -518,7 +518,7 @@ it('409 → clipboard berisi teks lokal, state = isi disk, tidak ada PUT kedua',
   - `canvas-format.md`: contoh JSON minimal untuk setiap type (`shape` dengan daftar `ShapeKind` dari `shared/shapeKinds.ts`, edge beserta label/dashed/relasi ERD, `sequence` dengan `source` Mermaid, `table` dengan id kolom `c_<name>`, `api`, `tree`, `swimlane`, `frame`, `code`, `sticky`, `text`, `comment`), serta aturan posisi (boleh dikosongkan) dan id yang mudah dibaca.
   - `doc-format.md`: Markdown GFM, potongan HTML yang didukung (Task 2), embed, link `#/f/`, dan daftar konten yang tidak didukung.
   - `recipes.md`: flow fitur, PRD, design system, ERD dari skema, dan API contract dari route. Panduan konten diambil dari `git show f7e5350:server/prompt.ts` dan disesuaikan untuk menulis file.
-  - README: cara memasang skill dengan satu perintah, yaitu `mkdir -p .claude/skills && git clone --depth 1 https://github.com/raisulkhairi/canva-flow.git /tmp/syntext-skill && cp -r /tmp/syntext-skill/skill/syntext .claude/skills/`.
+  - README: cara memasang skill dengan satu perintah, yaitu `mkdir -p .claude/skills && git clone --depth 1 https://github.com/raisulkhairi/specloop.git /tmp/syntext-skill && cp -r /tmp/syntext-skill/skill/syntext .claude/skills/`.
 
 - [ ] **Step 1: Tulis test yang gagal**: `skill/syntext/examples.test.ts`. Test ini mengekstrak setiap blok ```json``` di `canvas-format.md` dan `recipes.md`, lalu memastikan semuanya lolos `parseCanvasText` dan `normalizeCanvas` tanpa warning. Setiap blok ```markdown``` harus menghasilkan `detectUnsupported` kosong.
 - [ ] **Step 2: Jalankan dan pastikan gagal** (file belum ada): `npx vitest run skill`
