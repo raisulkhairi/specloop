@@ -11,7 +11,7 @@ import { CommentsPanel } from './CommentsPanel'
 import type { TreeEntry } from '../../shared/fileApi'
 
 type Menu = { path: string; x: number; y: number }
-const DRAG_MIME = 'application/x-specloop-tree'
+const DRAG_MIME = 'application/x-specsight-tree'
 const ROW_PAD = 8
 const INDENT = 14
 
@@ -47,7 +47,7 @@ export async function moveItem(from: string, to: string): Promise<boolean> {
 }
 
 /**
- * Explorer project (gaya VS Code): pohon folder `.specloop/` berisi file Editor (kanvas) & Doc.
+ * Explorer project (gaya VS Code): pohon folder `.specsight/` berisi file Editor (kanvas) & Doc.
  * Klik file untuk membukanya; klik kanan / ⋯ untuk menambah, mengganti nama, menghapus; drag untuk memindahkan.
  */
 export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: string | null; onOpen: (path: string) => void; onCollapse: () => void }) {
@@ -167,7 +167,7 @@ export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: st
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-panel" aria-label="Explorer project">
       <div className="flex h-14 shrink-0 items-center gap-1 border-b border-line pl-3 pr-1.5">
-        <span title="Folder .specloop/ di project ini" className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold">{project}</span>
+        <span title="Folder .specsight/ di project ini" className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold">{project}</span>
         <IconBtn title={`Folder baru${where}`} onClick={() => void add('folder', target)}><FolderPlus size={15} /></IconBtn>
         <IconBtn title={`Editor baru${where}`} onClick={() => void add('canvas', target)}><PenTool size={14} /></IconBtn>
         <IconBtn title={`Doc baru${where}`} onClick={() => void add('doc', target)}><FilePlus2 size={15} /></IconBtn>
@@ -184,7 +184,7 @@ export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: st
       >
         {tree.length === 0 ? (
           <div className="px-4 py-6 text-center text-[13px] text-muted">
-            Folder .specloop/ masih kosong.
+            Folder .specsight/ masih kosong.
             <button onClick={() => void add('folder', '')} className="mx-auto mt-3 flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-ink hover:bg-card"><FolderPlus size={14} /> Folder baru</button>
           </div>
         ) : renderLevel('', 0)}

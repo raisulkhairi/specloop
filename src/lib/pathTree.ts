@@ -1,4 +1,4 @@
-/** Operasi path untuk Explorer (pohon file `.specloop/` dari server). Murni. */
+/** Operasi path untuk Explorer (pohon file `.specsight/` dari server). Murni. */
 import { CANVAS_EXT, DOC_EXT, kindOf, type FileKind, type TreeEntry } from '../../shared/fileApi'
 
 export const parentOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')

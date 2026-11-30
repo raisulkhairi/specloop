@@ -86,7 +86,7 @@ export function TopBar({ tool, setTool, onImported }: Props) {
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
       <div className="flex items-center gap-2.5 px-1.5 py-1">
         <Logo />
-        <span className="hidden text-[17px] font-bold tracking-tight 2xl:inline">Specloop</span>
+        <span className="hidden text-[17px] font-bold tracking-tight 2xl:inline">Specsight</span>
       </div>
       <div className="h-6 w-px shrink-0 bg-line" />
       <div className="flex min-w-[96px] shrink items-center gap-1.5">

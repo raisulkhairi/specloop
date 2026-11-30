@@ -1,7 +1,7 @@
-/** Bentuk data API file Specloop, dipakai server dan browser. */
+/** Bentuk data API file Specsight, dipakai server dan browser. */
 
 export type FileKind = 'folder' | 'canvas' | 'doc'
-/** `path` relatif terhadap `.specloop/` (pemisah `/`); `name` tanpa ekstensi; `version` hanya untuk file. */
+/** `path` relatif terhadap `.specsight/` (pemisah `/`); `name` tanpa ekstensi; `version` hanya untuk file. */
 export type TreeEntry = { path: string; kind: FileKind; name: string; mtime: number; version?: string }
 
 export type FileEvent =

@@ -1,10 +1,10 @@
 # Format file kanvas (`*.canvas.json`)
 
-Satu file berisi satu kanvas. Path-nya relatif terhadap `.specloop/`, misalnya `flows/login.canvas.json`.
+Satu file berisi satu kanvas. Path-nya relatif terhadap `.specsight/`, misalnya `flows/login.canvas.json`.
 
 ```json
 {
-  "specloop": 1,
+  "specsight": 1,
   "name": "Login",
   "nodes": [
     { "id": "start", "type": "shape", "data": { "shape": "terminal", "label": "Start" } },
@@ -24,7 +24,7 @@ Satu file berisi satu kanvas. Path-nya relatif terhadap `.specloop/`, misalnya `
 - **Edge** cukup berisi `source` dan `target`. Tanpa `id`, id-nya otomatis `e_<source>_<target>`.
 - **Jangan menulis** `measured`, `selected`, `dragging`, atau `internals`. Field itu milik editor dan akan dibuang.
 - Setelah developer mengedit di browser, file ditulis ulang secara rapi (indentasi 2 spasi). Isinya tetap ringkas: hanya field yang berbeda dari default yang ditulis.
-- Node yang tidak valid (type tidak dikenal, id duplikat) dan edge ke node yang tidak ada **dibuang**. Periksa dengan `specloop.sh check`.
+- Node yang tidak valid (type tidak dikenal, id duplikat) dan edge ke node yang tidak ada **dibuang**. Periksa dengan `specsight.sh check`.
 
 ## Shape (flowchart)
 
@@ -220,4 +220,4 @@ Pakai frame untuk lapisan arsitektur atau fase proses. Tidak perlu untuk diagram
 
 `{ "type": "image", "data": { "imageId": "img_abc.png", "name": "mockup.png" }, "width": 480, "height": 300 }`
 
-File gambarnya ada di `.specloop/assets/<imageId>`. Biasanya gambar ditambahkan developer lewat paste di browser.
+File gambarnya ada di `.specsight/assets/<imageId>`. Biasanya gambar ditambahkan developer lewat paste di browser.

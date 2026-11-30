@@ -6,8 +6,8 @@ import { createFileStore, ExistsError, NotFound, PathError, type FileStore } fro
 
 let root: string, outside: string, s: FileStore
 beforeEach(async () => {
-  const base = await mkdtemp(join(tmpdir(), 'specloop-files-'))
-  root = join(base, '.specloop'); outside = join(base, 'luar')
+  const base = await mkdtemp(join(tmpdir(), 'specsight-files-'))
+  root = join(base, '.specsight'); outside = join(base, 'luar')
   await mkdir(root); await mkdir(outside)
   s = createFileStore(root)
 })

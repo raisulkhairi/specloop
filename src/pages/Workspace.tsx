@@ -15,7 +15,7 @@ import { kindOf } from '../../shared/fileApi'
 
 type Props = { path: string | null; onOpen: (path: string | null, replace?: boolean) => void }
 
-/** Ruang kerja project: Explorer (pohon `.specloop/`) di kiri, file yang dipilih (Editor / Doc) di kanan. */
+/** Ruang kerja project: Explorer (pohon `.specsight/`) di kiri, file yang dipilih (Editor / Doc) di kanan. */
 export function Workspace({ path, onOpen }: Props) {
   const loaded = useFiles((s) => s.loaded)
   const error = useFiles((s) => s.error)
@@ -72,14 +72,14 @@ export function Workspace({ path, onOpen }: Props) {
 
   let content: React.ReactNode
   if (!loaded) content = <Centered><Loader2 className="animate-spin text-muted" /></Centered>
-  else if (error && !tree.length) content = <Centered><p className="text-lg font-semibold text-bad">Server Specloop tidak bisa dihubungi</p><p className="mt-1 text-sm text-muted">{error}</p></Centered>
+  else if (error && !tree.length) content = <Centered><p className="text-lg font-semibold text-bad">Server Specsight tidak bisa dihubungi</p><p className="mt-1 text-sm text-muted">{error}</p></Centered>
   else if (path && kind === 'doc') content = <DocPage key={path} path={path} />
   else if (path && kind === 'canvas') content = currentId === path ? <Editor key={path} onOpen={(p) => onOpen(p)} /> : null
   else content = (
     <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line bg-panel px-3"><Logo /><span className="text-[17px] font-bold tracking-tight">Specloop</span></header>
+      <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line bg-panel px-3"><Logo /><span className="text-[17px] font-bold tracking-tight">Specsight</span></header>
       <Centered>
-        <p className="text-lg font-semibold text-ink/80">Belum ada file di .specloop/</p>
+        <p className="text-lg font-semibold text-ink/80">Belum ada file di .specsight/</p>
         <p className="mt-1 text-sm text-muted">Minta Claude membuat flow atau PRD, atau buat file baru di sini.</p>
         <div className="mt-4 flex justify-center gap-2">
           <button onClick={() => void createFile('canvas', '').then((p) => p && onOpen(p))} className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-card"><PenTool size={14} /> Editor baru</button>

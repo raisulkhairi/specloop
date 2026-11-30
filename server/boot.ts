@@ -1,4 +1,4 @@
-/** Persiapan server: argumen, folder `.specloop/`, port bebas, dan file runtime untuk skill. */
+/** Persiapan server: argumen, folder `.specsight/`, port bebas, dan file runtime untuk skill. */
 import type { Server } from 'node:http'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -17,7 +17,7 @@ function flag(argv: string[], name: string): string | undefined {
 }
 
 export function parseArgs(argv: string[], env: NodeJS.ProcessEnv, cwd: string): { dir: string; port: number } {
-  const dir = flag(argv, 'dir') ?? env.SPECLOOP_DIR ?? '.specloop'
+  const dir = flag(argv, 'dir') ?? env.SPECSIGHT_DIR ?? '.specsight'
   const port = Number(flag(argv, 'port') ?? env.PORT ?? DEFAULT_PORT)
   return { dir: resolve(cwd, dir), port: Number.isInteger(port) && port > 0 ? port : DEFAULT_PORT }
 }

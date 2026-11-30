@@ -23,7 +23,7 @@ export function ConflictBanner({ path }: { path: string }) {
   const applyMine = async () => {
     const ok = await confirmDialog({
       title: 'Pakai edit Anda?',
-      message: 'Isi file sekarang akan ditimpa dengan edit Anda. Versi yang ditimpa tetap tersimpan di .specloop/.history/.',
+      message: 'Isi file sekarang akan ditimpa dengan edit Anda. Versi yang ditimpa tetap tersimpan di .specsight/.history/.',
       confirmLabel: 'Pakai edit saya',
     })
     if (!ok) return

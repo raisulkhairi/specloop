@@ -1,5 +1,5 @@
 /**
- * `npm run feedback -- --dir <project>/.specloop [--peek]`: apa yang dikerjakan developer di browser sejak
+ * `npm run feedback -- --dir <project>/.specsight [--peek]`: apa yang dikerjakan developer di browser sejak
  * Claude terakhir membaca — komentar yang belum selesai + diff file yang berubah. Setelah dicetak, keadaan
  * sekarang dicatat sebagai "sudah dibaca" (kecuali `--peek`). `check` juga mencatatnya, supaya tulisan
  * Claude sendiri tidak muncul sebagai perubahan.

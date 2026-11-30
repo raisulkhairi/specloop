@@ -38,7 +38,7 @@ const nodeTypes: NodeTypes = { shape: ShapeNode, code: CodeNode, text: TextNode,
 const edgeTypes: EdgeTypes = { floating: FloatingEdge }
 const defaultEdgeOptions = { type: 'floating', markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18, color: '#8b93a7' } }
 
-export const DND_MIME = 'application/x-specloop'
+export const DND_MIME = 'application/x-specsight'
 /** Shortcut align gaya Figma: Alt+A/H/D, Alt+W/V/S, Alt+Shift+H/V. */
 const ARRANGE_KEYS: Record<string, ArrangeOp> = { KeyA: 'left', KeyH: 'hcenter', KeyD: 'right', KeyW: 'top', KeyV: 'vcenter', KeyS: 'bottom' }
 const ARRANGE_KEYS_SHIFT: Record<string, ArrangeOp> = { KeyH: 'distribute-h', KeyV: 'distribute-v' }

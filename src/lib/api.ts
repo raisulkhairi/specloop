@@ -1,4 +1,4 @@
-/** Klien API server Specloop (lihat server/app.ts). Semua path relatif terhadap `.specloop/`. */
+/** Klien API server Specsight (lihat server/app.ts). Semua path relatif terhadap `.specsight/`. */
 import type { FileEvent, TreeEntry } from '../../shared/fileApi'
 
 export type ServerInfo = { dir: string; project: string; version: string }

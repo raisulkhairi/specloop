@@ -53,7 +53,7 @@ function embedRefs(node: PMNode): EmbedRef[] {
 type Loaded = { html: string; md: string; version: string; unsupported: Unsupported[] }
 type SaveState = 'saved' | 'saving' | 'dirty' | 'blocked'
 
-/** Doc = file Markdown di `.specloop/`. Dimuat dulu, lalu editor dibuat dengan isi awalnya. */
+/** Doc = file Markdown di `.specsight/`. Dimuat dulu, lalu editor dibuat dengan isi awalnya. */
 export function DocPage({ path }: { path: string }) {
   const [file, setFile] = useState<Loaded | 'missing' | null>(null)
   useEffect(() => {
@@ -70,7 +70,7 @@ export function DocPage({ path }: { path: string }) {
 }
 
 function Missing({ path }: { path: string }) {
-  return <div className="grid h-full place-items-center p-6 text-center"><div><p className="text-lg font-semibold text-ink/80">File tidak ditemukan</p><p className="mt-1 text-sm text-muted">{path} sudah dihapus atau dipindah dari luar Specloop.</p></div></div>
+  return <div className="grid h-full place-items-center p-6 text-center"><div><p className="text-lg font-semibold text-ink/80">File tidak ditemukan</p><p className="mt-1 text-sm text-muted">{path} sudah dihapus atau dipindah dari luar Specsight.</p></div></div>
 }
 
 /** Editor dokumen tulisan (rich text). Disimpan sebagai Markdown hanya setelah benar-benar diedit. */

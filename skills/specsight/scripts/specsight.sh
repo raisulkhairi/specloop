@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
-# Specloop: siapkan, jalankan, dan periksa Specloop untuk satu project.
+# Specsight: siapkan, jalankan, dan periksa Specsight untuk satu project.
 #
-#   specloop.sh ensure              clone/update Specloop di ~/.specloop/app lalu install & build bila perlu
-#   specloop.sh start [root]        jalankan server untuk <root>/.specloop (pakai yang sudah jalan bila ada); cetak URL
-#   specloop.sh check [root]        periksa semua file di <root>/.specloop (JSON valid, embed, konten Doc)
-#   specloop.sh feedback [root]     komentar terbuka + perubahan dari developer sejak terakhir dibaca
-#   specloop.sh stop  [root]        hentikan server project ini
+#   specsight.sh ensure              clone/update Specsight di ~/.specsight/app lalu install & build bila perlu
+#   specsight.sh start [root]        jalankan server untuk <root>/.specsight (pakai yang sudah jalan bila ada); cetak URL
+#   specsight.sh check [root]        periksa semua file di <root>/.specsight (JSON valid, embed, konten Doc)
+#   specsight.sh feedback [root]     komentar terbuka + perubahan dari developer sejak terakhir dibaca
+#   specsight.sh stop  [root]        hentikan server project ini
 #
-# Env opsional: SPECLOOP_REPO (URL/path repo, default GitHub), SPECLOOP_REF (tag/branch, default versi skill ini),
-#               SPECLOOP_HOME (default ~/.specloop)
+# Env opsional: SPECSIGHT_REPO (URL/path repo, default GitHub), SPECSIGHT_REF (tag/branch, default versi skill ini),
+#               SPECSIGHT_HOME (default ~/.specsight)
 set -euo pipefail
 
 # Versi app yang cocok dengan skill ini. Naikkan bersama tag baru saat rilis.
-VERSION="v0.2.0"
-REPO="${SPECLOOP_REPO:-https://github.com/raisulkhairi/specloop.git}"
-REF="${SPECLOOP_REF:-$VERSION}"
-HOME_DIR="${SPECLOOP_HOME:-$HOME/.specloop}"
+VERSION="v0.3.0"
+REPO="${SPECSIGHT_REPO:-https://github.com/raisulkhairi/specsight.git}"
+REF="${SPECSIGHT_REF:-$VERSION}"
+HOME_DIR="${SPECSIGHT_HOME:-$HOME/.specsight}"
 APP="$HOME_DIR/app"
 
-die() { echo "specloop: $*" >&2; exit 1; }
+die() { echo "specsight: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "butuh '$1' — pasang dulu lalu ulangi"; }
 
 build() {
-  echo "specloop: install & build di $APP …" >&2
+  echo "specsight: install & build di $APP …" >&2
   (cd "$APP" && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent) >&2
 }
 
@@ -34,7 +34,7 @@ ensure() {
   mkdir -p "$HOME_DIR"
   if [ ! -d "$APP/.git" ]; then
     git clone --quiet --depth 1 --branch "$REF" "$REPO" "$APP" >&2 2>/dev/null \
-      || die "tidak bisa mengambil Specloop $REF dari $REPO"
+      || die "tidak bisa mengambil Specsight $REF dari $REPO"
     echo "$REF" >"$HOME_DIR/app-ref"
     build
   else
@@ -45,23 +45,26 @@ ensure() {
       git -C "$APP" checkout --quiet --force FETCH_HEAD >&2
       echo "$REF" >"$HOME_DIR/app-ref"
     else
-      echo "specloop: gagal mengambil $REF, memakai versi yang sudah ada" >&2
+      echo "specsight: gagal mengambil $REF, memakai versi yang sudah ada" >&2
     fi
     after=$(git -C "$APP" rev-parse HEAD)
     if [ "$before" != "$after" ] || [ ! -d "$APP/dist" ] || [ ! -d "$APP/node_modules" ]; then build; fi
   fi
-  echo "Specloop siap: $APP ($(cat "$HOME_DIR/app-ref" 2>/dev/null || echo '?'), $(git -C "$APP" rev-parse --short HEAD))"
+  echo "Specsight siap: $APP ($(cat "$HOME_DIR/app-ref" 2>/dev/null || echo '?'), $(git -C "$APP" rev-parse --short HEAD))"
 }
 
 project_dir() {
   local root
   root=$(cd "${1:-.}" && pwd)
-  # project dari versi lama (nama Syntext): pindahkan .syntext/ ke .specloop/ sekali
-  if [ -d "$root/.syntext" ] && [ ! -e "$root/.specloop" ]; then
-    mv "$root/.syntext" "$root/.specloop"
-    echo "specloop: folder .syntext/ dipindah ke .specloop/ (nama baru); commit perubahan ini di git" >&2
-  fi
-  echo "$root/.specloop"
+  # project dari versi lama (nama Specloop / Syntext): pindahkan foldernya ke .specsight/ sekali
+  local old
+  for old in .specloop .syntext; do
+    if [ -d "$root/$old" ] && [ ! -e "$root/.specsight" ]; then
+      mv "$root/$old" "$root/.specsight"
+      echo "specsight: folder $old/ dipindah ke .specsight/ (nama baru); commit perubahan ini di git" >&2
+    fi
+  done
+  echo "$root/.specsight"
 }
 dir_hash() { node -p 'require("crypto").createHash("sha1").update(process.argv[1]).digest("hex").slice(0, 10)' "$1"; }
 
@@ -97,7 +100,7 @@ start() {
     port=$(running_port "$dir")
     if [ -n "$port" ]; then
       if [ "$port" != "$want" ] && [ -f "$HOME_DIR/ports/$id" ]; then
-        echo "specloop: port $want sedang dipakai, sekarang memakai $port (link lama dengan port $want tidak berlaku)" >&2
+        echo "specsight: port $want sedang dipakai, sekarang memakai $port (link lama dengan port $want tidak berlaku)" >&2
       fi
       echo "$port" >"$HOME_DIR/ports/$id"
       echo "http://localhost:$port"; return
@@ -120,9 +123,9 @@ feedback() {
 stop() {
   local rt
   rt="$(project_dir "${1:-.}")/.runtime.json"
-  [ -f "$rt" ] || { echo "specloop: tidak ada server yang berjalan untuk project ini"; return; }
+  [ -f "$rt" ] || { echo "specsight: tidak ada server yang berjalan untuk project ini"; return; }
   kill "$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).pid' "$rt")" 2>/dev/null || true
-  echo "specloop: server dihentikan"
+  echo "specsight: server dihentikan"
 }
 
 case "${1:-}" in
@@ -131,5 +134,5 @@ case "${1:-}" in
   check) check "${2:-.}" ;;
   feedback) feedback "${2:-.}" ;;
   stop) stop "${2:-.}" ;;
-  *) die "pemakaian: specloop.sh ensure | start [root] | check [root] | feedback [root] | stop [root]" ;;
+  *) die "pemakaian: specsight.sh ensure | start [root] | check [root] | feedback [root] | stop [root]" ;;
 esac

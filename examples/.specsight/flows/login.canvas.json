@@ -1,5 +1,5 @@
 {
-  "specloop": 1,
+  "specsight": 1,
   "name": "Login",
   "nodes": [
     { "id": "start", "type": "shape", "data": { "shape": "terminal", "label": "Start" } },

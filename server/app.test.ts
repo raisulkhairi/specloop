@@ -11,7 +11,7 @@ import type { FileEvent } from '../shared/fileApi.ts'
 
 let root: string, url: string, server: Server, stopWatch: () => void
 beforeEach(async () => {
-  root = join(await mkdtemp(join(tmpdir(), 'specloop-app-')), '.specloop')
+  root = join(await mkdtemp(join(tmpdir(), 'specsight-app-')), '.specsight')
   await mkdir(root)
   const store = createFileStore(root)
   const { app, emit } = createApp({ store, info: { dir: root, project: 'demo', version: '0.0.0' } })

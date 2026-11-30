@@ -1,5 +1,5 @@
 /**
- * Pantau `.specloop/` dan laporkan perubahan dari luar (Claude, editor lain, git) sebagai FileEvent.
+ * Pantau `.specsight/` dan laporkan perubahan dari luar (Claude, editor lain, git) sebagai FileEvent.
  * Tulisan server sendiri dikenali dari hash di `store.known` dan diabaikan. Sebelum perubahan dari luar
  * dilaporkan, isi lama dicadangkan ke `.history/`.
  *

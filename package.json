@@ -1,11 +1,11 @@
 {
-  "name": "specloop",
+  "name": "specsight",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n api,web -c blue,magenta \"tsx watch server/index.ts --dir examples/.specloop --port 8787\" vite",
+    "dev": "concurrently -k -n api,web -c blue,magenta \"tsx watch server/index.ts --dir examples/.specsight --port 8787\" vite",
     "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
     "start": "tsx server/index.ts",
     "check": "tsx scripts/check.ts",

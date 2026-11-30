@@ -1,5 +1,5 @@
 /**
- * Format file kanvas `*.canvas.json` di `.specloop/`.
+ * Format file kanvas `*.canvas.json` di `.specsight/`.
  *
  * - `normalizeCanvas`: file longgar tulisan Claude/developer → node & edge lengkap untuk editor. Field yang
  *   dikosongkan diisi default yang sama dengan `makeNode`; tinggi node yang mengikuti isi dihitung ulang.
@@ -19,7 +19,7 @@ import { treeSize } from './fileTree'
 import { apiSize, statusText } from './apiContract'
 import { pruneRefs } from './integrity'
 
-export type CanvasFile = { specloop: 1; name: string; nodes: unknown[]; edges: unknown[] }
+export type CanvasFile = { specsight: 1; name: string; nodes: unknown[]; edges: unknown[] }
 export type Canvas = { name: string; nodes: AppNode[]; edges: AppEdge[] }
 export type NormalizedCanvas = Canvas & { warnings: string[]; needsLayout: string[] }
 
@@ -256,7 +256,7 @@ function serializeEdge(e: AppEdge): Raw {
 }
 
 export function serializeCanvas(c: Canvas): string {
-  const file: CanvasFile = { specloop: 1, name: c.name, nodes: c.nodes.map(serializeNode), edges: c.edges.map(serializeEdge) }
+  const file: CanvasFile = { specsight: 1, name: c.name, nodes: c.nodes.map(serializeNode), edges: c.edges.map(serializeEdge) }
   return JSON.stringify(file, null, 2) + '\n'
 }
 

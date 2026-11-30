@@ -1,5 +1,5 @@
 /**
- * Pohon file `.specloop/` dari server + cache isi kanvas untuk embed di Doc. Tidak disimpan di browser:
+ * Pohon file `.specsight/` dari server + cache isi kanvas untuk embed di Doc. Tidak disimpan di browser:
  * selalu dimuat dari server dan diperbarui lewat event SSE.
  */
 import { create } from 'zustand'

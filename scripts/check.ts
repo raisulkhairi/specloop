@@ -1,5 +1,5 @@
 /**
- * `npm run check -- --dir <project>/.specloop`: periksa semua file Specloop seperti saat dibuka di browser.
+ * `npm run check -- --dir <project>/.specsight`: periksa semua file Specsight seperti saat dibuka di browser.
  * Error (exit 1): JSON rusak, embed ke file/elemen yang tidak ada, isi Doc yang hilang bila developer mengedit Doc.
  * Warning: perbaikan normalisasi. Keadaan file sesudahnya dicatat sebagai sudah dibaca Claude (lihat feedback.ts).
  */

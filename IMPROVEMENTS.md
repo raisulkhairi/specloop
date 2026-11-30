@@ -3,7 +3,7 @@
 Dokumen ini mendata improvement untuk Doc editor rich-text (Tiptap): `src/pages/DocPage.tsx` dan `src/components/doc/`.
 Diurutkan dari yang paling mendesak. Centang `[x]` jika sudah selesai.
 
-Status per 28 Nov 2026: Doc adalah file Markdown di `.specloop/` yang diedit lewat editor rich-text (Tiptap). Konversi dua arah ada di `src/lib/docMarkdown.ts`.
+Status per 28 Nov 2026: Doc adalah file Markdown di `.specsight/` yang diedit lewat editor rich-text (Tiptap). Konversi dua arah ada di `src/lib/docMarkdown.ts`.
 
 ---
 
@@ -30,7 +30,7 @@ Status per 28 Nov 2026: Doc adalah file Markdown di `.specloop/` yang diedit lew
 ### 2.1 Gambar di Doc
 - [ ] Sisipkan gambar lewat tempel (Ctrl+V), seret-lepas, atau tombol di toolbar.
 - [ ] Ubah ukuran gambar dengan menarik sudutnya, atur perataan (kiri/tengah/kanan), dan beri keterangan (caption).
-- **Catatan teknis:** simpan gambar di `.specloop/assets/` (`saveImage` di `src/lib/imageStore.ts`) dan tulis di Markdown sebagai `![keterangan](assets/<id>)`; `detectUnsupported` dan konversi Markdown perlu diperbarui supaya gambar tidak lagi dianggap konten tak didukung. Pakai `@tiptap/extension-image` dengan node view untuk resize.
+- **Catatan teknis:** simpan gambar di `.specsight/assets/` (`saveImage` di `src/lib/imageStore.ts`) dan tulis di Markdown sebagai `![keterangan](assets/<id>)`; `detectUnsupported` dan konversi Markdown perlu diperbarui supaya gambar tidak lagi dianggap konten tak didukung. Pakai `@tiptap/extension-image` dengan node view untuk resize.
 
 ### 2.2 Menu cepat
 - [ ] **Menu `/`** (slash command) seperti Notion: ketik `/` untuk memilih judul, daftar, tabel, blok kode, garis pemisah, embed, gambar.
@@ -56,7 +56,7 @@ Status per 28 Nov 2026: Doc adalah file Markdown di `.specloop/` yang diedit lew
 - **Catatan teknis:** plugin ProseMirror dengan decoration untuk menyorot hasil.
 
 ### 3.3 Riwayat versi
-- [x] Server menyimpan 20 versi terakhir setiap file di `.specloop/.history/<path>/`.
+- [x] Server menyimpan 20 versi terakhir setiap file di `.specsight/.history/<path>/`.
 - [ ] Daftar versi dengan waktu simpan, pratinjau, dan tombol "Pulihkan versi ini" (sekarang pemulihan masih manual).
 
 ### 3.4 Mode kertas putih
