@@ -9,10 +9,10 @@ Semua isi disimpan sebagai file di folder **`.specsight/`** di project Anda. Cla
 Yang perlu disimpan di project hanya **skill `specsight`**. Pasang dari folder project:
 
 ```bash
-npx specsight
+npx specsight-skill
 ```
 
-Installer menanyakan apakah skill dipasang untuk project ini (`./.claude/skills/`) atau semua project (`~/.claude/skills/`), lalu langsung menyiapkan app-nya sehingga permintaan pertama ke Claude tidak perlu menunggu build. Opsi: `-p` (project), `-g` (global), `-y` (tanpa pertanyaan), `--no-setup` (lewati penyiapan app). Untuk update, jalankan `npx specsight@latest` lagi.
+Installer menanyakan apakah skill dipasang untuk project ini (`./.claude/skills/`) atau semua project (`~/.claude/skills/`), lalu langsung menyiapkan app-nya sehingga permintaan pertama ke Claude tidak perlu menunggu build. Opsi: `-p` (project), `-g` (global), `-y` (tanpa pertanyaan), `--no-setup` (lewati penyiapan app). Untuk update, jalankan `npx specsight-skill@latest` lagi.
 
 Cara lain:
 

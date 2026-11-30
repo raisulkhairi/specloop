@@ -12,7 +12,7 @@
 set -euo pipefail
 
 # Versi app yang cocok dengan skill ini. Naikkan bersama tag baru saat rilis.
-VERSION="v0.3.0"
+VERSION="v0.3.1"
 REPO="${SPECSIGHT_REPO:-https://github.com/raisulkhairi/specsight.git}"
 REF="${SPECSIGHT_REF:-$VERSION}"
 HOME_DIR="${SPECSIGHT_HOME:-$HOME/.specsight}"

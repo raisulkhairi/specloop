@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npx specsight: pasang skill Specsight untuk Claude Code, lalu siapkan app-nya.
+// npx specsight-skill: pasang skill Specsight untuk Claude Code, lalu siapkan app-nya.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -12,11 +12,11 @@ const { version } = JSON.parse(readFileSync(here('./package.json'), 'utf8'))
 // di paket npm skill ikut dibundel di ./skills; saat dijalankan dari repo, pakai ../skills
 const SRC = [here('./skills/specsight'), here('../skills/specsight')].find((p) => existsSync(p))
 
-const HELP = `specsight ${version}: pasang skill Specsight untuk Claude Code
+const HELP = `specsight-skill ${version}: pasang skill Specsight untuk Claude Code
 
-  npx specsight            tanya: project ini atau semua project
-  npx specsight -p         pasang di project ini   (./.claude/skills/specsight)
-  npx specsight -g         pasang untuk semua project (~/.claude/skills/specsight)
+  npx specsight-skill      tanya: project ini atau semua project
+  npx specsight-skill -p   pasang di project ini   (./.claude/skills/specsight)
+  npx specsight-skill -g   pasang untuk semua project (~/.claude/skills/specsight)
 
   --no-setup   jangan siapkan app sekarang (Claude menyiapkannya saat pertama dipakai)
   -y           tanpa pertanyaan (default: project)
