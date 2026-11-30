@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/banners/github/product-1280x640.png" alt="Specsight" width="100%"></p>
+
 # Specsight
 
 A personal tool for developers who build projects by vibe coding: see visually whether the flows, PRDs, API contracts, ERDs, and design systems Claude produces are right. It runs on localhost and is not meant to be hosted.

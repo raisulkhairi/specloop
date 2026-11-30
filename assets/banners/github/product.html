@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="_base.css"><style>
+.l{position:absolute;left:80px;top:0;bottom:0;width:520px;display:flex;flex-direction:column;justify-content:center;gap:26px}
+.row{display:flex;align-items:center;gap:16px}
+.logo{width:56px;height:56px;border-radius:12px}.logo svg{width:32px;height:32px}
+.name{font-size:40px;font-weight:700;letter-spacing:-1px}
+h1{font-size:54px;font-weight:700;line-height:1.08;letter-spacing:-1.8px}
+h1 em{font-style:normal;color:#d2bbff}
+p{font-size:21px;color:#958da1;line-height:1.5}
+.cmd{font-size:21px;padding:13px 20px;align-self:flex-start}
+.panel{position:absolute;left:660px;top:70px;width:560px;height:500px;border-radius:18px;background:#0f131d;border:1px solid #252b3a;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.bar{height:40px;border-bottom:1px solid #252b3a;display:flex;align-items:center;gap:8px;padding:0 16px;font-family:JBM;font-size:13px;color:#7d7a8f}
+.bar i{width:10px;height:10px;border-radius:50%;background:#3a4152;display:block}
+.bar span{margin-left:10px}
+.cv{position:absolute;top:40px;left:0;right:0;bottom:0}
+.n{position:absolute;border-radius:10px;font-size:15px;font-weight:600;display:grid;place-items:center;border:1.5px solid}
+.card{position:absolute;border-radius:10px;background:#1c1f2a;border:1px solid #3a4152;font-family:JBM;font-size:13px;overflow:hidden}
+.card .h{padding:9px 12px;border-bottom:1px solid #3a4152;display:flex;gap:10px;align-items:center}
+.card .r{padding:6px 12px;display:flex;gap:10px;color:#958da1}
+.m{background:#3b82f6;color:#fff;border-radius:5px;padding:2px 7px;font-weight:600;font-size:12px}
+.ok{color:#34d399}.bad{color:#f87171}
+.pin{position:absolute;width:30px;height:30px;border-radius:15px 15px 15px 3px;background:#7c3aed;color:#fff;font-size:14px;font-weight:700;display:grid;place-items:center}
+</style></head><body><div class="b"><div class="dots" style="opacity:.6"></div>
+<div class="l">
+<div class="row"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></svg></div><div class="name">Specsight</div></div>
+<h1>See the specs <em>Claude</em> writes.</h1>
+<p>Flowcharts, PRDs, ERDs and API contracts as files in <span class="mono" style="color:#dfe2f1">.specsight/</span>. Review on a canvas, leave comments, Claude picks them up.</p>
+<div class="cmd"><span class="p">$</span>npx specsight-skill</div>
+</div>
+<div class="panel"><div class="bar"><i></i><i></i><i></i><span>flows/checkout.canvas.json</span></div>
+<div class="cv"><div class="dots" style="background-size:22px 22px"></div>
+<svg width="560" height="460" style="position:absolute;inset:0" fill="none" stroke-width="2">
+<path d="M110 74 V112" stroke="#8b93a7"/><path d="M110 166 V196" stroke="#8b93a7"/>
+<path d="M170 230 H262" stroke="#10b981"/><path d="M110 264 V320" stroke="#ef4444" stroke-dasharray="6 5"/>
+<path d="M412 258 V300" stroke="#8b93a7"/>
+<path d="M262 230 l-8 -5 v10z" fill="#10b981" stroke="none"/>
+</svg>
+<div class="n" style="left:50px;top:30px;width:120px;height:44px;border-radius:22px;border-color:#7c3aed;background:rgba(124,58,237,.18)">Cart</div>
+<div class="n" style="left:40px;top:112px;width:140px;height:54px;border-color:#3a4152;background:#1c1f2a">Enter address</div>
+<div style="position:absolute;left:66px;top:196px;width:88px;height:88px;transform:rotate(45deg);border:1.5px solid #f59e0b;background:rgba(245,158,11,.12);border-radius:8px"></div>
+<div style="position:absolute;left:50px;top:226px;width:120px;text-align:center;font-weight:600;font-size:14px">In stock?</div>
+<div class="n" style="left:40px;top:320px;width:140px;height:50px;border-color:#ef4444;background:rgba(239,68,68,.12)">Out of stock</div>
+<div class="card" style="left:262px;top:150px;width:270px"><div class="h"><span class="m">POST</span>/api/v1/orders</div>
+<div class="r"><span class="ok">201</span>Created</div><div class="r"><span class="bad">400</span>Bad Request</div><div class="r"><span class="bad">409</span>Out of stock</div></div>
+<div class="card" style="left:300px;top:300px;width:220px"><div class="h" style="color:#4cd7f6">orders</div>
+<div class="r"><span style="color:#d2bbff">PK</span>id<span style="margin-left:auto">bigserial</span></div><div class="r"><span style="color:#4cd7f6">FK</span>user_id<span style="margin-left:auto">bigint</span></div></div>
+<div class="pin" style="left:500px;top:132px">2</div>
+</div></div>
+</div></body></html>

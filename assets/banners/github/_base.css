@@ -1,0 +1,13 @@
+@font-face{font-family:Inter;src:url(../../../public/fonts/Inter-Regular.ttf);font-weight:400}
+@font-face{font-family:Inter;src:url(../../../public/fonts/Inter-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Inter;src:url(../../../public/fonts/Inter-Bold.ttf);font-weight:700}
+@font-face{font-family:JBM;src:url(../../../public/fonts/JetBrainsMono-Regular.ttf);font-weight:400}
+@font-face{font-family:JBM;src:url(../../../public/fonts/JetBrainsMono-SemiBold.ttf);font-weight:600}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;overflow:hidden;background:#0b0f19}
+.b{position:relative;width:1280px;height:640px;overflow:hidden;background:#0b0f19;color:#dfe2f1;font-family:Inter,sans-serif}
+.dots{position:absolute;inset:0;background-image:radial-gradient(#252b3a 1.4px,transparent 1.4px);background-size:28px 28px}
+.logo{display:grid;place-items:center;border-radius:14px;background:#7c3aed;color:#fff}
+.mono{font-family:JBM,monospace}
+.cmd{display:inline-flex;align-items:center;gap:14px;font-family:JBM,monospace;font-size:24px;padding:16px 24px;border-radius:12px;background:#121725;border:1px solid #3a4152;color:#dfe2f1}
+.cmd .p{color:#4cd7f6}
