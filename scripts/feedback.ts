@@ -76,7 +76,8 @@ export function formatFeedback(r: Feedback): string {
       for (const it of c.items) {
         const on = it.target ? (it.targetLabel ? ` on "${it.targetLabel}" (${it.target})` : ` on ${it.target} (element no longer exists)`) : ' (general)'
         out.push(`  • [${it.id}]${on}`)
-        for (const m of it.thread) out.push(indent(m.text.replace(/@\[([^\]]+)\]\([^)]+\)/g, '@$1'), '      '))
+        // each message is labeled with its author so Claude can tell its own earlier replies from the developer's
+        for (const m of it.thread) out.push(indent(`${m.author === 'claude' ? 'Claude' : 'Developer'}: ${m.text.replace(/@\[([^\]]+)\]\([^)]+\)/g, '@$1')}`, '      '))
       }
     }
   } else out.push('No open comments.')

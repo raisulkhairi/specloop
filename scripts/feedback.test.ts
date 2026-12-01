@@ -17,6 +17,21 @@ const canvas = (comments: { id: string; target?: string; text: string; resolved?
 }, null, 2)
 
 describe('collectFeedback', () => {
+  it('labels each message with its author', async () => {
+    await writeFile(join(dir, 'flows/login.canvas.json'), JSON.stringify({
+      nodes: [{ id: 'c1', type: 'comment', data: { resolved: false, thread: [
+        { id: 'm1', text: 'Add domain check', at: 0 },
+        { id: 'm2', text: 'Added in step 2', at: 1, author: 'claude' },
+        { id: 'm3', text: 'Also block disposable domains', at: 2 },
+      ] } }],
+      edges: [],
+    }))
+    const out = formatFeedback(await collectFeedback(dir))
+    expect(out).toContain('Developer: Add domain check')
+    expect(out).toContain('Claude: Added in step 2')
+    expect(out).toContain('Developer: Also block disposable domains')
+  })
+
   it('collects open comments per canvas file', async () => {
     await writeFile(join(dir, 'flows/login.canvas.json'), canvas([{ id: 'c1', target: 'valid', text: 'Add domain check' }, { id: 'c2', text: 'done', resolved: true }]))
     const r = await collectFeedback(dir)

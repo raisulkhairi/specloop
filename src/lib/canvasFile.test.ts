@@ -83,6 +83,19 @@ describe('normalizeCanvas', () => {
     expect(n.type === 'comment' && n.data.resolved).toBe(false)
   })
 
+  it('comment thread: author "claude" is kept, any other author is the developer', () => {
+    const c = normalizeCanvas({ nodes: [
+      { id: 'c', type: 'comment', data: { resolved: true, thread: [
+        { id: 'm1', text: 'Why?', at: 1 },
+        { id: 'm2', text: 'Fixed', at: 2, author: 'claude' },
+        { id: 'm3', text: 'Thanks', at: 3, author: 'bob' },
+      ] } },
+    ], edges: [] }, 'x')
+    const n = byId(c.nodes, 'c')
+    expect(n.type === 'comment' && n.data.thread.map((m) => m.author)).toEqual([undefined, 'claude', undefined])
+    expect(n.type === 'comment' && 'author' in n.data.thread[2]).toBe(false)
+  })
+
   it('swimlane: lanes given as text → id <node>_l<i>', () => {
     const c = normalizeCanvas({ nodes: [{ id: 'p', type: 'swimlane', data: { lanes: ['User', 'System'] } }], edges: [] }, 'x')
     const p = byId(c.nodes, 'p')

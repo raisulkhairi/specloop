@@ -242,7 +242,7 @@ Use frames for architecture layers or process phases. Not needed for small diagr
 ```
 
 - **A comment with a `target`** attaches to that node.
-- **The developer's replies** are stored in `data.thread` (`[{ "id", "text", "at" }]`). Read this thread for feedback.
+- **The thread** is stored in `data.thread` (`[{ "id", "text", "at", "author"? }]`). Messages without `author` were written by the developer; read them as feedback. Messages you write must have `"author": "claude"`, so they show as **Claude** (AI) in the browser, not **You**. Only `"claude"` is kept; any other value is treated as the developer.
 - **Element references** inside comment text look like `@[Label](node_id)`.
 
 ## Image
