@@ -9,7 +9,7 @@ Specsight shows the files in the `.specsight/` folder (at the project root) as c
 
 - `*.canvas.json`: canvases (flowchart, sequence, ERD, API contract, swimlane, …). Format: [reference/canvas-format.md](reference/canvas-format.md)
 - `*.md`: Docs (PRD, spec, design system). Format: [reference/doc-format.md](reference/doc-format.md)
-- How to build commonly requested content: [reference/recipes.md](reference/recipes.md)
+- How to build commonly requested content: [reference/recipes.md](reference/recipes.md). To document a whole project or module, follow "Document a whole project (audit)" there: the docs exist so the developer can find bugs and broken flows.
 
 `S` below is `scripts/specsight.sh` in this skill's folder (the folder containing this SKILL.md, given as the *base directory* when the skill is loaded). Usually `.claude/skills/specsight/scripts/specsight.sh` in the project, or `~/.claude/skills/specsight/scripts/specsight.sh` when installed globally.
 
@@ -29,6 +29,7 @@ Specsight shows the files in the `.specsight/` folder (at the project root) as c
 4. **Check:**
    `bash S check "$PWD"`
    Fix every error (✗), including Doc content the editor doesn't support (it will be lost as soon as the developer edits the Doc). A warning (⚠) means something was fixed or dropped automatically; fix that too if it isn't what you intended.
+   A warning "Node "a" overlaps "b"" means two nodes you positioned are drawn on top of each other: always fix it, preferably by removing `position` from the nodes you wrote so they are laid out automatically (sticky notes and titles included).
    `check` also records the current file contents as read by you, so your own writes don't show up in `feedback`.
 5. **Give the developer a direct link** to the file: `<URL>/#/f/<path>`, e.g. `http://localhost:8787/#/f/flows/checkout.canvas.json`. Spaces in the path are written as `%20`. Ask the developer to review it and leave comments in the browser.
 

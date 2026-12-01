@@ -19,7 +19,7 @@ One file holds one canvas. Its path is relative to `.specsight/`, e.g. `flows/lo
 ## General rules
 
 - **Write only what's needed.** Omitted fields get defaults: colors, sizes, and the heights of tables/API/tree/sequence nodes are computed from their content.
-- **`position` can be omitted.** Nodes without a position are laid out automatically the first time the file is opened in the browser, and their positions are then saved to the file. Nodes that already have a position aren't moved. So for a new diagram, leave all positions out.
+- **`position` can be omitted.** Nodes without a position are laid out automatically the first time the file is opened in the browser, and their positions are then saved to the file. Nodes that already have a position aren't moved. So for a new diagram, leave all positions out. If you do write positions, every node needs its own spot, sticky notes and titles too (a text node is as wide as its text: a 28px title of 50 characters is ~700px wide): two nodes at the same `position` are drawn on top of each other, and a frame without `width`/`height` stays at its small default size.
 - **Node ids must be unique and readable** (`start`, `login_api`, `tbl_users`). Ids are used by edges, Doc embeds (`node: login_api`), and element links.
 - **An edge** only needs `source` and `target`. Without an `id`, its id is automatically `e_<source>_<target>`.
 - **Don't write** `measured`, `selected`, `dragging`, or `internals`. Those fields belong to the editor and are dropped.
@@ -49,6 +49,12 @@ One file holds one canvas. Its path is relative to `.specsight/`, e.g. `flows/lo
 
 Prefer the four basic shapes (`terminal`, `process`, `decision`, `io`). `color` is optional and is a hex value, e.g. `"#10b981"`.
 
+Shape size:
+- **Leave `width`/`height` out.** A new shape (no `position` yet) is sized to fit its label: wider for a long line (up to 360px, after that the text wraps), taller for more lines. A shape that already has a position keeps the default width and only grows taller, so its neighbors stay uncovered. Short labels keep the default size.
+- **Only write `width`/`height` when the developer set them.** A guessed size usually cuts off the label.
+- **Keep labels short:** a name, then at most two short detail lines separated by `\n`. Put long lists (every use case, every interceptor) in a Doc or a `tree` node instead.
+- **Flows must be closed.** In a canvas with a `terminal`, every step needs a way in and a way out: a flow ends only at a `terminal` or an `offpage` shape naming the canvas where it continues, and a decision has at least two outgoing edges. `check` warns about every gap.
+
 ## Edge
 
 ```json
@@ -74,6 +80,13 @@ Prefer the four basic shapes (`terminal`, `process`, `decision`, `io`). `color` 
 | `arrow` | `end`, `both`, `none` | `end` |
 | `color` | hex | `#8b93a7` |
 | `animated` | `true` / `false` | `false` |
+
+Keeping a busy flow readable:
+- **Edge labels are short:** at most ~3 words or ~25 characters (`Yes`, `QRIS`, `timeout`, `401`). Details (query parameters, conditions, reasons) belong in the target node's label or in a `comment`, not on the line.
+- **At most 3–4 outgoing edges per node.** When a step branches more (a page that leads to every payment method, plus error and retry paths), put a `decision` after it ("Method?") and branch from there, or move the error paths to their own canvas and link it with an `offpage` shape.
+- **One edge per pair and direction.** Instead of several edges from different nodes all labelled "timeout" into the same target, merge them through one shared step when the code shares it.
+- **Back edges** (retry, "change method") are `dashed`. Keep them few: each one crosses the whole flow.
+- **Leave `position` out**: auto-layout leaves room for edge labels. Edges you add later to a canvas laid out by hand don't get that room, so after adding several edges, remove the positions of the nodes you wrote to have it laid out again.
 
 ## Sequence diagram
 
