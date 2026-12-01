@@ -11,8 +11,10 @@ export type ShapeData = { shape: ShapeKind; label: string; color: string }
 export type CodeData = { title: string; code: string; language: Lang; color: string }
 export type TextData = { text: string; color: string; fontSize: number }
 export type StickyData = { text: string; color: string }
-/** One message in a comment thread; `editedAt` = last edit time (only user messages can be edited/deleted). */
-export type CommentMsg = { id: string; text: string; at: number; editedAt?: number }
+/** Who wrote a comment message: the developer (default, field omitted) or Claude. */
+export type CommentAuthor = 'user' | 'claude'
+/** One message in a comment thread; `editedAt` = last edit time (only the developer's messages can be edited). */
+export type CommentMsg = { id: string; text: string; at: number; editedAt?: number; author?: CommentAuthor }
 /** Comment: discussion thread, optionally attached to node `target` (pointer line to that node). */
 export type CommentData = { target?: string; resolved: boolean; thread: CommentMsg[] }
 export type ImageData = { imageId: string; name: string; radius: number }

@@ -13,6 +13,9 @@ export const COMMENT_MAX_GAP = 64
 /** comment pin size before React Flow measures it */
 const PIN = 36
 
+/** Message written by Claude (`author: "claude"`); every other message is the developer's. */
+export const isClaudeMsg = (m: CommentMsg) => m.author === 'claude'
+
 export const commentMsg = (text: string, at = Date.now()): CommentMsg => ({ id: uid('m'), text: text.trim(), at })
 
 export function addReply(d: CommentData, text: string, at = Date.now()): CommentData {

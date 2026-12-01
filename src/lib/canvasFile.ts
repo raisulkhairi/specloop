@@ -133,7 +133,11 @@ function mergeData(type: NodeType, base: Raw, raw: Raw, id: string, warn: (m: st
       const text = str(raw.text)
       delete data.text
       if (!Array.isArray(raw.thread)) data.thread = text?.trim() ? [{ id: 'm1', text: text.trim(), at: Date.now() }] : []
-      else data.thread = raw.thread.filter(isObj).map((m, j) => ({ ...m, id: str(m.id) ?? `m${j + 1}`, text: str(m.text) ?? '', at: num(m.at) ?? Date.now() }))
+      else data.thread = raw.thread.filter(isObj).map((m, j) => {
+        const { author, ...rest } = m
+        // only "claude" is stored; anything else (or no author) is the developer
+        return { ...rest, id: str(m.id) ?? `m${j + 1}`, text: str(m.text) ?? '', at: num(m.at) ?? Date.now(), ...(author === 'claude' ? { author: 'claude' } : {}) }
+      })
       break
     }
     case 'sequence': {
