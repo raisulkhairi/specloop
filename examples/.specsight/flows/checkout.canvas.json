@@ -269,6 +269,15 @@
       "data": {
         "dashed": true
       }
+    },
+    {
+      "id": "e_out_start",
+      "source": "out",
+      "target": "start",
+      "label": "Back to cart",
+      "data": {
+        "dashed": true
+      }
     }
   ]
 }

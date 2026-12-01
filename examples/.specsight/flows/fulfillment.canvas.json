@@ -6,11 +6,11 @@
       "id": "f_order",
       "type": "shape",
       "position": {
-        "x": 76,
-        "y": 70
+        "x": 91,
+        "y": 78
       },
       "data": {
-        "shape": "process",
+        "shape": "terminal",
         "label": "Place & pay order"
       }
     },
@@ -37,6 +37,19 @@
         "shape": "terminal",
         "label": "Receive package",
         "color": "#10b981"
+      }
+    },
+    {
+      "id": "f_cancelled",
+      "type": "shape",
+      "position": {
+        "x": 1356,
+        "y": 78
+      },
+      "data": {
+        "shape": "terminal",
+        "label": "Order cancelled",
+        "color": "#ef4444"
       }
     },
     {
@@ -132,7 +145,8 @@
             "members": [
               "f_order",
               "f_track",
-              "f_receive"
+              "f_receive",
+              "f_cancelled"
             ]
           },
           {
@@ -211,6 +225,11 @@
       "id": "s8",
       "source": "f_track",
       "target": "f_receive"
+    },
+    {
+      "id": "e_refund_cancel",
+      "source": "f_refund",
+      "target": "f_cancelled"
     }
   ]
 }

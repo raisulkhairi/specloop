@@ -6,8 +6,8 @@
       "id": "api_login",
       "type": "api",
       "position": {
-        "x": 40,
-        "y": 60
+        "x": 28,
+        "y": 48
       },
       "data": {
         "title": "Login",
@@ -45,8 +45,8 @@
       "id": "api_refresh",
       "type": "api",
       "position": {
-        "x": 560,
-        "y": 60
+        "x": 508,
+        "y": 48
       },
       "data": {
         "title": "Refresh token",
@@ -74,8 +74,8 @@
       "id": "api_logout",
       "type": "api",
       "position": {
-        "x": 1060,
-        "y": 60
+        "x": 988,
+        "y": 48
       },
       "data": {
         "title": "Logout",
@@ -98,8 +98,8 @@
       "id": "api_me",
       "type": "api",
       "position": {
-        "x": 1560,
-        "y": 60
+        "x": 1564,
+        "y": 48
       },
       "data": {
         "title": "Current user",
@@ -130,6 +130,8 @@
         "x": 0,
         "y": 0
       },
+      "width": 1456,
+      "height": 848,
       "data": {
         "title": "Auth API",
         "members": [
@@ -143,9 +145,11 @@
       "id": "frame_users",
       "type": "frame",
       "position": {
-        "x": 1520,
+        "x": 1536,
         "y": 0
       },
+      "width": 496,
+      "height": 482,
       "data": {
         "title": "Users API",
         "members": [
