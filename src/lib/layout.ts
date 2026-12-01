@@ -36,14 +36,66 @@ export function layoutPools(nodes: AppNode[], edges: AppEdge[], only?: string[])
   return out
 }
 
+const PACK_GAP = 40
+
+/**
+ * Frames with no edge endpoint inside them aren't dagre clusters, so dagre never places their members.
+ * Lay those members out in one row (left → right, in `members` order) inside the frame and fit the frame to them.
+ * Members are placed relative to the frame's current position, so moving the frame later carries them along.
+ */
+function packLooseFrames(nodes: AppNode[], edges: AppEdge[]): { nodes: AppNode[]; packed: Set<string> } {
+  const parents = parentMap(nodes)
+  const cur = new Map(nodes.map((n) => [n.id, n]))
+  const endpoints = new Set(edges.flatMap((e) => [e.source, e.target]))
+  const inPool = (id: string) => { let p = parents.get(id); while (p) { if (isSwimlane(cur.get(p)!)) return true; p = parents.get(p) } return false }
+  const loose = new Set(nodes.filter((n) => isFrame(n) && !inPool(n.id) && ![...descendants(n.id, nodes)].some((d) => endpoints.has(d))).map((n) => n.id))
+  // a loose frame inside a cluster frame is laid out by dagre with its cluster
+  const packable = [...loose].filter((id) => { let p = parents.get(id); while (p) { if (isFrame(cur.get(p)!) && !loose.has(p)) return false; p = parents.get(p) } return true })
+  const packed = new Set<string>()
+  if (!packable.length) return { nodes, packed }
+  const depth = (id: string) => { let d = 0, p = parents.get(id); while (p) { d++; p = parents.get(p) } return d }
+  const move = (id: string, to: Pos) => {
+    const n = cur.get(id)!, dx = to.x - n.position.x, dy = to.y - n.position.y
+    if (!dx && !dy) return
+    for (const x of [id, ...descendants(id, nodes)]) { const m = cur.get(x)!; cur.set(x, { ...m, position: { x: m.position.x + dx, y: m.position.y + dy } } as AppNode) }
+  }
+  for (const f of packable.sort((a, b) => depth(b) - depth(a))) {
+    const fr = cur.get(f) as Extract<AppNode, { type: 'frame' }>
+    // a member outside this layout (already positioned) keeps its place → leave the frame alone
+    if (fr.data.members.some((m) => !cur.has(m))) continue
+    const members = fr.data.members.filter((m) => { const n = cur.get(m)!; return n.type !== 'arrow' && !(n.type === 'comment' && n.data.target) })
+    if (!members.length) continue
+    const x0 = fr.position.x + FRAME_PAD.side, y0 = fr.position.y + FRAME_PAD.top
+    let x = x0, rowH = 0
+    for (const m of members) {
+      const s = nodeSize(cur.get(m)!)
+      move(m, { x, y: y0 })
+      x += s.width + PACK_GAP
+      rowH = Math.max(rowH, s.height)
+    }
+    cur.set(f, { ...cur.get(f)!, width: x - PACK_GAP - fr.position.x + FRAME_PAD.side, height: y0 + rowH - fr.position.y + FRAME_PAD.bottom } as AppNode)
+    packed.add(f)
+  }
+  return { nodes: nodes.map((n) => cur.get(n.id)!), packed }
+}
+
+/** Box of an edge label (11px mono, ~6.7px per character, measured in the browser) plus padding. */
+export const edgeLabelSize = (label: string) => {
+  const lines = label.split('\n')
+  return { width: Math.ceil(Math.max(...lines.map((l) => l.length)) * 6.8 + 16), height: lines.length * 16 + 8 }
+}
+
 /**
  * Tidy edge-connected nodes with dagre. Frames/groups are used as clusters (compound graph)
  * so their members stay together inside the frame; the frame is resized to fit its contents.
  * Swimlanes are laid out internally first (lanes locked), then treated as one rigid block.
- * Loose nodes (no edges, e.g. code blocks) are stacked on the right; loose containers move with their contents.
+ * Loose nodes (no edges, e.g. code blocks) are stacked on the right; loose containers move with their contents
+ * With `packFrames` (nodes that had no position yet), a loose frame's members are first packed in one row inside it,
+ * and those frames are placed side by side below the other loose nodes.
  */
-export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' | 'LR' = 'TB'): AppNode[] {
-  const nodes = layoutPools(input, edges)
+export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' | 'LR' = 'TB', opts: { packFrames?: boolean } = {}): AppNode[] {
+  const pooled = layoutPools(input, edges)
+  const { nodes, packed } = opts.packFrames ? packLooseFrames(pooled, edges) : { nodes: pooled, packed: new Set<string>() }
   const g = new dagre.graphlib.Graph({ compound: true })
   g.setGraph({ rankdir: direction, nodesep: 60, ranksep: 70, marginx: 20, marginy: 20 })
   g.setDefaultEdgeLabel(() => ({}))
@@ -88,7 +140,9 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
     const s = rep(e.source), t = rep(e.target)
     if (s === t || !inGraph.has(s) || !inGraph.has(t) || seenEdge.has(`${s}>${t}`)) continue
     seenEdge.add(`${s}>${t}`)
-    g.setEdge(s, t)
+    // a labelled edge gets room for its label, so labels don't land on other edges or nodes
+    const label = typeof e.label === 'string' ? e.label.trim() : ''
+    g.setEdge(s, t, label ? { ...edgeLabelSize(label), labelpos: 'c' } : {})
   }
   if (inGraph.size) dagre.layout(g)
 
@@ -122,9 +176,16 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
   // free arrows aren't moved; comments attached to a node are placed beside it after layout
   const pinned = (n: AppNode) => n.type === 'comment' && !!n.data.target && byId.has(n.data.target)
   const loose = nodes.filter((n) => !placed.has(n.id) && n.type !== 'arrow' && !parents.has(n.id) && !pinned(n))
-  for (const n of loose) {
-    placed.set(n.id, { x: maxX + (inGraph.size ? 80 : 0), y })
+  const x0 = maxX + (inGraph.size ? 80 : 0)
+  for (const n of loose.filter((n) => !packed.has(n.id))) {
+    placed.set(n.id, { x: x0, y })
     y += nodeSize(n).height + 40
+  }
+  // frames packed by packLooseFrames sit side by side in one row below the stacked loose nodes
+  let x = x0
+  for (const n of loose.filter((n) => packed.has(n.id))) {
+    placed.set(n.id, { x, y })
+    x += nodeSize(n).width + 80
   }
 
   // swimlanes & loose containers: rigid blocks — their contents shift by the block's delta
@@ -170,7 +231,7 @@ export function placeUnpositioned(nodes: AppNode[], edges: AppEdge[], ids: strin
   const pinnedToFixed = (n: AppNode) => n.type === 'comment' && !!n.data.target && fixedIds.has(n.data.target)
   const group = nodes.filter((n) => fresh.has(n.id) && !pinnedToFixed(n))
   const groupIds = new Set(group.map((n) => n.id))
-  const laid = group.length ? autoLayout(group, edges.filter((e) => groupIds.has(e.source) && groupIds.has(e.target)), direction) : []
+  const laid = group.length ? autoLayout(group, edges.filter((e) => groupIds.has(e.source) && groupIds.has(e.target)), direction, { packFrames: true }) : []
 
   let dx = 0, dy = 0
   if (laid.length) {

@@ -15,6 +15,7 @@ import { DEFAULT_SEQ_COLOR, parseSequence, sequenceSize, type SequenceData } fro
 import { tableSize } from '../../shared/erd'
 import { CODE_SIZE, FRAME_SIZE, LANE_SIZE, makeNode, POOL_TITLE_H, SHAPE_SIZE } from './nodeFactory'
 import { initialCodeWidth } from './codeSize'
+import { shapeSize } from './shapeSize'
 import { treeSize } from './fileTree'
 import { apiSize, responseFromHandle, statusText } from './apiContract'
 import { pruneRefs } from './integrity'
@@ -149,6 +150,15 @@ function mergeData(type: NodeType, base: Raw, raw: Raw, id: string, warn: (m: st
   return data
 }
 
+/**
+ * Shape written without a size: fit the label. A shape that is not placed yet gets its full size (auto-layout makes room);
+ * one that already has a position keeps the default width, so neighbors placed around it aren't covered, and only grows
+ * taller when the label doesn't fit. The serializer compares with the fixed default, so the fitted size is written once saved.
+ */
+function labelFit(n: Extract<AppNode, { type: 'shape' }>, width: number | undefined, placed: boolean): { width: number; height: number } {
+  return shapeSize(n.data.shape, n.data.label, width ?? (placed ? SHAPE_SIZE[n.data.shape].width : undefined))
+}
+
 function normalizeNode(raw: unknown, index: number, seen: Set<string>, warn: (m: string) => void): { node: AppNode; placed: boolean } | null {
   if (!isObj(raw)) { warn(`Node #${index + 1} is not an object, dropped.`); return null }
   const id = str(raw.id)?.trim() || `n${index + 1}`
@@ -165,7 +175,7 @@ function normalizeNode(raw: unknown, index: number, seen: Set<string>, warn: (m:
     ? { x: raw.position.x as number, y: raw.position.y as number } : null
   const node = { id, type: t, position: pos ?? { x: 0, y: 0 }, data } as AppNode
   const w = num(raw.width), h = num(raw.height)
-  const def = defaultSize(node, w)
+  const def = node.type === 'shape' ? labelFit(node, w, !!pos) : defaultSize(node, w)
   const width = w ?? def.width
   const height = CONTENT_SIZED.has(t) ? def.height : h ?? def.height
   return { node: { ...node, ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}) } as AppNode, placed: !!pos }
