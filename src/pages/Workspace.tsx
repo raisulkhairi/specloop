@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FilePlus2, Loader2, PanelLeftOpen, PenTool } from 'lucide-react'
-import { useDocStore } from '../store/useDocStore'
+import { showCanvas, useDocStore } from '../store/useDocStore'
 import { anyDirty, flushAll, onFileEvent, useFiles } from '../store/useFiles'
 import { ConflictBanner } from '../components/ConflictBanner'
 import { usePresentation } from '../store/usePresentation'
@@ -34,12 +34,8 @@ export function Workspace({ path, onOpen }: Props) {
   }, [loaded, kind, tree, path, onOpen])
 
   // canvases use the shared editor state in the store → load when a canvas file is selected
-  useEffect(() => {
-    const st = useDocStore.getState()
-    if (path && kind === 'canvas') { if (st.currentId !== path) void st.closeDoc().then(() => st.openDoc(path)) }
-    else if (st.currentId) void st.closeDoc()
-  }, [path, kind])
-  useEffect(() => () => { void useDocStore.getState().closeDoc() }, [])
+  useEffect(() => { void showCanvas(path && kind === 'canvas' ? path : null) }, [path, kind])
+  useEffect(() => () => { void showCanvas(null) }, [])
 
   // external changes: the open canvas file is reloaded; a rename via the Explorer follows the new path
   useEffect(() => onFileEvent((e) => {
