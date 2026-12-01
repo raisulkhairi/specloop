@@ -1,6 +1,6 @@
 {
   "name": "specsight-skill",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Install the Specsight skill for Claude Code: flows, PRDs, ERDs, and API contracts written by Claude, viewed and edited in the browser (localhost).",
   "type": "module",
   "bin": {
