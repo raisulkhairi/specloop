@@ -6,6 +6,28 @@ A personal tool for developers who build projects by vibe coding: see visually w
 
 Everything is stored as files in the **`.specsight/`** folder of your project. Claude writes those files; you open Specsight in the browser to view and edit them; your edits are saved back to the same files (and tracked by git).
 
+## Screenshots
+
+All screenshots come from the [`examples/.specsight/`](examples/.specsight) project in this repo.
+
+<table>
+  <tr>
+    <td width="50%"><b>Flowchart</b>: decisions, labeled branches, and arrows that route around shapes (<code>flows/login</code>)<br><img src="assets/screenshots/flowchart.png" alt="Login flowchart on the Specsight canvas"></td>
+    <td width="50%"><b>Sequence diagram</b>: actors, lifelines, and <code>alt</code> blocks, editable as Mermaid (<code>sequences/auth</code>)<br><img src="assets/screenshots/sequence.png" alt="Sign-in and token refresh sequence diagrams"></td>
+  </tr>
+  <tr>
+    <td><b>API contracts</b>: method, URL, headers, request body, and responses per status (<code>api/orders</code>)<br><img src="assets/screenshots/api.png" alt="Orders and payments API contract cards"></td>
+    <td><b>ERD</b>: tables with PK/FK columns and crow's-foot relations (<code>data/erd</code>)<br><img src="assets/screenshots/erd.png" alt="Database ERD with orders, payments, users and products tables"></td>
+  </tr>
+  <tr>
+    <td><b>Architecture</b>: grouped services, data stores, a folder tree, and a code block (<code>architecture/system</code>)<br><img src="assets/screenshots/architecture.png" alt="System architecture diagram with clients, backend and data groups"></td>
+    <td><b>Docs</b>: PRDs and design systems in a rich-text editor, saved as Markdown (<code>docs/design-system</code>)<br><img src="assets/screenshots/docs.png" alt="Design system document in the Doc editor"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><b>Comments</b>: pin a thread to any element; open comments are listed in the sidebar and Claude picks them up (<code>flows/checkout</code>)<br><img src="assets/screenshots/comments.png" alt="A comment thread pinned to the Enough stock? decision"></td>
+  </tr>
+</table>
+
 ## Using it in your project
 
 The only thing your project needs is the **`specsight` skill**. Install it from your project folder:
