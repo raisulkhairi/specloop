@@ -1,16 +1,35 @@
 {
   "name": "specsight-skill",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Install the Specsight skill for Claude Code: flows, PRDs, ERDs, and API contracts written by Claude, viewed and edited in the browser (localhost).",
   "type": "module",
-  "bin": { "specsight-skill": "index.mjs" },
-  "files": ["index.mjs", "install.mjs", "skills"],
+  "bin": {
+    "specsight-skill": "index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "install.mjs",
+    "skills"
+  ],
   "scripts": {
     "prepack": "rm -rf skills && mkdir -p skills && cp -r ../skills/specsight skills/ && cp ../LICENSE ../README.md .",
     "postpack": "rm -rf skills LICENSE README.md"
   },
-  "engines": { "node": ">=20" },
-  "keywords": ["claude-code", "claude", "skill", "flowchart", "prd", "diagram"],
-  "repository": { "type": "git", "url": "git+https://github.com/raisulkhairi/specsight.git", "directory": "cli" },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "claude-code",
+    "claude",
+    "skill",
+    "flowchart",
+    "prd",
+    "diagram"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raisulkhairi/specsight.git",
+    "directory": "cli"
+  },
   "license": "MIT"
 }
