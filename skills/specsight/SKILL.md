@@ -33,6 +33,12 @@ Specsight shows the files in the `.specsight/` folder (at the project root) as c
    `check` also records the current file contents as read by you, so your own writes don't show up in `feedback`.
 5. **Give the developer a direct link** to the file: `<URL>/#/f/<path>`, e.g. `http://localhost:8787/#/f/flows/checkout.canvas.json`. Spaces in the path are written as `%20`. Ask the developer to review it and leave comments in the browser.
 
+## Language
+
+Write everything in `.specsight/` in **English** by default: Doc text, node and edge labels, table cells, sticky notes, titles, file names, and replies in comment threads. This applies even when the developer talks to you in another language.
+
+Use a different language only when the developer explicitly asks for it (e.g. "write the docs in Indonesian"), and then use it consistently across the files you write for that request. When updating an existing file, keep the language it is already written in unless asked to change it. Code identifiers, API paths, field names, and technical terms stay as they appear in the code.
+
 ## Safe editing rules
 
 - **Re-read a file right before changing it.** Don't rely on an earlier read, because the developer may have just moved a node, added a comment, or typed in a Doc in the browser. Change only what's needed, and keep existing `position`s, sizes, and comments.
