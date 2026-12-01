@@ -75,7 +75,7 @@ running_port() {
   node -e '
     const [rt, dir] = process.argv.slice(1)
     const { port } = JSON.parse(require("fs").readFileSync(rt, "utf8"))
-    fetch(`http://127.0.0.1:${port}/api/info`).then((r) => r.json())
+    fetch(`http://127.0.0.1:${port}/api/info`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json())
       .then((i) => { if (i.dir === dir) console.log(port) }).catch(() => {})
   ' "$rt" "$dir"
 }
@@ -121,9 +121,16 @@ feedback() {
 }
 
 stop() {
-  local rt
-  rt="$(project_dir "${1:-.}")/.runtime.json"
+  local dir rt
+  dir=$(project_dir "${1:-.}")
+  rt="$dir/.runtime.json"
   [ -f "$rt" ] || { echo "specsight: no server is running for this project"; return; }
+  # kill only a live Specsight server for this folder: after a crash the file is stale and its pid may belong to another process
+  if [ -z "$(running_port "$dir")" ]; then
+    rm -f "$rt"
+    echo "specsight: no server is running for this project (removed a stale .runtime.json)"
+    return
+  fi
   kill "$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).pid' "$rt")" 2>/dev/null || true
   echo "specsight: server stopped"
 }

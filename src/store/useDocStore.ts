@@ -367,6 +367,25 @@ export const useDocStore = create<State>()(
     }),
 )
 
+/**
+ * Show canvas `path` in the editor (null = none): close the open one (saving it), then open the new one.
+ * Switches run one at a time and always head for the latest request, so fast clicks (A → B → doc, A → B → A)
+ * never leave a stale canvas open or the editor empty.
+ */
+let wanted: string | null = null
+let switching: Promise<void> = Promise.resolve()
+export function showCanvas(path: string | null): Promise<void> {
+  wanted = path
+  switching = switching.then(async () => {
+    const target = wanted
+    const st = useDocStore.getState()
+    if (st.currentId === target) return
+    if (st.currentId) await st.closeDoc()
+    if (target !== null && wanted === target) await st.openDoc(target)
+  }).catch((err) => { toast((err as Error).message, 'error') })
+  return switching
+}
+
 /** Load disk contents into the editor. `keepSelection`: keep selected nodes (reload due to an external change). */
 async function loadFromDisk(path: string, token: number, keepSelection = false) {
   const set = useDocStore.setState, get = useDocStore.getState
@@ -410,7 +429,8 @@ async function saveNow() {
   }
   if (token !== openToken || useDocStore.getState().currentId !== path) return
   if (r.ok) { useDocStore.setState({ baseVersion: r.version, savedText: text }); return }
-  await discardLocal(text)
+  // the latest editor state, not `text`: edits made while the PUT was in flight belong to the developer's edits too
+  await discardLocal()
   await loadFromDisk(path, token, true)
 }
 

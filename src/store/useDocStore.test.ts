@@ -23,7 +23,7 @@ vi.mock('../lib/api', () => ({
 const clipboard: string[] = []
 Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async (t: string) => { clipboard.push(t) } } }, configurable: true })
 
-const { useDocStore } = await import('./useDocStore')
+const { useDocStore, showCanvas } = await import('./useDocStore')
 const { useConflict, keepMine } = await import('./useConflict')
 const MIN = JSON.stringify({ nodes: [
   { id: 'a', type: 'shape', data: { shape: 'process', label: 'A' } },
@@ -113,6 +113,63 @@ describe('server unreachable', () => {
     expect(JSON.parse(c!.mine).nodes[0].data.label).toBe('offline')
     expect(await keepMine()).toBe(true)
     expect(JSON.parse(files.get('a.canvas.json')!).nodes[0].data.label).toBe('offline')
+  })
+})
+
+describe('showCanvas (switching files quickly)', () => {
+  beforeEach(async () => {
+    for (const p of ['a', 'b', 'c']) files.set(`${p}.canvas.json`, MIN)
+    await showCanvas('a.canvas.json')
+  })
+  it('A → B → a Doc (null): ends with no canvas open', async () => {
+    void showCanvas('b.canvas.json')
+    await showCanvas(null)
+    expect(st().currentId).toBeNull()
+    expect(st().status).toBe('idle')
+  })
+  it('A → B → A: A stays open and ready (editor not left empty)', async () => {
+    void showCanvas('b.canvas.json')
+    await showCanvas('a.canvas.json')
+    expect(st().currentId).toBe('a.canvas.json')
+    expect(st().status).toBe('ready')
+  })
+  it('A → B → C: ends on C; B is never opened', async () => {
+    const api = await import('../lib/api')
+    vi.mocked(api.readFile).mockClear()
+    void showCanvas('b.canvas.json')
+    await showCanvas('c.canvas.json')
+    expect(st().currentId).toBe('c.canvas.json')
+    expect(st().status).toBe('ready')
+    expect(vi.mocked(api.readFile).mock.calls.map((c) => c[0])).toEqual(['c.canvas.json'])
+  })
+  it('a switch that starts while a canvas is still opening ends on the latest one', async () => {
+    const opening = showCanvas('b.canvas.json')
+    await Promise.resolve()
+    void showCanvas(null)
+    await opening
+    await showCanvas(null)
+    expect(st().currentId).toBeNull()
+  })
+})
+
+describe('save conflict', () => {
+  it('409 on a save: edits made while the PUT was in flight are kept in the conflict banner too', async () => {
+    files.set('a.canvas.json', MIN)
+    await st().openDoc('a.canvas.json')
+    st().updateNodeData('a', { label: 'first' })
+    const api = await import('../lib/api')
+    let release!: () => void
+    vi.mocked(api.writeFile).mockImplementationOnce(async () => {
+      await new Promise<void>((ok) => { release = ok })
+      return { ok: false, content: MIN.replace('"A"', '"disk"'), version: 'other' }
+    })
+    const saving = st().saveCurrent()
+    await Promise.resolve(); await Promise.resolve()
+    st().updateNodeData('a', { label: 'typed during save' })
+    release()
+    await saving
+    const mine = JSON.parse(useConflict.getState().current!.mine)
+    expect(mine.nodes[0].data.label).toBe('typed during save')
   })
 })
 
