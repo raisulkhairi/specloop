@@ -50,6 +50,59 @@ function embedRefs(node: PMNode): EmbedRef[] {
   return out
 }
 
+const WIDTH_KEY = 'specsight.docWidthPct'
+const WIDTH_MIN = 40
+const WIDTH_MAX = 100
+const WIDTH_DEFAULT = 80
+const clampWidth = (w: number) => Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, Math.round(w)))
+
+/** Page width of the Doc in % of the available area, adjustable by dragging the page edges (kept per device). */
+function usePageWidth() {
+  const [width, setWidth] = useState(() => {
+    const n = Number(localStorage.getItem(WIDTH_KEY))
+    return n ? clampWidth(n) : WIDTH_DEFAULT
+  })
+  const update = useCallback((w: number) => {
+    const v = clampWidth(w)
+    setWidth(v)
+    try { localStorage.setItem(WIDTH_KEY, String(v)) } catch { /* storage unavailable: width is not remembered */ }
+  }, [])
+  return [width, update] as const
+}
+
+/** Drag handle on a page edge. The page stays centered, so the width changes by twice the pointer movement. */
+function WidthHandle({ side, width, onChange }: { side: 'left' | 'right'; width: number; onChange: (w: number) => void }) {
+  const dir = side === 'right' ? 1 : -1
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const x0 = e.clientX, w0 = width
+    // available area in px = current page width in px / current percentage
+    const area = ((el.parentElement?.offsetWidth ?? 0) / w0) * 100
+    if (!area) return
+    const move = (ev: PointerEvent) => onChange(w0 + ((2 * dir * (ev.clientX - x0)) / area) * 100)
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up) }
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
+  }
+  return (
+    <div
+      role="separator" aria-orientation="vertical" aria-label="Page width (drag, arrow keys, double-click to reset)"
+      aria-valuemin={WIDTH_MIN} aria-valuemax={WIDTH_MAX} aria-valuenow={width} aria-valuetext={`${width}%`} tabIndex={0}
+      onPointerDown={onPointerDown}
+      onDoubleClick={() => onChange(WIDTH_DEFAULT)}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        e.preventDefault()
+        onChange(width + (e.key === 'ArrowRight' ? 1 : -1) * dir * (e.shiftKey ? 1 : 5))
+      }}
+      className={`group absolute inset-y-0 z-10 flex w-3 cursor-col-resize touch-none items-center justify-center outline-none ${side === 'right' ? '-right-1.5' : '-left-1.5'}`}
+    >
+      <div className="h-12 w-1 rounded-full bg-line transition-colors group-hover:bg-violet group-focus-visible:bg-violet group-active:bg-violet" />
+    </div>
+  )
+}
+
 type Loaded = { html: string; md: string; version: string; unsupported: Unsupported[] }
 type SaveState = 'saved' | 'saving' | 'dirty' | 'blocked'
 
@@ -81,6 +134,7 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   const [unsupported, setUnsupported] = useState(initial.unsupported)
   const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [pageWidth, setPageWidth] = usePageWidth()
   const [missing, setMissing] = useState(false)
   // save state lives in a ref: used in async callbacks without waiting for a render
   const sync = useRef({ base: initial.version as string | null, baseline: null as string | null, edits: new EditTracker(), confirmed: false, blocked: false, closed: false, chain: Promise.resolve() })
@@ -266,7 +320,9 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
 
       {/* click on the empty area around the page → cursor to the end of the document */}
       <div ref={setScroller} className="scroll-thin min-h-0 flex-1 overflow-y-auto bg-bg px-4" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); editor?.commands.focus('end') } }}>
-        <div className="mx-auto my-8 max-w-[820px] rounded-xl border border-line bg-surface px-8 py-10 leading-relaxed shadow-lg sm:px-14" style={{ fontSize: DEFAULT_FONT_SIZE }}>
+        <div className="relative mx-auto my-8 rounded-xl border border-line bg-surface px-8 py-10 leading-relaxed shadow-lg sm:px-14" style={{ fontSize: DEFAULT_FONT_SIZE, width: `${pageWidth}%` }}>
+          <WidthHandle side="left" width={pageWidth} onChange={setPageWidth} />
+          <WidthHandle side="right" width={pageWidth} onChange={setPageWidth} />
           <EditorContent editor={editor} />
           {editor && <TableMenu editor={editor} scrollTarget={scroller} />}
         </div>
