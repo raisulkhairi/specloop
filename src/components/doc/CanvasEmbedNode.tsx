@@ -21,8 +21,8 @@ function EmbedView({ node, selected }: ReactNodeViewProps) {
 }
 
 /**
- * Elemen kanvas (Editor) yang di-embed di Doc. Hanya menyimpan referensi `doc`/`node`;
- * isinya selalu dibaca terbaru dari file Editor sumber.
+ * A canvas (Editor) element embedded in a Doc. Only stores the `doc`/`node` reference;
+ * its contents are always read fresh from the source Editor file.
  */
 export const CanvasEmbed = Node.create({
   name: 'canvasEmbed',
@@ -48,7 +48,7 @@ export const CanvasEmbed = Node.create({
     }
   },
 
-  // tempel "kode embed" (disalin dari kanvas) → langsung jadi embed
+  // paste "embed code" (copied from the canvas) → becomes an embed directly
   addProseMirrorPlugins() {
     const type = this.type
     return [new Plugin({

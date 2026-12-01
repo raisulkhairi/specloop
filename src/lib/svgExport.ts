@@ -1,8 +1,8 @@
 /**
- * Export SVG vektor murni: setiap node digambar ulang sebagai elemen SVG (path, rect, text) —
- * tanpa <foreignObject>, tanpa CSS, tanpa <marker> — supaya bisa dibuka & diedit di Figma,
- * Illustrator, Inkscape, dan dikonversi ke PDF (svg2pdf). Fungsi ini sinkron & murni:
- * rute panah, gambar, token kode, dan pengukur teks diberikan oleh pemanggil.
+ * Pure vector SVG export: every node is redrawn as SVG elements (path, rect, text) —
+ * no <foreignObject>, no CSS, no <marker> — so it can be opened & edited in Figma,
+ * Illustrator, Inkscape, and converted to PDF (svg2pdf). This function is synchronous & pure:
+ * arrow routes, images, code tokens, and the text measurer are supplied by the caller.
  */
 import type { AppEdge, AppNode, ArrowNodeT, CodeNodeT, EdgeStyle, FrameNodeT, ImageNodeT, SequenceNodeT, ShapeNodeT, StickyNodeT, SwimlaneNodeT, TableNodeT, TextNodeT, TreeNodeT, ApiNodeT } from '../types'
 import { API, apiLayout, CODE_COLORS, highlightLine, METHOD_COLOR, statusColor, urlParts } from './apiContract'
@@ -26,31 +26,31 @@ export const MONO = "'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace"
 export const BG = '#0b0f19'
 const INK = '#dfe2f1'
 
-/** Lebar teks dalam px. Di browser pakai canvas.measureText; default: perkiraan per karakter. */
+/** Text width in px. In the browser uses canvas.measureText; default: per-character estimate. */
 export type Measure = (text: string, size: number, weight: number, mono: boolean) => number
 export const approxMeasure: Measure = (text, size, weight, mono) => text.length * size * (mono ? 0.6 : weight >= 600 ? 0.58 : 0.55)
 
 export type SvgInput = {
   nodes: AppNode[]
   edges: AppEdge[]
-  /** rute panah dari router (useRoutes) — panah tanpa rute digambar dengan garis sederhana */
+  /** arrow routes from the router (useRoutes) — arrows without a route are drawn as simple lines */
   routes?: Map<string, Route>
   /** imageId → data URL */
   images?: Record<string, string>
-  /** nodeId → baris kode berwarna */
+  /** nodeId → colored code lines */
   code?: Record<string, CodeToken[][]>
   measure?: Measure
-  /** hanya node terpilih (+ isi frame terpilih) dan panah di antaranya */
+  /** only selected nodes (+ contents of selected frames) and the arrows between them */
   selectedOnly?: boolean
-  /** warna latar; null = transparan */
+  /** background color; null = transparent */
   background?: string | null
   padding?: number
-  /** awalan id clipPath — wajib unik bila beberapa SVG di-inline di satu halaman */
+  /** clipPath id prefix — must be unique when several SVGs are inlined on one page */
   idPrefix?: string
 }
 export type SvgOutput = { svg: string; width: number; height: number; nodeCount: number }
 
-// ---------------------------------------------------------------- utilitas SVG
+// ---------------------------------------------------------------- SVG utilities
 
 const r2 = (n: number) => Math.round(n * 100) / 100
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -63,7 +63,7 @@ function el(tag: string, attrs: Attrs, children?: string): string {
   return children === undefined ? `<${tag} ${a}/>` : `<${tag} ${a}>${children}</${tag}>`
 }
 
-/** Warna hex 3/4/6/8 digit → warna 6 digit + opacity (svg2pdf & Illustrator tidak paham #rrggbbaa). */
+/** 3/4/6/8-digit hex color → 6-digit color + opacity (svg2pdf & Illustrator do not understand #rrggbbaa). */
 export function paint(c: string, alpha = 1): { color: string; opacity: number } {
   const m = c.trim().match(/^#([0-9a-f]{3,8})$/i)
   if (!m) return { color: c, opacity: alpha }
@@ -75,10 +75,10 @@ export function paint(c: string, alpha = 1): { color: string; opacity: number } 
 const fill = (c: string, alpha = 1): Attrs => { const p = paint(c, alpha); return { fill: p.color, 'fill-opacity': p.opacity < 1 ? p.opacity : undefined } }
 const stroke = (c: string, alpha = 1): Attrs => { const p = paint(c, alpha); return { stroke: p.color, 'stroke-opacity': p.opacity < 1 ? p.opacity : undefined } }
 
-// ---------------------------------------------------------------- teks
+// ---------------------------------------------------------------- text
 
 type Font = { size: number; weight: number; mono?: boolean }
-/** Bungkus teks ke lebar maksimum (paragraf dari \n, kata panjang dipotong per karakter). */
+/** Wrap text to a maximum width (paragraphs from \n, long words broken per character). */
 export function wrapText(text: string, maxW: number, f: Font, measure: Measure): string[] {
   const w = (s: string) => measure(s, f.size, f.weight, !!f.mono)
   const out: string[] = []
@@ -97,7 +97,7 @@ export function wrapText(text: string, maxW: number, f: Font, measure: Measure):
   }
   return out
 }
-/** Potong satu baris dengan elipsis supaya muat. */
+/** Truncate a single line with an ellipsis so it fits. */
 function ellipsis(text: string, maxW: number, f: Font, measure: Measure): string {
   if (measure(text, f.size, f.weight, !!f.mono) <= maxW) return text
   let s = text
@@ -105,9 +105,9 @@ function ellipsis(text: string, maxW: number, f: Font, measure: Measure): string
   return `${s}…`
 }
 
-const ASC = 0.969, CONTENT = 1.211 // metrik Inter (em)
+const ASC = 0.969, CONTENT = 1.211 // Inter metrics (em)
 type TextOpts = Font & { x: number; top: number; lh: number; color: string; anchor?: 'start' | 'middle' | 'end'; opacity?: number }
-/** Satu <text> per baris dengan baseline eksplisit (portabel: tidak bergantung dominant-baseline). */
+/** One <text> per line with an explicit baseline (portable: does not rely on dominant-baseline). */
 function textLines(lines: string[], o: TextOpts): string {
   const p = paint(o.color, o.opacity ?? 1)
   return lines.map((line, i) => el('text', {
@@ -118,7 +118,7 @@ function textLines(lines: string[], o: TextOpts): string {
   }, esc(line))).join('')
 }
 
-// ---------------------------------------------------------------- kepala panah
+// ---------------------------------------------------------------- arrowheads
 
 type Dir = { x: number; y: number }
 export { sideDir }
@@ -168,13 +168,13 @@ function renderCode(n: CodeNodeT, b: Box, c: Ctx): string {
   const gutterW = Math.max(20, String(lines.length).length * charW) + 8
   const textX = gutterW + 1 + 6
   const maxLines = Math.max(0, Math.floor((h - HEAD - 4) / LH) + 1)
-  // baris yang lebih panjang dari lebar kartu dibungkus seperti di editor (soft wrap); nomor baris hanya di potongan pertama
+  // lines longer than the card width are wrapped as in the editor (soft wrap); line numbers only on the first segment
   const maxCols = Math.floor((w - textX - 2) / charW)
   const rows = lines.flatMap((toks, i) => wrapTokens(toks, maxCols).map((r, k) => ({ toks: r, num: k === 0 ? i + 1 : 0 })))
   const body = rows.slice(0, maxLines).map(({ toks, num: lineNo }, i) => {
     const y = HEAD + 4 + i * LH + (LH - CONTENT * FS) / 2 + ASC * FS
     const num = lineNo ? el('text', { x: gutterW - 3, y, 'font-family': MONO, 'font-size': FS, fill: '#787c99', 'text-anchor': 'end' }, String(lineNo)) : ''
-    // token berurutan pada satu baris → <tspan> berwarna (posisi x mengikuti aliran teks)
+    // consecutive tokens on one line → colored <tspan> (x position follows the text flow)
     const spans = toks.filter((tk) => tk.text).map((tk) => el('tspan', { fill: tk.color }, esc(tk.text))).join('')
     return num + (spans ? el('text', { x: textX, y, 'font-family': MONO, 'font-size': FS, fill: CODE_FG, 'xml:space': 'preserve' }, spans) : '')
   }).join('')
@@ -185,7 +185,7 @@ function renderCode(n: CodeNodeT, b: Box, c: Ctx): string {
   const titleF: Font = { size: 11.5, weight: 400, mono: true }
   const title = ellipsis(n.data.title, Math.max(20, langX - 8 - 87), titleF, c.measure)
   const dots = ['#ff5f57', '#febc2e', '#28c840'].map((col, i) => el('circle', { cx: 17 + i * 16, cy: HEAD / 2, r: 5, fill: col })).join('')
-  // ikon </> kecil & ikon salin
+  // small </> icon & copy icon
   const icon = el('path', { d: `M70 ${HEAD / 2 - 4}L66 ${HEAD / 2}L70 ${HEAD / 2 + 4}M75 ${HEAD / 2 - 4}L79 ${HEAD / 2}L75 ${HEAD / 2 + 4}`, fill: 'none', ...stroke(n.data.color), 'stroke-width': 1.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
   const cx = w - 12 - 17
   const copy = el('rect', { x: cx + 3, y: HEAD / 2 - 3, width: 8, height: 8, rx: 1.5, fill: 'none', ...stroke('#958da1'), 'stroke-width': 1.2 })
@@ -210,7 +210,7 @@ function renderCode(n: CodeNodeT, b: Box, c: Ctx): string {
 function renderText(n: TextNodeT, b: Box, c: Ctx): string {
   const f: Font = { size: n.data.fontSize, weight: 700 }
   const lh = f.size * 1.15
-  // lebar node sedikit dilonggarkan: hasil ukur canvas tidak selalu sama persis dengan DOM
+  // node width slightly relaxed: canvas measurement does not always match the DOM exactly
   const lines = wrapText(n.data.text, b.w - 16 + 4, f, c.measure)
   return textLines(lines, { ...f, x: b.x + 8, top: b.y + 4, lh, color: n.data.color === '#64748b' ? '#94a3b8' : n.data.color })
 }
@@ -231,7 +231,7 @@ function renderImage(n: ImageNodeT, b: Box, c: Ctx): string {
   const content = href
     ? el('image', { x: b.x, y: b.y, width: b.w, height: b.h, href, 'xlink:href': href, preserveAspectRatio: 'xMidYMid slice', 'clip-path': `url(#${clip})` })
     : el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx, fill: '#1c1f2a', stroke: '#3a4152', 'stroke-dasharray': '4 3' })
-      + textLines(['Gambar tidak ditemukan'], { size: 12, weight: 400, x: b.x + b.w / 2, top: b.y + b.h / 2 - 8, lh: 16, color: '#958da1', anchor: 'middle' })
+      + textLines(['Image not found'], { size: 12, weight: 400, x: b.x + b.w / 2, top: b.y + b.h / 2 - 8, lh: 16, color: '#958da1', anchor: 'middle' })
   return el('defs', {}, el('clipPath', { id: clip }, el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx }))) + content
 }
 
@@ -262,7 +262,7 @@ function renderSwimlane(n: SwimlaneNodeT, b: Box, c: Ctx): string {
       parts.push(el('line', { x1: hx + LANE_HEAD, x2: hx + LANE_HEAD, y1: hy, y2: hy + hh, ...stroke(color, 0x55 / 255) }))
       const label = ellipsis(band.lane.label, hh - 12, f, c.measure)
       const cx = hx + LANE_HEAD / 2, cy = hy + hh / 2
-      // teks diputar −90° (dibaca dari bawah ke atas), seperti di kanvas
+      // text rotated −90° (read bottom to top), as on the canvas
       parts.push(el('g', { transform: `rotate(-90 ${r2(cx)} ${r2(cy)})` }, textLines([label], { ...f, x: cx, top: cy - 8, lh: 16, color: INK, anchor: 'middle', opacity: 0.9 })))
     } else {
       const hy = band.y1 + POOL_TITLE_H, hw = band.x2 - band.x1
@@ -272,7 +272,7 @@ function renderSwimlane(n: SwimlaneNodeT, b: Box, c: Ctx): string {
     }
   })
   const titleF: Font = { size: 13.5, weight: 600 }
-  const count = `${n.data.lanes.length} lajur`
+  const count = `${n.data.lanes.length} lanes`
   const countW = c.measure(count, 10, 400, true)
   return el('defs', {}, el('clipPath', { id: clip }, el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 12 })))
     + el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 12, ...fill(color, 0x0d / 255) })
@@ -286,7 +286,7 @@ function renderSwimlane(n: SwimlaneNodeT, b: Box, c: Ctx): string {
     + textLines([count], { size: 10, weight: 400, mono: true, x: b.x + b.w - 12, top: b.y + POOL_TITLE_H / 2 - 8, lh: 16, color: INK, opacity: 0.5, anchor: 'end' })
 }
 
-/** Ikon folder (map) atau file (lembar dengan sudut terlipat) 14×14 di (x, y). */
+/** 14×14 folder icon or file icon (sheet with a folded corner) at (x, y). */
 function treeIcon(x: number, y: number, folder: boolean, color: string): string {
   return folder
     ? el('path', { d: `M${r2(x + 1)} ${r2(y + 3)}h4l1.5 1.5H${r2(x + 13)}V${r2(y + 12)}H${r2(x + 1)}Z`, ...fill(color, 0.2), ...stroke(color), 'stroke-width': 1.3, 'stroke-linejoin': 'round' })
@@ -342,7 +342,7 @@ function renderApi(n: ApiNodeT, b: Box, c: Ctx): string {
   const code: Font = { size: 11.5, weight: 400, mono: true }
   const parts: string[] = []
   const charW = c.measure('0', code.size, 400, true)
-  /** satu baris token berwarna, dipotong ke lebar maksimum */
+  /** one line of colored tokens, truncated to the maximum width */
   const tokLine = (toks: { text: string; color: string }[], x: number, top: number, maxW: number) => {
     let room = Math.max(0, Math.floor(maxW / charW))
     const spans: string[] = []
@@ -398,7 +398,7 @@ function renderApi(n: ApiNodeT, b: Box, c: Ctx): string {
       }
     }
   }
-  // kepala: judul + baris method & URL
+  // header: title + method & URL line
   const mc = METHOD_COLOR[d.method] ?? '#64748b'
   const mF: Font = { size: 11.5, weight: 700, mono: true }
   const mw = c.measure(d.method, mF.size, mF.weight, true) + 16
@@ -423,7 +423,7 @@ function renderApi(n: ApiNodeT, b: Box, c: Ctx): string {
       + el('line', { x1: 0, x2: W, y1: API.TITLE + API.URL, y2: API.TITLE + API.URL, stroke: '#2a3142' })
       + parts.join(''))
     + el('rect', { x: 0.5, y: 0.5, width: W - 1, height: b.h - 1, rx: 11.5, fill: 'none', stroke: '#2a3142' })
-    // ikon webhook sederhana: tiga titik tersambung
+    // simple webhook icon: three connected dots
     + el('path', { d: `M${P + 7} ${API.TITLE / 2 - 4}L${P + 3} ${API.TITLE / 2 + 4}H${P + 11}Z`, fill: 'none', ...stroke(d.color), 'stroke-width': 1.4, 'stroke-linejoin': 'round' })
     + textLines([ellipsis(d.title, W - 70, titleF, c.measure)], { ...titleF, x: P + 21, top: API.TITLE / 2 - 9, lh: 18, color: INK })
     + textLines(['API'], { size: 10, weight: 400, mono: true, x: W - P, top: API.TITLE / 2 - 8, lh: 16, color: '#6b7280', anchor: 'end' })
@@ -478,7 +478,7 @@ function renderArrow(n: ArrowNodeT, b: Box): string {
   return el('g', { transform: `translate(${r2(b.x)} ${r2(b.y)})` }, el('path', { d: path, ...linePaint(style) }) + heads)
 }
 
-// ---- sequence diagram (meniru SequenceNode)
+// ---- sequence diagram (mirrors SequenceNode)
 const SEQ_LINE = '#9aa3b8', SEQ_FILL = '#171b26'
 function seqHead(p: Participant, x: number, y: number, w: number, color: string, measure: Measure, dim: boolean): string {
   const h = SEQ.HEAD_H
@@ -553,7 +553,7 @@ function renderSequence(n: SequenceNodeT, b: Box, c: Ctx): string {
     const tip = r.self ? { x: r.x2, y: r.y + 22 } : { x: r.x2, y: r.y }
     const dir = r.self ? { x: -1, y: 0 } : { x: Math.sign(r.x2 - r.x1) || 1, y: 0 }
     parts.push(arrowHead(tip, dir, SEQ_LINE, m.kind !== 'sync', 10, 5))
-    // label di atas panah (+ nomor bila autonumber)
+    // label above the arrow (+ number when autonumber)
     const label = m.label
     const tw = c.measure(label, 11, 400, true)
     const badge = d.autonumber && nums[i] !== null ? 20 : 0
@@ -587,7 +587,7 @@ function renderNode(n: AppNode, c: Ctx): string {
     case 'api': return renderApi(n, b, c)
     case 'arrow': return renderArrow(n, b)
     case 'sequence': return renderSequence(n, b, c)
-    // komentar = diskusi kerja, bukan bagian diagram → tidak ikut export (seperti komentar di Figma)
+    // comments = working discussion, not part of the diagram → not exported (like comments in Figma)
     case 'comment': return ''
   }
 }
@@ -608,7 +608,7 @@ function renderEdge(e: AppEdge, byId: Map<string, AppNode>, routes: Map<string, 
     sSide = route.sourceSide; tSide = route.targetSide
     pts.push(...route.points)
   } else {
-    // tanpa rute (mis. sebelum router selesai): sisi terdekat berdasarkan sumbu dominan
+    // no route (e.g. before the router finishes): nearest side based on the dominant axis
     const a = boxOf(s), b = boxOf(t)
     const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
     const dx = bc.x - ac.x, dy = bc.y - ac.y
@@ -628,7 +628,7 @@ function renderEdge(e: AppEdge, byId: Map<string, AppNode>, routes: Map<string, 
   let line = el('path', { d: path, ...linePaint(style) })
   const rel = e.data?.relation
   if (rel) {
-    // relasi ERD: notasi crow's foot di kedua ujung (sama dengan kanvas)
+    // ERD relation: crow's foot notation at both ends (same as the canvas)
     for (const ce of relationEnds(rel, !!e.data?.optional, start, sideDir(sSide), end, sideDir(tSide))) {
       line += el('path', { d: ce.d, fill: 'none', ...stroke(style.color), 'stroke-width': 2, 'stroke-linecap': 'round' })
       if (ce.circle) line += el('circle', { ...ce.circle, fill: BG, ...stroke(style.color), 'stroke-width': 1.8 })
@@ -638,7 +638,7 @@ function renderEdge(e: AppEdge, byId: Map<string, AppNode>, routes: Map<string, 
     if (style.arrow === 'both') line += arrowHead(start, sideDir(sSide), style.color)
   }
   const bounds: Box[] = [{ x: Math.min(...pts.map((p) => p.x)), y: Math.min(...pts.map((p) => p.y)), w: 0, h: 0 }, { x: Math.max(...pts.map((p) => p.x)), y: Math.max(...pts.map((p) => p.y)), w: 0, h: 0 }]
-  // label: kotak bulat dengan warna "ya" hijau / "tidak" merah, seperti di kanvas
+  // label: rounded box, "yes" green / "no" red, as on the canvas
   let label = ''
   const text = typeof e.label === 'string' ? e.label.trim() : ''
   if (text) {
@@ -653,9 +653,9 @@ function renderEdge(e: AppEdge, byId: Map<string, AppNode>, routes: Map<string, 
   return { line, label, bounds }
 }
 
-// ---------------------------------------------------------------- dokumen
+// ---------------------------------------------------------------- document
 
-/** Node yang diekspor: semua, atau yang terpilih + seluruh isi frame terpilih. Komentar tidak pernah ikut. */
+/** Exported nodes: all, or the selected ones + all contents of selected frames. Comments are never included. */
 export function exportedNodes(all: AppNode[], selectedOnly: boolean): AppNode[] {
   const nodes = all.filter((n) => n.type !== 'comment')
   if (!selectedOnly) return nodes
@@ -678,14 +678,14 @@ export function buildSvg(input: SvgInput): SvgOutput | null {
   const others = ordered.filter((n) => !isContainer(n))
   const edges = input.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => renderEdge(e, byId, input.routes, ctx)).filter((x): x is EdgeDraw => !!x)
 
-  // batas: node + rute panah + label panah
+  // bounds: nodes + arrow routes + arrow labels
   const boxes = [...nodes.map(boxOf), ...edges.flatMap((e) => e.bounds)]
   const pad = input.padding ?? 40
   const x1 = Math.min(...boxes.map((b) => b.x)) - pad, y1 = Math.min(...boxes.map((b) => b.y)) - pad
   const x2 = Math.max(...boxes.map((b) => b.x + b.w)) + pad, y2 = Math.max(...boxes.map((b) => b.y + b.h)) + pad
   const width = Math.ceil(x2 - x1), height = Math.ceil(y2 - y1)
 
-  // urutan lapisan seperti di kanvas: frame → garis panah → node → label panah
+  // layer order as on the canvas: frames → arrow lines → nodes → arrow labels
   const body = frames.map((n) => renderNode(n, ctx)).join('')
     + el('g', { id: 'edges' }, edges.map((e) => e.line).join(''))
     + others.map((n) => renderNode(n, ctx)).join('')

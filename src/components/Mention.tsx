@@ -12,7 +12,7 @@ export const TYPE_ICON: Record<AppNode['type'], LucideIcon> = {
   frame: Frame, swimlane: Rows3, table: Table2, tree: FolderTree, api: Webhook, comment: MessageSquare,
 }
 
-/** Pilih elemen di kanvas lalu geser kamera ke sana. */
+/** Select an element on the canvas and pan the camera to it. */
 export function useFocusNode() {
   const { fitView } = useReactFlow()
   return (id: string) => {
@@ -23,7 +23,7 @@ export function useFocusNode() {
   }
 }
 
-/** Chip `@Label` di riwayat chat: klik → pilih & tampilkan elemennya. Elemen yang sudah dihapus dicoret. */
+/** `@Label` chip in chat history: click → select & show the element. Deleted elements are struck through. */
 export function MentionChip({ mention }: { mention: Mention }) {
   const node = useDocStore((s) => s.nodes.find((n) => n.id === mention.id))
   const focus = useFocusNode()
@@ -33,7 +33,7 @@ export function MentionChip({ mention }: { mention: Mention }) {
       type="button"
       onClick={() => focus(mention.id)}
       disabled={!node}
-      title={node ? `Tampilkan ${TYPE_LABEL[node.type].toLowerCase()} "${mention.label}" di kanvas` : 'Elemen ini sudah dihapus'}
+      title={node ? `Show ${TYPE_LABEL[node.type].toLowerCase()} "${mention.label}" on the canvas` : 'This element has been deleted'}
       className="mx-[1px] inline-flex max-w-full items-center gap-1 rounded-md border border-violet/40 bg-violet/15 px-1.5 py-[1px] align-baseline font-medium leading-tight text-violet-soft transition hover:border-violet hover:bg-violet/25 disabled:cursor-default disabled:border-line disabled:bg-card disabled:text-dim disabled:line-through"
     >
       <Icon size={12} className="shrink-0 self-center" />
@@ -42,7 +42,7 @@ export function MentionChip({ mention }: { mention: Mention }) {
   )
 }
 
-/** Salin link elemen (bisa beberapa, satu per baris) — tempel di komentar untuk merujuknya. */
+/** Copy element links (possibly several, one per line) — paste into a comment to reference them. */
 export function copyElementLinks(ids: string[]) {
   const st = useDocStore.getState()
   const doc = st.currentId
@@ -50,7 +50,7 @@ export function copyElementLinks(ids: string[]) {
   const base = location.origin + location.pathname
   const text = ids.map((node) => elementLink(base, { doc, node })).join('\n')
   navigator.clipboard.writeText(text).then(
-    () => toast(ids.length > 1 ? `${ids.length} link elemen disalin — tempel di komentar` : 'Link elemen disalin — tempel di komentar', 'success'),
-    () => toast('Gagal menyalin', 'error'),
+    () => toast(ids.length > 1 ? `${ids.length} element links copied — paste into a comment` : 'Element link copied — paste into a comment', 'success'),
+    () => toast('Copy failed', 'error'),
   )
 }

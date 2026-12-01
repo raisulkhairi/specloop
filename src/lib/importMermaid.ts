@@ -14,14 +14,14 @@ export type ImportResult =
   | { ok: false; error: string }
 
 type Opts = {
-  /** pojok kiri-atas diagram baru; default: di kanan konten yang sudah ada */
+  /** top-left corner of the new diagram; default: right of the existing content */
   at?: { x: number; y: number }
 }
 
 const VALID_ID = /^[\w-]+$/
 const THICK_COLOR = '#c4b5fd'
 
-/** Ukuran shape diperbesar bila labelnya panjang supaya teks tidak terpotong. */
+/** Shape size is enlarged for long labels so the text isn't clipped. */
 function sizeFor(n: FlowNode) {
   const def = SHAPES[n.shape]
   if (['connector', 'offpage', 'merge'].includes(n.shape)) return { width: def.width, height: def.height }
@@ -29,13 +29,13 @@ function sizeFor(n: FlowNode) {
   const lines = n.label.split('\n')
   const longest = Math.max(...lines.map((s) => s.length))
   const width = Math.min(360, Math.max(def.width, Math.ceil((longest * 7.3 + 10) / (1 - l - r))))
-  // teks dibungkus bila lebar mentok
+  // text wraps when the width maxes out
   const rows = lines.reduce((s, line) => s + Math.max(1, Math.ceil((line.length * 7.3) / (width * (1 - l - r) - 10))), 0)
   const height = Math.min(220, Math.max(def.height, Math.ceil((rows * 16 + 10) / (1 - t - b))))
   return { width, height }
 }
 
-/** Titik pojok untuk diagram baru: kanan konten yang ada, sejajar atasnya. */
+/** Corner point for a new diagram: right of the existing content, aligned with its top. */
 function originFor(existing: AppNode[]) {
   if (!existing.length) return { x: 0, y: 0 }
   return {
@@ -44,11 +44,11 @@ function originFor(existing: AppNode[]) {
   }
 }
 
-/** Impor teks Mermaid (flowchart/graph atau sequenceDiagram) ke kanvas. Node baru terpilih. */
+/** Import Mermaid text (flowchart/graph or sequenceDiagram) into the canvas. New nodes are selected. */
 export function importMermaid(text: string, opts: Opts = {}): ImportResult {
   const src = stripFence(text)
   const kind = detectMermaid(src) ?? (looksLikeSql(src) ? 'sql' : null)
-  if (!kind) return { ok: false, error: 'Bukan diagram yang didukung — baris pertama harus "flowchart TD", "graph LR", "sequenceDiagram", "erDiagram", atau SQL CREATE TABLE.' }
+  if (!kind) return { ok: false, error: 'Not a supported diagram — the first line must be "flowchart TD", "graph LR", "sequenceDiagram", "erDiagram", or SQL CREATE TABLE.' }
   const st = useDocStore.getState()
   const origin = opts.at ?? originFor(st.nodes)
   const commit = (nodes: AppNode[], edges: AppEdge[]) => {
@@ -58,16 +58,16 @@ export function importMermaid(text: string, opts: Opts = {}): ImportResult {
 
   if (kind === 'er' || kind === 'sql') {
     const r: ErdParse = kind === 'er' ? parseMermaidEr(src) : parseSql(src)
-    if (!r.ok) return { ok: false, error: `Baris ${r.line}: ${r.error}` }
+    if (!r.ok) return { ok: false, error: `Line ${r.line}: ${r.error}` }
     const { nodes, edges } = buildErd(r.tables, r.relations, new Set(st.nodes.map((n) => n.id)))
-    // relasi ke tabel yang sudah ada di kanvas (dicocokkan dengan nama tabel; kolom tujuan default = PK)
+    // relations to tables already on the canvas (matched by table name; default target column = PK)
     const existing = new Map(st.nodes.filter(isTable).map((n) => [n.data.name.toLowerCase(), n]))
     const warnings = [...r.warnings]
     for (const rel of r.relations) {
       if (r.tables.some((t) => t.name === rel.to)) continue
       const parent = existing.get(rel.to.toLowerCase())
       const child = nodes.find((n) => n.data.name === rel.from)
-      if (!parent || !child) { warnings.push(`Tabel ${rel.to} (referensi ${rel.from}.${rel.fromColumn ?? ''}) tidak ditemukan`); continue }
+      if (!parent || !child) { warnings.push(`Table ${rel.to} (referenced by ${rel.from}.${rel.fromColumn ?? ''}) not found`); continue }
       const tc = (rel.toColumn ? parent.data.columns.find((c) => c.name === rel.toColumn) : parent.data.columns.find((c) => c.pk))?.id
       const sc = rel.fromColumn ? child.data.columns.find((c) => c.name === rel.fromColumn)?.id : undefined
       edges.push({
@@ -75,30 +75,30 @@ export function importMermaid(text: string, opts: Opts = {}): ImportResult {
         data: { ...RELATION_STYLE, relation: rel.card, ...(sc ? { sourceColumn: sc } : {}), ...(tc ? { targetColumn: tc } : {}), ...(rel.optional ? { optional: true } : {}) },
       })
     }
-    // FK → PK: tabel induk di kanan
+    // FK → PK: parent table on the right
     const laid = autoLayout(nodes, edges.filter((e) => nodes.some((n) => n.id === e.target)), 'LR')
     const minX = Math.min(...laid.map((n) => n.position.x)), minY = Math.min(...laid.map((n) => n.position.y))
     const placed = laid.map((n) => ({ ...n, position: { x: n.position.x - minX + origin.x, y: n.position.y - minY + origin.y } }) as AppNode)
     commit(placed, edges)
     return {
       ok: true, kind: 'er', nodeIds: placed.map((n) => n.id), renamed: {}, edges: edges.length, warnings,
-      summary: `ERD: ${r.tables.length} tabel, ${edges.length} relasi`,
+      summary: `ERD: ${r.tables.length} tables, ${edges.length} relations`,
     }
   }
 
   if (kind === 'sequence') {
     const r = parseSequence(src)
-    if (!r.ok) return { ok: false, error: `Baris ${r.line}: ${r.error}` }
+    if (!r.ok) return { ok: false, error: `Line ${r.line}: ${r.error}` }
     const n = makeNode({ kind: 'sequence', data: r.data }, origin)
     commit([n], [])
     return {
       ok: true, kind, nodeIds: [n.id], renamed: {}, edges: 0, warnings: [],
-      summary: `Sequence diagram: ${r.data.participants.length} participant, ${r.data.messages.length} langkah`,
+      summary: `Sequence diagram: ${r.data.participants.length} participants, ${r.data.messages.length} steps`,
     }
   }
 
   const r = parseMermaidFlowchart(src)
-  if (!r.ok) return { ok: false, error: `Baris ${r.line}: ${r.error}` }
+  if (!r.ok) return { ok: false, error: `Line ${r.line}: ${r.error}` }
   const { chart } = r
   const taken = new Set(st.nodes.map((n) => n.id))
   const renamed: Record<string, string> = {}
@@ -123,7 +123,7 @@ export function importMermaid(text: string, opts: Opts = {}): ImportResult {
     data: { ...DEFAULT_EDGE_STYLE, dashed: e.dashed, arrow: e.arrow, ...(e.thick ? { color: THICK_COLOR } : {}) },
   }))
 
-  // layout hanya untuk diagram baru, lalu geser ke titik tujuan
+  // lay out only the new diagram, then shift it to the target point
   const laid = autoLayout([...frames, ...shapes], edges, chart.direction)
   const minX = Math.min(...laid.map((n) => n.position.x)), minY = Math.min(...laid.map((n) => n.position.y))
   const titleH = chart.title ? 70 : 0
@@ -133,6 +133,6 @@ export function importMermaid(text: string, opts: Opts = {}): ImportResult {
   commit(placed, edges)
   return {
     ok: true, kind: 'flowchart', nodeIds: placed.map((n) => n.id), renamed, edges: edges.length, warnings: chart.warnings,
-    summary: `Flowchart: ${chart.nodes.length} node, ${edges.length} panah${chart.groups.length ? `, ${chart.groups.length} grup` : ''}`,
+    summary: `Flowchart: ${chart.nodes.length} nodes, ${edges.length} arrows${chart.groups.length ? `, ${chart.groups.length} groups` : ''}`,
   }
 }

@@ -11,31 +11,31 @@ export type ShapeData = { shape: ShapeKind; label: string; color: string }
 export type CodeData = { title: string; code: string; language: Lang; color: string }
 export type TextData = { text: string; color: string; fontSize: number }
 export type StickyData = { text: string; color: string }
-/** Satu pesan di thread komentar; `editedAt` = waktu terakhir diedit (hanya pesan user yang bisa diedit/dihapus). */
+/** One message in a comment thread; `editedAt` = last edit time (only user messages can be edited/deleted). */
 export type CommentMsg = { id: string; text: string; at: number; editedAt?: number }
-/** Komentar: thread diskusi, opsional menempel ke node `target` (garis penunjuk ke node itu). */
+/** Comment: discussion thread, optionally attached to node `target` (pointer line to that node). */
 export type CommentData = { target?: string; resolved: boolean; thread: CommentMsg[] }
 export type ImageData = { imageId: string; name: string; radius: number }
-/** Frame/grup: kotak berjudul; `members` = id node anggota langsung (boleh frame lain → bersarang). */
+/** Frame/group: titled box; `members` = ids of direct member nodes (may be other frames → nested). */
 export type FrameData = { title: string; color: string; members: string[] }
-/** Swimlane (pool): lajur berurutan; `size` = tebal lajur (lajur terakhir mengisi sisa), `members` = node di lajur itu. */
+/** Swimlane (pool): ordered lanes; `size` = lane thickness (the last lane fills the rest), `members` = nodes in that lane. */
 export type Lane = { id: string; label: string; size: number; members: string[] }
-/** Struktur folder: pohon folder/file dari teks berindentasi (lihat lib/fileTree). */
+/** Folder structure: folder/file tree from indented text (see lib/fileTree). */
 export type TreeData = { title: string; source: string; color: string }
-/** API contract: satu endpoint HTTP. `headers`/`query` = baris "Key: value  # catatan"; body = teks (biasanya JSON). */
+/** API contract: one HTTP endpoint. `headers`/`query` = lines "Key: value  # note"; body = text (usually JSON). */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'
 export type ApiResponse = { id: string; status: number; description: string; body: string }
 export type ApiData = { title: string; method: HttpMethod; url: string; description: string; headers: string; query: string; body: string; responses: ApiResponse[]; color: string }
 export type SwimlaneData = { title: string; color: string; orientation: 'horizontal' | 'vertical'; lanes: Lane[] }
 
-/** Gaya garis/panah — dipakai edge (edge.data) dan node panah bebas. */
+/** Line/arrow style — used by edges (edge.data) and free arrow nodes. */
 export type LineKind = 'step' | 'straight' | 'curve'
 export type ArrowHead = 'end' | 'both' | 'none'
 export type EdgeStyle = { line: LineKind; dashed: boolean; arrow: ArrowHead; color: string; animated: boolean }
 export const DEFAULT_EDGE_STYLE: EdgeStyle = { line: 'step', dashed: false, arrow: 'end', color: '#8b93a7', animated: false }
 export const edgeStyleOf = (data: unknown): EdgeStyle => ({ ...DEFAULT_EDGE_STYLE, ...((data as Partial<EdgeStyle>) ?? {}) })
 
-/** Panah bebas: titik ujung relatif terhadap posisi node. */
+/** Free arrow: endpoints relative to the node position. */
 export type ArrowData = EdgeStyle & { x1: number; y1: number; x2: number; y2: number }
 
 export type ShapeNodeT = Node<ShapeData, 'shape'>
@@ -52,11 +52,11 @@ export type TreeNodeT = Node<TreeData, 'tree'>
 export type ApiNodeT = Node<ApiData, 'api'>
 export type CommentNodeT = Node<CommentData, 'comment'>
 export type AppNode = ShapeNodeT | CodeNodeT | TextNodeT | StickyNodeT | ImageNodeT | ArrowNodeT | SequenceNodeT | FrameNodeT | SwimlaneNodeT | TableNodeT | TreeNodeT | ApiNodeT | CommentNodeT
-/** Relasi ERD pada edge: kardinalitas + (opsional) kolom yang dihubungkan (FK → PK). */
+/** ERD relation on an edge: cardinality + (optional) connected columns (FK → PK). */
 export type RelationData = { relation?: Cardinality; sourceColumn?: string; targetColumn?: string; optional?: boolean }
-/** Panah yang menempel ke satu response API contract (id response); ujungnya di baris status response itu. */
+/** Arrow attached to one API contract response (response id); its end sits on that response's status row. */
 export type ResponsePortData = { sourceResponse?: string; targetResponse?: string }
-/** Titik belok garis siku yang digeser manual oleh user (koordinat kanvas, tanpa titik ujung). */
+/** Bend points of an elbow line dragged manually by the user (canvas coordinates, excluding endpoints). */
 export type RouteData = { waypoints?: { x: number; y: number }[] }
 export type AppEdge = Edge<Partial<EdgeStyle> & RelationData & ResponsePortData & RouteData>
 

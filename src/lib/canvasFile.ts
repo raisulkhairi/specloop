@@ -1,12 +1,12 @@
 /**
- * Format file kanvas `*.canvas.json` di `.specsight/`.
+ * Canvas file format `*.canvas.json` in `.specsight/`.
  *
- * - `normalizeCanvas`: file longgar tulisan Claude/developer → node & edge lengkap untuk editor. Field yang
- *   dikosongkan diisi default yang sama dengan `makeNode`; tinggi node yang mengikuti isi dihitung ulang.
- * - `serializeCanvas`: state editor → teks file yang ringkas. Field bernilai default tidak ditulis, sehingga
- *   file minimal tidak membengkak setelah satu node digeser.
+ * - `normalizeCanvas`: loose file written by Claude/developer → complete nodes & edges for the editor. Fields
+ *   left empty get the same defaults as `makeNode`; heights of content-sized nodes are recomputed.
+ * - `serializeCanvas`: editor state → compact file text. Fields with default values are not written, so
+ *   a minimal file doesn't bloat after a single node is moved.
  *
- * Keduanya murni. Id yang dibuat otomatis deterministik supaya file yang sama selalu menghasilkan state yang sama.
+ * Both are pure. Auto-generated ids are deterministic so the same file always produces the same state.
  */
 import type { AppEdge, AppNode, ApiResponse, Lane } from '../types'
 import { DEFAULT_EDGE_STYLE } from '../types'
@@ -16,7 +16,7 @@ import { tableSize } from '../../shared/erd'
 import { CODE_SIZE, FRAME_SIZE, LANE_SIZE, makeNode, POOL_TITLE_H, SHAPE_SIZE } from './nodeFactory'
 import { initialCodeWidth } from './codeSize'
 import { treeSize } from './fileTree'
-import { apiSize, statusText } from './apiContract'
+import { apiSize, responseFromHandle, statusText } from './apiContract'
 import { pruneRefs } from './integrity'
 
 export type CanvasFile = { specsight: 1; name: string; nodes: unknown[]; edges: unknown[] }
@@ -28,7 +28,7 @@ type Raw = Record<string, unknown>
 
 export const CONTENT_SIZED: ReadonlySet<NodeType> = new Set<NodeType>(['table', 'api', 'tree', 'sequence'])
 const NODE_TYPES: ReadonlySet<string> = new Set<NodeType>(['shape', 'code', 'text', 'sticky', 'image', 'arrow', 'sequence', 'frame', 'table', 'tree', 'api', 'swimlane', 'comment'])
-/** key data yang selalu ditulis: penentu default lain, atau isi utama node (label) */
+/** data keys that are always written: determine other defaults, or are the node's main content (label) */
 const IDENTITY: Partial<Record<NodeType, string[]>> = { shape: ['shape', 'label'], swimlane: ['orientation'], image: ['imageId'] }
 const ORIGIN = { x: 0, y: 0 }
 
@@ -48,7 +48,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
 
 // ---------------------------------------------------------------- default
 
-/** Node default untuk type ini; hanya key identitas dari `data` yang dipakai. */
+/** Default node for this type; only identity keys from `data` are used. */
 function baseNode(type: NodeType, data: Raw, id: string): AppNode {
   switch (type) {
     case 'shape': {
@@ -63,14 +63,14 @@ function baseNode(type: NodeType, data: Raw, id: string): AppNode {
   }
 }
 
-/** Id kolom/lajur/response yang hilang → deterministik. */
+/** Missing column/lane/response ids → deterministic. */
 function fixIds(n: AppNode): AppNode {
   if (n.type === 'table') return { ...n, data: { ...n.data, columns: n.data.columns.map((c) => ({ ...c, id: `c_${c.name}` })) } }
   if (n.type === 'swimlane') return { ...n, data: { ...n.data, lanes: n.data.lanes.map((l, i) => ({ ...l, id: `${n.id}_l${i + 1}` })) } }
   return n
 }
 
-/** Ukuran default node dari datanya (`width` = lebar yang sudah ditentukan, untuk node yang tingginya mengikuti lebar). */
+/** Default node size from its data (`width` = width already set, for nodes whose height follows width). */
 function defaultSize(n: AppNode, width?: number): { width?: number; height?: number } {
   switch (n.type) {
     case 'shape': return SHAPE_SIZE[n.data.shape]
@@ -91,22 +91,22 @@ function defaultSize(n: AppNode, width?: number): { width?: number; height?: num
   }
 }
 
-/** Data default node ini (untuk menentukan key yang tidak perlu ditulis). */
+/** This node's default data (to determine which keys need not be written). */
 const defaultData = (n: AppNode): Raw => baseNode(n.type, n.data as Raw, n.id).data as Raw
 
-// ---------------------------------------------------------------- normalisasi
+// ---------------------------------------------------------------- normalization
 
 function mergeData(type: NodeType, base: Raw, raw: Raw, id: string, warn: (m: string) => void): Raw {
   const data: Raw = { ...base, ...raw }
   switch (type) {
     case 'shape':
-      if (raw.shape !== undefined && raw.shape !== base.shape) warn(`Node "${id}": shape "${String(raw.shape)}" tidak dikenal, dipakai "process".`)
+      if (raw.shape !== undefined && raw.shape !== base.shape) warn(`Node "${id}": shape "${String(raw.shape)}" is unknown, using "process".`)
       data.shape = base.shape
       break
     case 'table':
       if (Array.isArray(raw.columns)) {
         data.columns = raw.columns.filter(isObj).map((c, j) => {
-          const name = str(c.name) ?? `kolom_${j + 1}`
+          const name = str(c.name) ?? `column_${j + 1}`
           return { ...c, id: str(c.id) ?? `c_${name}`, name, type: str(c.type) ?? '' }
         })
       }
@@ -116,7 +116,7 @@ function mergeData(type: NodeType, base: Raw, raw: Raw, id: string, warn: (m: st
         const size = LANE_SIZE[data.orientation === 'vertical' ? 'vertical' : 'horizontal']
         data.lanes = raw.lanes.map((l, j): Lane => {
           const o: Raw = isObj(l) ? l : { label: String(l) }
-          return { id: str(o.id) ?? `${id}_l${j + 1}`, label: str(o.label) ?? `Lajur ${j + 1}`, size: num(o.size) ?? size, members: Array.isArray(o.members) ? o.members.filter((m): m is string => typeof m === 'string') : [] }
+          return { id: str(o.id) ?? `${id}_l${j + 1}`, label: str(o.label) ?? `Lane ${j + 1}`, size: num(o.size) ?? size, members: Array.isArray(o.members) ? o.members.filter((m): m is string => typeof m === 'string') : [] }
         })
       }
       break
@@ -141,7 +141,7 @@ function mergeData(type: NodeType, base: Raw, raw: Raw, id: string, warn: (m: st
       if (source !== undefined) {
         const r = parseSequence(source, { color: str(raw.color) ?? DEFAULT_SEQ_COLOR })
         if (r.ok) Object.assign(data, r.data as unknown as Raw, str(raw.title) ? { title: raw.title } : {})
-        else { warn(`Node "${id}": sumber sequence tidak valid (baris ${r.line}: ${r.error}), dipakai contoh bawaan.`); Object.assign(data, base) }
+        else { warn(`Node "${id}": invalid sequence source (line ${r.line}: ${r.error}), using the built-in example.`); Object.assign(data, base) }
       }
       break
     }
@@ -150,12 +150,12 @@ function mergeData(type: NodeType, base: Raw, raw: Raw, id: string, warn: (m: st
 }
 
 function normalizeNode(raw: unknown, index: number, seen: Set<string>, warn: (m: string) => void): { node: AppNode; placed: boolean } | null {
-  if (!isObj(raw)) { warn(`Node ke-${index + 1} bukan objek, dibuang.`); return null }
+  if (!isObj(raw)) { warn(`Node #${index + 1} is not an object, dropped.`); return null }
   const id = str(raw.id)?.trim() || `n${index + 1}`
-  if (!str(raw.id)?.trim()) warn(`Node ke-${index + 1} tanpa id, diberi id "${id}".`)
-  if (seen.has(id)) { warn(`Node "${id}" duplikat, yang berikutnya dibuang.`); return null }
+  if (!str(raw.id)?.trim()) warn(`Node #${index + 1} has no id, assigned id "${id}".`)
+  if (seen.has(id)) { warn(`Node "${id}" is a duplicate, later ones dropped.`); return null }
   const type = str(raw.type)
-  if (!type || !NODE_TYPES.has(type)) { warn(`Node "${id}": type "${String(raw.type)}" tidak dikenal, dibuang.`); return null }
+  if (!type || !NODE_TYPES.has(type)) { warn(`Node "${id}": type "${String(raw.type)}" is unknown, dropped.`); return null }
   seen.add(id)
   const t = type as NodeType
   const rawData = isObj(raw.data) ? raw.data : {}
@@ -172,16 +172,16 @@ function normalizeNode(raw: unknown, index: number, seen: Set<string>, warn: (m:
 }
 
 function normalizeEdge(raw: unknown, index: number, ids: Set<string>, used: Set<string>, warn: (m: string) => void): AppEdge | null {
-  if (!isObj(raw)) { warn(`Edge ke-${index + 1} bukan objek, dibuang.`); return null }
+  if (!isObj(raw)) { warn(`Edge #${index + 1} is not an object, dropped.`); return null }
   const source = str(raw.source), target = str(raw.target)
-  const label = str(raw.id) ?? `ke-${index + 1}`
+  const label = str(raw.id) ?? `#${index + 1}`
   if (!source || !target || !ids.has(source) || !ids.has(target)) {
-    warn(`Edge "${label}": ujung "${source ?? '?'}" → "${target ?? '?'}" tidak ada, dibuang.`)
+    warn(`Edge "${label}": endpoint "${source ?? '?'}" → "${target ?? '?'}" does not exist, dropped.`)
     return null
   }
   let id = str(raw.id)
   if (!id || used.has(id)) {
-    if (id) warn(`Edge "${id}" duplikat, diberi id baru.`)
+    if (id) warn(`Edge "${id}" is a duplicate, assigned a new id.`)
     const stem = `e_${source}_${target}`
     id = stem
     for (let k = 2; used.has(id); k++) id = `${stem}_${k}`
@@ -192,13 +192,18 @@ function normalizeEdge(raw: unknown, index: number, ids: Set<string>, used: Set<
   if (str(raw.targetHandle)) e.targetHandle = raw.targetHandle as string
   if (str(raw.label) !== undefined) e.label = raw.label as string
   if (isObj(raw.data)) e.data = raw.data as AppEdge['data']
+  // hand-written files only need the `res:<id>:l|r` handle; the arrow router reads sourceResponse/targetResponse
+  const sr = responseFromHandle(e.sourceHandle), tr = responseFromHandle(e.targetHandle)
+  if ((sr && !e.data?.sourceResponse) || (tr && !e.data?.targetResponse)) {
+    e.data = { ...e.data, ...(sr && !e.data?.sourceResponse ? { sourceResponse: sr } : {}), ...(tr && !e.data?.targetResponse ? { targetResponse: tr } : {}) }
+  }
   return e
 }
 
 export function normalizeCanvas(raw: unknown, fallbackName: string): NormalizedCanvas {
   const warnings: string[] = []
   const warn = (m: string) => { warnings.push(m) }
-  if (!isObj(raw)) return { name: fallbackName, nodes: [], edges: [], warnings: ['Isi file bukan objek kanvas ({ "nodes": [...], "edges": [...] }).'], needsLayout: [] }
+  if (!isObj(raw)) return { name: fallbackName, nodes: [], edges: [], warnings: ['File content is not a canvas object ({ "nodes": [...], "edges": [...] }).'], needsLayout: [] }
   const seen = new Set<string>()
   const needsLayout: string[] = []
   const nodes: AppNode[] = []
@@ -214,7 +219,7 @@ export function normalizeCanvas(raw: unknown, fallbackName: string): NormalizedC
   return { name: str(raw.name)?.trim() || fallbackName, nodes: pruned.nodes, edges: pruned.edges, warnings, needsLayout }
 }
 
-// ---------------------------------------------------------------- serialisasi
+// ---------------------------------------------------------------- serialization
 
 function sparseData(n: AppNode): Raw {
   const def = defaultData(n)
@@ -231,7 +236,7 @@ function serializeNode(n: AppNode): Raw {
   const out: Raw = { id: n.id, type: n.type, position: { x: Math.round(n.position.x), y: Math.round(n.position.y) } }
   const def = defaultSize(n)
   if (n.width !== undefined && n.width !== def.width) out.width = Math.round(n.width)
-  // lebar yang disimpan bisa mengubah tinggi default (teks dibungkus)
+  // a stored width can change the default height (text wraps)
   const defH = defaultSize(n, n.width).height
   if (!CONTENT_SIZED.has(n.type) && n.height !== undefined && n.height !== defH) out.height = Math.round(n.height)
   const data = sparseData(n)
@@ -262,7 +267,7 @@ export function serializeCanvas(c: Canvas): string {
 
 // ---------------------------------------------------------------- parse
 
-/** Offset karakter pertama yang membuat JSON tidak valid (pesan JSON.parse tidak selalu menyebut posisi). */
+/** Offset of the first character that makes the JSON invalid (JSON.parse messages don't always give a position). */
 function jsonErrorOffset(t: string): number {
   let i = 0
   const fail = (): never => { throw i }

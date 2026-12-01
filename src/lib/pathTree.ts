@@ -1,14 +1,14 @@
-/** Operasi path untuk Explorer (pohon file `.specsight/` dari server). Murni. */
+/** Path operations for the Explorer (the `.specsight/` file tree from the server). Pure. */
 import { CANVAS_EXT, DOC_EXT, kindOf, type FileKind, type TreeEntry } from '../../shared/fileApi'
 
 export const parentOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 export const joinPath = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
 const extOf = (kind: FileKind) => (kind === 'canvas' ? CANVAS_EXT : kind === 'doc' ? DOC_EXT : '')
 
-/** Isi langsung sebuah folder (`''` = root), urutan sama dengan pohon dari server. */
+/** Direct children of a folder (`''` = root), in the same order as the server tree. */
 export const childrenOf = (tree: TreeEntry[], dir: string) => tree.filter((e) => parentOf(e.path) === dir)
 
-/** Path baru di `dir` yang belum dipakai: `Nama`, `Nama 2`, `Nama 3`, … */
+/** A new, unused path in `dir`: `Name`, `Name 2`, `Name 3`, … */
 export function uniqueChildPath(tree: TreeEntry[], dir: string, base: string, kind: FileKind): string {
   const taken = new Set(tree.map((e) => e.path.toLowerCase()))
   for (let i = 1; ; i++) {
@@ -17,19 +17,19 @@ export function uniqueChildPath(tree: TreeEntry[], dir: string, base: string, ki
   }
 }
 
-/** Ganti nama item: folder dan ekstensi tetap. */
+/** Rename an item: folder and extension stay the same. */
 export function renamedPath(path: string, name: string): string {
   const kind = kindOf(path)
   return joinPath(parentOf(path), name + (kind ? extOf(kind) : ''))
 }
 
-/** Nama file/folder yang boleh dipakai (tanpa `/`, `\`, dan tidak berawalan titik); null bila tidak valid. */
+/** An allowed file/folder name (no `/` or `\`, and not starting with a dot); null if invalid. */
 export function validName(raw: string): string | null {
   const v = raw.trim()
   return v && !/[\\/]/.test(v) && !v.startsWith('.') ? v : null
 }
 
-/** File (kanvas/Doc) yang terakhir diubah. */
+/** The most recently modified file (canvas/Doc). */
 export function latestFile(tree: TreeEntry[]): string | null {
   const files = tree.filter((e) => e.kind !== 'folder')
   return files.length ? files.reduce((a, b) => (b.mtime > a.mtime ? b : a)).path : null

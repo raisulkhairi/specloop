@@ -2,7 +2,7 @@ import { SHAPES, type ShapeKind } from '../../shared/shapeKinds'
 
 type Props = { kind: ShapeKind; color: string; width: number; height: number; selected?: boolean; className?: string; strokeWidth?: number }
 
-/** Gambar shape flowchart sebagai SVG berukuran piksel (dipakai node, preview sidebar & thumbnail). */
+/** Draw a flowchart shape as a pixel-sized SVG (used by nodes, sidebar previews & thumbnails). */
 export function ShapeSvg({ kind, color, width, height, selected, className, strokeWidth = 2 }: Props) {
   const def = SHAPES[kind] ?? SHAPES.process
   const w = Math.max(width, 8), h = Math.max(height, 8)

@@ -1,6 +1,6 @@
 /**
- * Align & distribute — logika murni. Frame membawa isinya; node yang induk frame-nya ikut dipilih
- * bergerak bersama induknya (tidak disejajarkan sendiri).
+ * Align & distribute — pure logic. Frames carry their contents; nodes whose parent frame is also selected
+ * move with their parent (they are not aligned on their own).
  */
 import type { AppNode } from '../types'
 import { nodeSize } from './nodeFactory'
@@ -13,7 +13,7 @@ export const minFor = (op: ArrangeOp) => (isDistribute(op) ? 3 : 2)
 
 type Box = { id: string; x: number; y: number; w: number; h: number }
 
-/** Node yang benar-benar diatur: terpilih dan tidak punya leluhur yang juga terpilih. */
+/** Nodes actually arranged: selected and with no ancestor that is also selected. */
 export function arrangeTargets(nodes: AppNode[], ids: Iterable<string>): AppNode[] {
   const want = new Set(ids)
   const parents = parentMap(nodes)
@@ -26,14 +26,14 @@ export function arrangeTargets(nodes: AppNode[], ids: Iterable<string>): AppNode
   return nodes.filter((n) => want.has(n.id) && !hasSelectedAncestor(n.id))
 }
 
-/** Posisi baru (pojok kiri-atas) untuk tiap kotak. */
+/** New position (top-left corner) for each box. */
 function targets(boxes: Box[], op: ArrangeOp): Map<string, { x: number; y: number }> {
   const out = new Map<string, { x: number; y: number }>()
   const x1 = Math.min(...boxes.map((b) => b.x)), x2 = Math.max(...boxes.map((b) => b.x + b.w))
   const y1 = Math.min(...boxes.map((b) => b.y)), y2 = Math.max(...boxes.map((b) => b.y + b.h))
   if (isDistribute(op)) {
     const h = op === 'distribute-h'
-    // urut berdasarkan titik tengah; kotak pertama & terakhir tetap, celah antar tepi disamakan
+    // sort by center point; the first & last boxes stay put, the gaps between edges are equalized
     const sorted = [...boxes].sort((a, b) => (h ? a.x + a.w / 2 - (b.x + b.w / 2) : a.y + a.h / 2 - (b.y + b.h / 2)))
     const first = sorted[0], last = sorted[sorted.length - 1]
     const start = h ? first.x : first.y
@@ -55,7 +55,7 @@ function targets(boxes: Box[], op: ArrangeOp): Map<string, { x: number; y: numbe
   return out
 }
 
-/** Terapkan align/distribute pada node `ids`. Mengembalikan array yang sama bila tidak ada perubahan. */
+/** Apply align/distribute to nodes `ids`. Returns the same array when nothing changes. */
 export function arrange(nodes: AppNode[], ids: Iterable<string>, op: ArrangeOp): AppNode[] {
   const sel = arrangeTargets(nodes, ids)
   if (sel.length < minFor(op)) return nodes
@@ -75,6 +75,6 @@ export function arrange(nodes: AppNode[], ids: Iterable<string>, op: ArrangeOp):
     const d = delta.get(n.id)
     return d ? ({ ...n, position: { x: n.position.x + d.dx, y: n.position.y + d.dy } } as AppNode) : n
   })
-  // node yang bergeser keluar/masuk frame mengikuti posisinya, sama seperti saat di-drag
+  // nodes moved into/out of a frame follow their position, just like when dragged
   return reassignDropped(moved, sel.map((n) => n.id))
 }

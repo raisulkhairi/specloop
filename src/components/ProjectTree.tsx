@@ -17,50 +17,50 @@ const INDENT = 14
 
 const fail = (err: unknown) => toast((err as Error).message, 'error')
 
-/** Buat file kanvas/Doc kosong (atau folder) di `dir`; mengembalikan path-nya. */
+/** Create an empty canvas/Doc file (or folder) in `dir`; returns its path. */
 export async function createFile(kind: 'canvas' | 'doc' | 'folder', dir: string): Promise<string | null> {
   const files = useFiles.getState()
-  const base = kind === 'canvas' ? 'Editor baru' : kind === 'doc' ? 'Doc baru' : 'Folder baru'
+  const base = kind === 'canvas' ? 'New editor' : kind === 'doc' ? 'New doc' : 'New folder'
   const path = uniqueChildPath(files.tree, dir, base, kind)
   try {
     if (kind === 'folder') await makeFolder(path)
     else {
       const r = await writeFile(path, kind === 'canvas' ? serializeCanvas({ name: base, nodes: [], edges: [] }) : '', null)
-      if (!r.ok) { toast(`"${path}" sudah ada`, 'error'); return null }
+      if (!r.ok) { toast(`"${path}" already exists`, 'error'); return null }
     }
   } catch (err) { fail(err); return null }
   await files.refreshTree()
   return path
 }
 
-/** Rename/pindah lewat server; referensi di file lain ikut diperbarui. */
+/** Rename/move via the server; references in other files are updated too. */
 export async function moveItem(from: string, to: string): Promise<boolean> {
   if (from === to) return false
   await flushAll()
   await useDocStore.getState().saveCurrent()
   try {
     const { rewritten } = await movePath(from, to)
-    if (rewritten.length) toast(`${rewritten.length} file lain diperbarui`, 'success')
+    if (rewritten.length) toast(`${rewritten.length} other file(s) updated`, 'success')
     await useFiles.getState().refreshTree()
     return true
   } catch (err) { fail(err); return false }
 }
 
 /**
- * Explorer project (gaya VS Code): pohon folder `.specsight/` berisi file Editor (kanvas) & Doc.
- * Klik file untuk membukanya; klik kanan / ⋯ untuk menambah, mengganti nama, menghapus; drag untuk memindahkan.
+ * Project explorer (VS Code style): the `.specsight/` folder tree holding Editor (canvas) & Doc files.
+ * Click a file to open it; right-click / ⋯ to add, rename, delete; drag to move.
  */
 export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: string | null; onOpen: (path: string) => void; onCollapse: () => void }) {
   const tree = useFiles((s) => s.tree)
   const project = useFiles((s) => s.info?.project ?? 'Project')
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
-  /** folder yang dipilih: path, `''` = root (klik area kosong), `undefined` = ikut folder file aktif */
+  /** selected folder: path, `''` = root (click on empty area), `undefined` = follow the active file's folder */
   const [selectedFolder, setSelectedFolder] = useState<string | undefined>(undefined)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
   const [rootOver, setRootOver] = useState(false)
 
-  // buka otomatis folder induk file yang aktif (sekali per perubahan file aktif; user tetap bisa menutupnya)
+  // auto-expand the active file's parent folders (once per active-file change; the user can still collapse them)
   const activeFolder = activePath ? parentOf(activePath) : ''
   const [revealed, setRevealed] = useState<string | null>(null)
   if (activeFolder !== revealed) {
@@ -81,7 +81,7 @@ export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: st
 
   const byPath = new Map(tree.map((e) => [e.path, e]))
   const isFolder = (p: string) => byPath.get(p)?.kind === 'folder'
-  /** folder tujuan tombol "+" di header: folder yang dipilih, folder file aktif, atau root */
+  /** target folder for the header "+" buttons: the selected folder, the active file's folder, or root */
   const target = selectedFolder !== undefined && (selectedFolder === '' || isFolder(selectedFolder)) ? selectedFolder : isFolder(activeFolder) ? activeFolder : ''
   const expand = (dir: string) => { if (dir) setCollapsed((c) => { const n = new Set(c); n.delete(dir); return n }) }
 
@@ -97,11 +97,11 @@ export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: st
   const remove = async (e: TreeEntry) => {
     const inside = e.kind === 'folder' ? tree.filter((x) => x.path.startsWith(e.path + '/')).length : 0
     const ok = await confirmDialog({
-      title: e.kind === 'folder' ? `Hapus folder "${e.name}"?` : `Hapus "${e.name}"?`,
+      title: e.kind === 'folder' ? `Delete folder "${e.name}"?` : `Delete "${e.name}"?`,
       message: e.kind === 'folder'
-        ? inside ? 'Semua subfolder dan file di dalamnya ikut terhapus dari disk.' : 'Folder kosong ini akan dihapus dari disk.'
-        : `${e.kind === 'doc' ? 'Doc' : 'Editor'} ini akan dihapus dari disk.`,
-      confirmLabel: 'Hapus', danger: true,
+        ? inside ? 'All subfolders and files inside it will also be deleted from disk.' : 'This empty folder will be deleted from disk.'
+        : `This ${e.kind === 'doc' ? 'Doc' : 'Editor'} will be deleted from disk.`,
+      confirmLabel: 'Delete', danger: true,
     })
     if (!ok) return
     try {
@@ -117,13 +117,13 @@ export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: st
     const name = validName(value)
     const cur = byPath.get(path)
     if (!cur || value.trim() === cur.name) return
-    if (!name) { toast('Nama tidak boleh kosong, berisi "/", atau berawalan titik', 'error'); return }
+    if (!name) { toast('Name cannot be empty, contain "/", or start with a dot', 'error'); return }
     await moveItem(path, renamedPath(path, name))
   }
 
   const move = async (from: string, toDir: string) => {
     if (parentOf(from) === toDir) return
-    if (toDir === from || toDir.startsWith(from + '/')) { toast('Folder tidak bisa dipindah ke dalam dirinya sendiri', 'error'); return }
+    if (toDir === from || toDir.startsWith(from + '/')) { toast('A folder cannot be moved into itself', 'error'); return }
     if (await moveItem(from, joinPath(toDir, from.slice(from.lastIndexOf('/') + 1)))) expand(toDir)
   }
 
@@ -162,16 +162,16 @@ export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: st
 
   const menuEntry = menu ? byPath.get(menu.path) : undefined
   const menuFolder = menuEntry?.kind === 'folder' ? menuEntry.path : null
-  const where = target ? ` di "${byPath.get(target)?.name ?? target}"` : ''
+  const where = target ? ` in "${byPath.get(target)?.name ?? target}"` : ''
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-panel" aria-label="Explorer project">
+    <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-panel" aria-label="Project explorer">
       <div className="flex h-14 shrink-0 items-center gap-1 border-b border-line pl-3 pr-1.5">
-        <span title="Folder .specsight/ di project ini" className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold">{project}</span>
-        <IconBtn title={`Folder baru${where}`} onClick={() => void add('folder', target)}><FolderPlus size={15} /></IconBtn>
-        <IconBtn title={`Editor baru${where}`} onClick={() => void add('canvas', target)}><PenTool size={14} /></IconBtn>
-        <IconBtn title={`Doc baru${where}`} onClick={() => void add('doc', target)}><FilePlus2 size={15} /></IconBtn>
-        <IconBtn title="Sembunyikan explorer" onClick={onCollapse}><PanelLeftClose size={15} /></IconBtn>
+        <span title="The .specsight/ folder in this project" className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold">{project}</span>
+        <IconBtn title={`New folder${where}`} onClick={() => void add('folder', target)}><FolderPlus size={15} /></IconBtn>
+        <IconBtn title={`New editor${where}`} onClick={() => void add('canvas', target)}><PenTool size={14} /></IconBtn>
+        <IconBtn title={`New doc${where}`} onClick={() => void add('doc', target)}><FilePlus2 size={15} /></IconBtn>
+        <IconBtn title="Hide explorer" onClick={onCollapse}><PanelLeftClose size={15} /></IconBtn>
       </div>
 
       <div
@@ -184,8 +184,8 @@ export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: st
       >
         {tree.length === 0 ? (
           <div className="px-4 py-6 text-center text-[13px] text-muted">
-            Folder .specsight/ masih kosong.
-            <button onClick={() => void add('folder', '')} className="mx-auto mt-3 flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-ink hover:bg-card"><FolderPlus size={14} /> Folder baru</button>
+            The .specsight/ folder is still empty.
+            <button onClick={() => void add('folder', '')} className="mx-auto mt-3 flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-ink hover:bg-card"><FolderPlus size={14} /> New folder</button>
           </div>
         ) : renderLevel('', 0)}
       </div>
@@ -201,14 +201,14 @@ export function ProjectTree({ activePath, onOpen, onCollapse }: { activePath: st
         >
           {menuFolder !== null && (
             <>
-              <MenuItem icon={<FolderPlus size={14} />} onClick={() => { setMenu(null); void add('folder', menuFolder) }}>Subfolder baru</MenuItem>
-              <MenuItem icon={<PenTool size={13} />} onClick={() => { setMenu(null); void add('canvas', menuFolder) }}>Editor baru</MenuItem>
-              <MenuItem icon={<FilePlus2 size={14} />} onClick={() => { setMenu(null); void add('doc', menuFolder) }}>Doc baru</MenuItem>
+              <MenuItem icon={<FolderPlus size={14} />} onClick={() => { setMenu(null); void add('folder', menuFolder) }}>New subfolder</MenuItem>
+              <MenuItem icon={<PenTool size={13} />} onClick={() => { setMenu(null); void add('canvas', menuFolder) }}>New editor</MenuItem>
+              <MenuItem icon={<FilePlus2 size={14} />} onClick={() => { setMenu(null); void add('doc', menuFolder) }}>New doc</MenuItem>
               <div className="my-1 h-px bg-line" />
             </>
           )}
-          <MenuItem icon={<Pencil size={13} />} onClick={() => { setRenaming(menu.path); setMenu(null) }}>Ganti nama</MenuItem>
-          <MenuItem icon={<Trash2 size={13} />} danger onClick={() => { setMenu(null); void remove(menuEntry) }}>Hapus</MenuItem>
+          <MenuItem icon={<Pencil size={13} />} onClick={() => { setRenaming(menu.path); setMenu(null) }}>Rename</MenuItem>
+          <MenuItem icon={<Trash2 size={13} />} danger onClick={() => { setMenu(null); void remove(menuEntry) }}>Delete</MenuItem>
         </div>
       )}
     </aside>
@@ -243,10 +243,10 @@ function FolderRow({ entry: folder, depth, open, selected, renaming, onToggle, o
         {renaming
           ? <RenameInput value={folder.name} onCommit={onRename} onCancel={onCancelRename} />
           : <span className="min-w-0 flex-1 truncate">{folder.name}</span>}
-        {!renaming && <MoreBtn onClick={onMenu} label={`Aksi folder ${folder.name}`} />}
+        {!renaming && <MoreBtn onClick={onMenu} label={`Folder actions ${folder.name}`} />}
       </div>
       {open && <div role="group" className="relative">
-        {/* garis panduan kedalaman */}
+        {/* depth guide line */}
         <span aria-hidden className="pointer-events-none absolute bottom-0 top-0 w-px bg-line" style={{ left: ROW_PAD + depth * INDENT + 6 }} />
         {children}
       </div>}
@@ -257,7 +257,7 @@ function FolderRow({ entry: folder, depth, open, selected, renaming, onToggle, o
 function DocRow({ entry: doc, depth, active, renaming, onOpen, onMenu, onRename, onCancelRename, onDropItem }: {
   entry: TreeEntry; depth: number; active: boolean; renaming: boolean
   onOpen: () => void; onMenu: (e: React.MouseEvent) => void; onRename: (v: string) => void; onCancelRename: () => void
-  /** item yang di-drop ke sebuah file masuk ke folder file itu */
+  /** an item dropped onto a file goes into that file's folder */
   onDropItem: (raw: string) => void
 }) {
   const isText = doc.kind === 'doc'
@@ -278,7 +278,7 @@ function DocRow({ entry: doc, depth, active, renaming, onOpen, onMenu, onRename,
       {renaming
         ? <RenameInput value={doc.name} onCommit={onRename} onCancel={onCancelRename} />
         : <span className="min-w-0 flex-1 truncate">{doc.name}</span>}
-      {!renaming && <MoreBtn onClick={onMenu} label={`Aksi ${doc.name}`} />}
+      {!renaming && <MoreBtn onClick={onMenu} label={`Actions ${doc.name}`} />}
     </div>
   )
 }
@@ -292,7 +292,7 @@ function RenameInput({ value, onCommit, onCancel, className = '' }: { value: str
     <input
       ref={ref}
       defaultValue={value}
-      aria-label="Nama"
+      aria-label="Name"
       onClick={(e) => e.stopPropagation()}
       onBlur={(e) => finish(() => onCommit(e.target.value))}
       onKeyDown={(e) => {

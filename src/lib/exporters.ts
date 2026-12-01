@@ -38,18 +38,18 @@ export async function exportPng(allNodes: AppNode[], edges: AppEdge[], name: str
       if (!(n instanceof Element)) return true
       if (n.classList?.contains('react-flow__node-toolbar')) return false
       if (!opts.selectedOnly) return true
-      // hanya yang dipilih: buang node/panah/label lain yang kebetulan berada di area yang sama
+      // selection only: drop other nodes/arrows/labels that happen to be in the same area
       if (n.classList.contains('react-flow__node')) return keep.has(n.getAttribute('data-id') ?? '')
       if (n.classList.contains('react-flow__edge')) return keepEdge.has(n.getAttribute('data-id') ?? '')
       if (n.hasAttribute('data-edge-id')) return keepEdge.has(n.getAttribute('data-edge-id') ?? '')
       return true
     },
   })
-  download(url, `${safe(name)}${opts.selectedOnly ? '-pilihan' : ''}.png`)
+  download(url, `${safe(name)}${opts.selectedOnly ? '-selection' : ''}.png`)
 }
 
 export async function exportJson(name: string, nodes: AppNode[], edges: AppEdge[]) {
-  // gambar disematkan sebagai data URL supaya file JSON bisa dibuka di mana saja
+  // images are embedded as data URLs so the JSON file can be opened anywhere
   const images: Record<string, string> = {}
   for (const n of nodes) {
     if (n.type !== 'image' || images[n.data.imageId]) continue
@@ -64,19 +64,19 @@ export async function exportJson(name: string, nodes: AppNode[], edges: AppEdge[
 
 export async function readJsonFile(file: File): Promise<{ name: string; nodes: AppNode[]; edges: AppEdge[] }> {
   const data = JSON.parse(await file.text())
-  if (!Array.isArray(data?.nodes) || !Array.isArray(data?.edges)) throw new Error('File bukan desain Specsight yang valid')
+  if (!Array.isArray(data?.nodes) || !Array.isArray(data?.edges)) throw new Error('File is not a valid Specsight design')
   const images = (data.images ?? {}) as Record<string, string>
   const ids = new Map<string, string>()
   for (const [id, dataUrl] of Object.entries(images)) {
     const blob = await (await fetch(dataUrl)).blob()
     ids.set(id, await putImageWithId(id, blob))
   }
-  // id gambar lama (tanpa ekstensi) diganti id file di assets/
+  // legacy image ids (without extension) are replaced by file ids in assets/
   const nodes = (data.nodes as AppNode[]).map((n) => (n.type === 'image' && ids.has(n.data.imageId) ? { ...n, data: { ...n.data, imageId: ids.get(n.data.imageId)! } } : n))
   return { name: String(data.name ?? file.name.replace(/\.json$/, '')), nodes, edges: data.edges }
 }
 
-// ---------------------------------------------------------------- SVG & PDF vektor
+// ---------------------------------------------------------------- vector SVG & PDF
 
 async function svgFor(allNodes: AppNode[], edges: AppEdge[], opts: ExportOpts): Promise<SvgOutput | null> {
   const nodes = exportedNodes(allNodes, !!opts.selectedOnly)
@@ -94,12 +94,12 @@ async function svgFor(allNodes: AppNode[], edges: AppEdge[], opts: ExportOpts): 
   return buildSvg({ nodes: allNodes, edges, routes: useRoutes.getState().routes, images, code, measure: canvasMeasure, selectedOnly: opts.selectedOnly })
 }
 
-/** SQL DDL dari tabel ERD (semua, atau yang dipilih). */
+/** SQL DDL from ERD tables (all, or the selected ones). */
 export function exportSql(name: string, nodes: AppNode[], edges: AppEdge[], opts: ExportOpts = {}) {
   const only = opts.selectedOnly ? exportedNodes(nodes, true).filter((n) => n.type === 'table').map((n) => n.id) : undefined
   if (!nodes.some((n) => n.type === 'table' && (!only || only.includes(n.id)))) return false
   const url = URL.createObjectURL(new Blob([`${tableSql(nodes, edges, only)}\n`], { type: 'application/sql' }))
-  download(url, `${safe(name)}${opts.selectedOnly ? '-pilihan' : ''}.sql`)
+  download(url, `${safe(name)}${opts.selectedOnly ? '-selection' : ''}.sql`)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
   return true
 }
@@ -108,12 +108,12 @@ export async function exportSvg(name: string, nodes: AppNode[], edges: AppEdge[]
   const out = await svgFor(nodes, edges, opts)
   if (!out) return false
   const url = URL.createObjectURL(new Blob([out.svg], { type: 'image/svg+xml' }))
-  download(url, `${safe(name)}${opts.selectedOnly ? '-pilihan' : ''}.svg`)
+  download(url, `${safe(name)}${opts.selectedOnly ? '-selection' : ''}.svg`)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
   return true
 }
 
-/** Font PDF: Inter & JetBrains Mono disematkan (OFL, public/fonts) — key style mengikuti svg2pdf. */
+/** PDF fonts: Inter & JetBrains Mono embedded (OFL, public/fonts) — style keys follow svg2pdf. */
 const PDF_FONTS: { file: string; family: string; styles: string[] }[] = [
   { file: 'Inter-Regular.ttf', family: 'Inter', styles: ['normal', '500normal'] },
   { file: 'Inter-SemiBold.ttf', family: 'Inter', styles: ['600normal'] },
@@ -125,7 +125,7 @@ let fontData: Promise<Record<string, string>> | null = null
 function loadPdfFonts(): Promise<Record<string, string>> {
   fontData ??= Promise.all(PDF_FONTS.map(async (f) => {
     const res = await fetch(`${import.meta.env.BASE_URL}fonts/${f.file}`)
-    if (!res.ok) throw new Error(`Font ${f.file} tidak bisa dimuat`)
+    if (!res.ok) throw new Error(`Font ${f.file} could not be loaded`)
     return [f.file, await blobToBase64(await res.blob())] as const
   })).then(Object.fromEntries).catch((e) => { fontData = null; throw e })
   return fontData
@@ -137,7 +137,7 @@ const blobToBase64 = (b: Blob) => new Promise<string>((ok, fail) => {
   r.readAsDataURL(b)
 })
 
-/** Batas ukuran halaman PDF (14 400 pt ≈ 5 m); diagram yang lebih besar diperkecil. */
+/** PDF page size limit (14 400 pt ≈ 5 m); larger diagrams are scaled down. */
 const PDF_MAX_PT = 14400
 
 export async function exportPdf(name: string, nodes: AppNode[], edges: AppEdge[], opts: ExportOpts = {}) {
@@ -151,7 +151,7 @@ export async function exportPdf(name: string, nodes: AppNode[], edges: AppEdge[]
     doc.addFileToVFS(f.file, fonts[f.file])
     for (const st of f.styles) doc.addFont(f.file, f.family, st)
   }
-  // svg2pdf membaca SVG dari DOM; dipasang sementara di luar layar
+  // svg2pdf reads the SVG from the DOM; mounted temporarily off-screen
   const host = document.createElement('div')
   host.style.cssText = 'position:fixed;left:-100000px;top:0;visibility:hidden'
   host.innerHTML = out.svg.replace(/^<\?xml[^>]*>\s*/, '')
@@ -161,6 +161,6 @@ export async function exportPdf(name: string, nodes: AppNode[], edges: AppEdge[]
   } finally {
     host.remove()
   }
-  doc.save(`${safe(name)}${opts.selectedOnly ? '-pilihan' : ''}.pdf`)
+  doc.save(`${safe(name)}${opts.selectedOnly ? '-selection' : ''}.pdf`)
   return true
 }

@@ -1,19 +1,21 @@
-/** API HTTP untuk folder `.specsight/`: pohon file, isi file (versi + 409), operasi Explorer, gambar, dan SSE. */
+/** HTTP API for the `.specsight/` folder: file tree, file contents (version + 409), Explorer operations, images, and SSE. */
 import express, { type NextFunction, type Request, type Response } from 'express'
-import type { FileEvent } from '../shared/fileApi.ts'
+import { CLIENT_HEADER, type FileEvent } from '../shared/fileApi.ts'
 import type { FileStore } from './files.ts'
 import { isLocalRequest } from './local.ts'
 
 export type ServerInfo = { dir: string; project: string; version: string }
 
 const pathParam = (req: Request) => (typeof req.query.path === 'string' ? req.query.path : '')
+/** the writing tab, so it can ignore the event about its own write */
+const writer = (req: Request) => { const by = req.get(CLIENT_HEADER); return by ? { by } : {} }
 
 export function createApp({ store, info }: { store: FileStore; info: ServerInfo }) {
   const app = express()
   const clients = new Set<Response>()
   const emit = (e: FileEvent) => { for (const c of clients) c.write(`data: ${JSON.stringify(e)}\n\n`) }
 
-  app.use('/api', (req, res, next) => { if (isLocalRequest(req)) next(); else res.status(403).json({ error: 'Hanya bisa diakses dari localhost.' }) })
+  app.use('/api', (req, res, next) => { if (isLocalRequest(req)) next(); else res.status(403).json({ error: 'Only accessible from localhost.' }) })
 
   app.get('/api/info', (_req, res) => { res.json(info) })
   app.get('/api/tree', async (_req, res) => { res.json(await store.tree()) })
@@ -22,14 +24,22 @@ export function createApp({ store, info }: { store: FileStore; info: ServerInfo 
   app.put('/api/file', express.json({ limit: '10mb' }), async (req, res) => {
     const { content, baseVersion } = (req.body ?? {}) as { content?: unknown; baseVersion?: unknown }
     if (typeof content !== 'string' || (baseVersion !== null && typeof baseVersion !== 'string')) {
-      res.status(400).json({ error: 'Body harus { content: string, baseVersion: string | null }.' })
+      res.status(400).json({ error: 'Body must be { content: string, baseVersion: string | null }.' })
       return
     }
-    const r = await store.write(pathParam(req), content, baseVersion)
-    if ('conflict' in r) res.status(409).json(r.conflict)
-    else res.json(r)
+    const path = pathParam(req)
+    const r = await store.write(path, content, baseVersion)
+    if ('conflict' in r) { res.status(409).json(r.conflict); return }
+    // the watcher ignores the server's own writes → other tabs learn about it here
+    emit({ type: baseVersion === null ? 'added' : 'changed', path, version: r.version, ...writer(req) })
+    res.json(r)
   })
-  app.delete('/api/file', async (req, res) => { await store.remove(pathParam(req)); res.status(204).end() })
+  app.delete('/api/file', async (req, res) => {
+    const path = pathParam(req)
+    const { folder } = await store.remove(path)
+    if (!folder) emit({ type: 'removed', path, ...writer(req) })
+    res.status(204).end()
+  })
 
   app.post('/api/folder', express.json(), async (req, res) => {
     await store.mkdir(String(req.body?.path ?? ''))
@@ -45,7 +55,7 @@ export function createApp({ store, info }: { store: FileStore; info: ServerInfo 
   app.get('/api/assets/:name', async (req, res) => {
     const data = await store.readAsset(req.params.name)
     res.type(req.params.name)
-    // svg dari folder project tidak boleh menjalankan skrip
+    // svg from the project folder must not run scripts
     res.set({ 'Cache-Control': 'max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" })
     res.send(data)
   })
@@ -65,7 +75,7 @@ export function createApp({ store, info }: { store: FileStore; info: ServerInfo 
   app.use('/api', (err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status ?? 500
     if (status === 500) console.error('[api]', err)
-    res.status(status).json({ error: status === 500 ? 'Terjadi kesalahan di server.' : err.message })
+    res.status(status).json({ error: status === 500 ? 'An error occurred on the server.' : err.message })
   })
 
   return { app, emit }

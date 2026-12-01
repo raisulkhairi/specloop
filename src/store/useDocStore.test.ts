@@ -7,7 +7,7 @@ const writes: { path: string; content: string; baseVersion: string | null }[] = 
 vi.mock('../lib/api', () => ({
   readFile: vi.fn(async (path: string) => {
     const content = files.get(path)
-    if (content === undefined) throw Object.assign(new Error('tidak ada'), { status: 404 })
+    if (content === undefined) throw Object.assign(new Error('not found'), { status: 404 })
     return { content, version: version(content) }
   }),
   writeFile: vi.fn(async (path: string, content: string, baseVersion: string | null) => {
@@ -27,7 +27,7 @@ const { useDocStore } = await import('./useDocStore')
 const { useConflict, keepMine } = await import('./useConflict')
 const MIN = JSON.stringify({ nodes: [
   { id: 'a', type: 'shape', data: { shape: 'process', label: 'A' } },
-  { id: 'c', type: 'comment', position: { x: 9000, y: 0 }, data: { target: 'a', text: 'jauh' } },
+  { id: 'c', type: 'comment', position: { x: 9000, y: 0 }, data: { target: 'a', text: 'far' } },
 ], edges: [] })
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ beforeEach(() => {
 const st = () => useDocStore.getState()
 
 describe('openDoc / saveCurrent', () => {
-  it('openDoc file minimal lalu saveCurrent tanpa edit → writeFile tidak dipanggil', async () => {
+  it('openDoc a minimal file then saveCurrent without edits → writeFile is not called', async () => {
     files.set('flows/a.canvas.json', MIN)
     await st().openDoc('flows/a.canvas.json')
     expect(st().status).toBe('ready')
@@ -47,7 +47,7 @@ describe('openDoc / saveCurrent', () => {
     await st().saveCurrent()
     expect(writes).toEqual([])
   })
-  it('edit → saveCurrent menulis dengan baseVersion dari disk', async () => {
+  it('edit → saveCurrent writes with the baseVersion from disk', async () => {
     files.set('a.canvas.json', MIN)
     await st().openDoc('a.canvas.json')
     st().updateNodeData('a', { label: 'B' })
@@ -58,38 +58,38 @@ describe('openDoc / saveCurrent', () => {
     await st().saveCurrent()
     expect(writes).toHaveLength(1)
   })
-  it('status invalid → saveCurrent tidak pernah menulis', async () => {
-    files.set('rusak.canvas.json', '{\n oops')
-    await st().openDoc('rusak.canvas.json')
+  it('invalid status → saveCurrent never writes', async () => {
+    files.set('broken.canvas.json', '{\n oops')
+    await st().openDoc('broken.canvas.json')
     expect(st().status).toBe('invalid')
     expect(st().invalid).toMatchObject({ line: 2 })
     useDocStore.setState({ nodes: [] })
     await st().saveCurrent()
     expect(writes).toEqual([])
   })
-  it('file tidak ada → status missing', async () => {
-    await st().openDoc('hilang.canvas.json')
+  it('file does not exist → status missing', async () => {
+    await st().openDoc('gone.canvas.json')
     expect(st().status).toBe('missing')
   })
-  it('409 → clipboard berisi teks lokal, state = isi disk, tidak ada PUT kedua', async () => {
+  it('409 → clipboard holds the local text, state = disk contents, no second PUT', async () => {
     files.set('a.canvas.json', MIN)
     await st().openDoc('a.canvas.json')
-    st().updateNodeData('a', { label: 'lokal' })
-    // Claude menulis file di antara edit dan autosave
-    files.set('a.canvas.json', MIN.replace('"A"', '"dari claude"'))
+    st().updateNodeData('a', { label: 'local' })
+    // Claude writes the file between the edit and the autosave
+    files.set('a.canvas.json', MIN.replace('"A"', '"from claude"'))
     await st().saveCurrent()
     expect(writes).toHaveLength(1)
     expect(clipboard).toHaveLength(1)
-    expect(clipboard[0]).toContain('lokal')
+    expect(clipboard[0]).toContain('local')
     const a = st().nodes.find((n) => n.id === 'a')!
-    expect(a.type === 'shape' && a.data.label).toBe('dari claude')
+    expect(a.type === 'shape' && a.data.label).toBe('from claude')
     await st().saveCurrent()
     expect(writes).toHaveLength(1)
   })
 })
 
-describe('server tidak bisa dihubungi', () => {
-  it('saveCurrent tidak melempar error, edit tetap dianggap belum tersimpan, lalu tersimpan saat server kembali', async () => {
+describe('server unreachable', () => {
+  it('saveCurrent does not throw, edits stay unsaved, then get saved when the server is back', async () => {
     files.set('a.canvas.json', MIN)
     await st().openDoc('a.canvas.json')
     st().updateNodeData('a', { label: 'offline' })
@@ -100,69 +100,83 @@ describe('server tidak bisa dihubungi', () => {
     await st().saveCurrent()
     expect(JSON.parse(files.get('a.canvas.json')!).nodes[0].data.label).toBe('offline')
   })
+  it('closing a canvas whose save fails keeps the edits in the conflict banner; "use my edits" writes them later', async () => {
+    files.set('a.canvas.json', MIN)
+    await st().openDoc('a.canvas.json')
+    st().updateNodeData('a', { label: 'offline' })
+    const api = await import('../lib/api')
+    vi.mocked(api.writeFile).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await st().closeDoc()
+    expect(st().currentId).toBeNull()
+    const c = useConflict.getState().current
+    expect(c).toMatchObject({ path: 'a.canvas.json', kind: 'canvas', reason: 'unsaved' })
+    expect(JSON.parse(c!.mine).nodes[0].data.label).toBe('offline')
+    expect(await keepMine()).toBe(true)
+    expect(JSON.parse(files.get('a.canvas.json')!).nodes[0].data.label).toBe('offline')
+  })
 })
 
 describe('applyExternal', () => {
-  it('tanpa edit lokal → muat ulang, pilihan dipertahankan, undo di-reset', async () => {
+  it('no local edits → reload, selection kept, undo reset', async () => {
     files.set('a.canvas.json', MIN)
     await st().openDoc('a.canvas.json')
     st().snapshot()
     useDocStore.setState({ nodes: st().nodes.map((n) => (n.id === 'a' ? { ...n, selected: true } : n)) })
-    files.set('a.canvas.json', MIN.replace('"A"', '"baru"'))
+    files.set('a.canvas.json', MIN.replace('"A"', '"new"'))
     await st().applyExternal(version(files.get('a.canvas.json')!))
     const a = st().nodes.find((n) => n.id === 'a')!
-    expect(a.type === 'shape' && a.data.label).toBe('baru')
+    expect(a.type === 'shape' && a.data.label).toBe('new')
     expect(a.selected).toBe(true)
     expect(st().past).toEqual([])
     expect(clipboard).toEqual([])
   })
-  it('event untuk file lama yang datang saat file lain dibuka tidak memuat file lama (temuan review I5)', async () => {
+  it('an event for the old file arriving while another file opens does not load the old file (review finding I5)', async () => {
     files.set('a.canvas.json', MIN)
-    files.set('b.canvas.json', MIN.replace('"A"', '"isi B"'))
+    files.set('b.canvas.json', MIN.replace('"A"', '"B contents"'))
     await st().openDoc('a.canvas.json')
-    files.set('a.canvas.json', MIN.replace('"A"', '"A baru"'))
+    files.set('a.canvas.json', MIN.replace('"A"', '"new A"'))
     const ext = st().applyExternal(version(files.get('a.canvas.json')!))
     const open = st().openDoc('b.canvas.json')
     await Promise.all([ext, open])
     expect(st().currentId).toBe('b.canvas.json')
     const a = st().nodes.find((n) => n.id === 'a')!
-    expect(a.type === 'shape' && a.data.label).toBe('isi B')
+    expect(a.type === 'shape' && a.data.label).toBe('B contents')
     expect(st().baseVersion).toBe(version(files.get('b.canvas.json')!))
   })
-  it('versi sama dengan base → diabaikan', async () => {
+  it('version equal to base → ignored', async () => {
     files.set('a.canvas.json', MIN)
     await st().openDoc('a.canvas.json')
     const before = st().nodes
     await st().applyExternal(version(MIN))
     expect(st().nodes).toBe(before)
   })
-  it('ada edit lokal → disk menang + clipboard', async () => {
+  it('local edits present → disk wins + clipboard', async () => {
     files.set('a.canvas.json', MIN)
     await st().openDoc('a.canvas.json')
-    st().updateNodeData('a', { label: 'lokal' })
+    st().updateNodeData('a', { label: 'local' })
     files.set('a.canvas.json', MIN.replace('"A"', '"claude"'))
     await st().applyExternal(version(files.get('a.canvas.json')!))
     const a = st().nodes.find((n) => n.id === 'a')!
     expect(a.type === 'shape' && a.data.label).toBe('claude')
-    expect(clipboard[0]).toContain('lokal')
-    expect(useConflict.getState().current).toEqual({ path: 'a.canvas.json', kind: 'canvas', mine: expect.stringContaining('lokal') })
+    expect(clipboard[0]).toContain('local')
+    expect(useConflict.getState().current).toEqual({ path: 'a.canvas.json', kind: 'canvas', mine: expect.stringContaining('local') })
   })
-  it('keepMine → edit lokal menimpa versi disk dan dimuat ulang ke editor', async () => {
+  it('keepMine → local edits overwrite the disk version and are reloaded into the editor', async () => {
     files.set('a.canvas.json', MIN)
     await st().openDoc('a.canvas.json')
-    st().updateNodeData('a', { label: 'lokal' })
+    st().updateNodeData('a', { label: 'local' })
     files.set('a.canvas.json', MIN.replace('"A"', '"claude"'))
     await st().applyExternal(version(files.get('a.canvas.json')!))
     expect(await keepMine()).toBe(true)
-    expect(files.get('a.canvas.json')).toContain('lokal')
+    expect(files.get('a.canvas.json')).toContain('local')
     expect(useConflict.getState().current).toBeNull()
-    await vi.waitFor(() => { const a = st().nodes.find((n) => n.id === 'a')!; expect(a.type === 'shape' && a.data.label).toBe('lokal') })
+    await vi.waitFor(() => { const a = st().nodes.find((n) => n.id === 'a')!; expect(a.type === 'shape' && a.data.label).toBe('local') })
   })
-  it('file rusak dari luar → status invalid, lalu pulih saat diperbaiki', async () => {
+  it('file broken externally → status invalid, then recovers when fixed', async () => {
     files.set('a.canvas.json', MIN)
     await st().openDoc('a.canvas.json')
-    files.set('a.canvas.json', '{ rusak')
-    await st().applyExternal(version('{ rusak'))
+    files.set('a.canvas.json', '{ broken')
+    await st().applyExternal(version('{ broken'))
     expect(st().status).toBe('invalid')
     files.set('a.canvas.json', MIN)
     await st().applyExternal(version(MIN))

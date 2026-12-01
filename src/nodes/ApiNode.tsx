@@ -13,23 +13,23 @@ import { ApiCard } from '../components/ApiCard'
 import { usePresentedResponse } from '../store/usePresentation'
 
 const copy = (text: string, what: string) =>
-  navigator.clipboard.writeText(text).then(() => toast(`${what} disalin ke clipboard`, 'success'), () => toast('Gagal menyalin', 'error'))
+  navigator.clipboard.writeText(text).then(() => toast(`${what} copied to clipboard`, 'success'), () => toast('Copy failed', 'error'))
 
-/** API contract: method + URL, header, query, body request, dan response per status. Double-click untuk mengedit. */
+/** API contract: method + URL, headers, query, request body, and responses per status. Double-click to edit. */
 function ApiNodeImpl({ id, data, selected, height }: NodeProps<ApiNodeT>) {
   const [editing, setEditing] = useState(false)
   const presentedResponse = usePresentedResponse(id)
-  // titik sambung per response: kiri & kanan di baris status-nya
+  // per-response handles: left & right on its status row
   const resRows = useMemo(() => apiLayout(data).blocks.flatMap((b) => (b.kind === 'response' ? [{ id: b.res.id, y: b.y + API.RESP / 2 }] : [])), [data])
 
   return (
     <>
       <FloatingToolbar id={id} selected={selected} color={data.color}>
-        <IconBtn title="Edit kontrak API (double-click)" onClick={() => setEditing(true)}><span className="flex items-center gap-1 text-xs"><Pencil size={13} />Edit</span></IconBtn>
-        <IconBtn title="Salin sebagai cURL" onClick={() => copy(toCurl(data), 'Perintah cURL')}><Terminal size={14} /></IconBtn>
-        <IconBtn title="Salin sebagai Markdown (untuk Doc / README)" onClick={() => copy(toMarkdown(data), 'Markdown')}><FileText size={14} /></IconBtn>
+        <IconBtn title="Edit API contract (double-click)" onClick={() => setEditing(true)}><span className="flex items-center gap-1 text-xs"><Pencil size={13} />Edit</span></IconBtn>
+        <IconBtn title="Copy as cURL" onClick={() => copy(toCurl(data), 'cURL command')}><Terminal size={14} /></IconBtn>
+        <IconBtn title="Copy as Markdown (for a Doc / README)" onClick={() => copy(toMarkdown(data), 'Markdown')}><FileText size={14} /></IconBtn>
       </FloatingToolbar>
-      {/* tinggi mengikuti isi; hanya lebar yang bisa diubah */}
+      {/* height follows the contents; only the width is resizable */}
       <NodeResizer isVisible={selected} minWidth={API.MIN_WIDTH} minHeight={height} maxHeight={height} />
       <Handles />
       {resRows.map((r) => (
@@ -45,7 +45,7 @@ function ApiNodeImpl({ id, data, selected, height }: NodeProps<ApiNodeT>) {
         onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('[data-inline-edit]')) setEditing(true) }}
         title={(
           <div data-inline-edit>
-            <EditableText value={data.title} placeholder="Nama endpoint" onCommit={(v) => useDocStore.getState().updateApi(id, { title: v.trim() }, false)} className="truncate !text-left text-[13px] font-semibold text-ink" />
+            <EditableText value={data.title} placeholder="Endpoint name" onCommit={(v) => useDocStore.getState().updateApi(id, { title: v.trim() }, false)} className="truncate !text-left text-[13px] font-semibold text-ink" />
           </div>
         )}
       />

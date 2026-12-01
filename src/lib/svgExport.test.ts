@@ -4,7 +4,7 @@ import { makeNode } from './nodeFactory'
 import { approxMeasure, buildSvg, exportedNodes, paint, sideDir, wrapText } from './svgExport'
 import type { Route } from './router'
 
-/** Pemeriksa XML minimal: tag seimbang & atribut berkutip (vitest berjalan tanpa DOMParser). */
+/** Minimal XML checker: balanced tags & quoted attributes (vitest runs without DOMParser). */
 function assertWellFormed(xml: string) {
   const body = xml.replace(/^<\?xml[^>]*\?>\s*/, '')
   const stack: string[] = []
@@ -12,10 +12,10 @@ function assertWellFormed(xml: string) {
   let m: RegExpExecArray | null
   let text = body
   while ((m = re.exec(body))) {
-    if (m[0] === '<' || m[0] === '>') throw new Error(`karakter < atau > mentah di posisi ${m.index}: …${body.slice(m.index - 30, m.index + 30)}…`)
+    if (m[0] === '<' || m[0] === '>') throw new Error(`raw < or > character at position ${m.index}: …${body.slice(m.index - 30, m.index + 30)}…`)
     const [, close, name, , self] = m
     if (self) continue
-    if (close) { const top = stack.pop(); if (top !== name) throw new Error(`</${name}> menutup <${top}>`) }
+    if (close) { const top = stack.pop(); if (top !== name) throw new Error(`</${name}> closes <${top}>`) }
     else stack.push(name)
     text = text.replace(m[0], '')
   }
@@ -27,17 +27,17 @@ const edge = (s: string, t: string, label?: string, data?: AppEdge['data']): App
 
 function everyKind(): { nodes: AppNode[]; edges: AppEdge[] } {
   const nodes: AppNode[] = [
-    makeNode({ kind: 'frame', title: 'Grup <A & B>', members: ['a', 'b'], width: 700, height: 300 }, { x: -20, y: -60 }, 'f'),
-    shape('a', 0, 0, 'Valid & "aman" <ya>?'),
-    makeNode({ kind: 'shape', shape: 'database', label: 'Simpan order ke database utama yang sangat panjang sekali' }, { x: 400, y: 0 }, 'b'),
+    makeNode({ kind: 'frame', title: 'Group <A & B>', members: ['a', 'b'], width: 700, height: 300 }, { x: -20, y: -60 }, 'f'),
+    shape('a', 0, 0, 'Valid & "safe" <yes>?'),
+    makeNode({ kind: 'shape', shape: 'database', label: 'Save the order to the main database with a really very long name' }, { x: 400, y: 0 }, 'b'),
     makeNode({ kind: 'code', title: 'app.ts', code: 'const x = 1 < 2 && "a"\n\n  return x', language: 'typescript' }, { x: 0, y: 400 }, 'c'),
-    makeNode({ kind: 'text', text: 'Judul\nBaris dua', fontSize: 28 }, { x: 0, y: -200 }, 't'),
-    makeNode({ kind: 'sticky', text: 'Catatan penting untuk tim' }, { x: 800, y: 0 }, 's'),
-    makeNode({ kind: 'image', imageId: 'img1', name: 'foto.png', width: 200, height: 100 }, { x: 800, y: 300 }, 'i'),
+    makeNode({ kind: 'text', text: 'Title\nLine two', fontSize: 28 }, { x: 0, y: -200 }, 't'),
+    makeNode({ kind: 'sticky', text: 'Important note for the team' }, { x: 800, y: 0 }, 's'),
+    makeNode({ kind: 'image', imageId: 'img1', name: 'photo.png', width: 200, height: 100 }, { x: 800, y: 300 }, 'i'),
     makeNode({ kind: 'arrow', style: { arrow: 'both', dashed: true } }, { x: 600, y: 600 }, 'arr'),
-    makeNode({ kind: 'sequence', source: 'title: Login\nautonumber\nbox Aqua Klien\nactor U as User\nend\ndatabase DB\nqueue Q\nU->>API: POST /login <x>\nnote over API: cek & validasi\nalt ok\n  API-->>U: 200\nelse gagal\n  API-->>U: 401\nend\ncreate participant W\nAPI->>W: spawn\ndestroy W\nAPI-)W: stop' }, { x: 0, y: 800 }, 'seq'),
+    makeNode({ kind: 'sequence', source: 'title: Login\nautonumber\nbox Aqua Client\nactor U as User\nend\ndatabase DB\nqueue Q\nU->>API: POST /login <x>\nnote over API: check & validate\nalt ok\n  API-->>U: 200\nelse failed\n  API-->>U: 401\nend\ncreate participant W\nAPI->>W: spawn\ndestroy W\nAPI-)W: stop' }, { x: 0, y: 800 }, 'seq'),
   ]
-  return { nodes, edges: [edge('a', 'b', 'Ya'), edge('b', 'c', 'Tidak', { color: '#ef4444', dashed: true, arrow: 'both' }), edge('c', 's', 'catatan <1>')] }
+  return { nodes, edges: [edge('a', 'b', 'Yes'), edge('b', 'c', 'No', { color: '#ef4444', dashed: true, arrow: 'both' }), edge('c', 's', 'note <1>')] }
 }
 
 describe('paint', () => {
@@ -52,81 +52,81 @@ describe('paint', () => {
 
 describe('wrapText', () => {
   const f = { size: 10, weight: 400 }
-  it('membungkus per kata, menghormati \\n, memotong kata yang terlalu panjang', () => {
-    expect(wrapText('satu dua tiga empat', 50, f, approxMeasure)).toEqual(['satu dua', 'tiga', 'empat'])
+  it('wraps per word, respects \\n, breaks words that are too long', () => {
+    expect(wrapText('one two three four', 50, f, approxMeasure)).toEqual(['one two', 'three', 'four'])
     expect(wrapText('a\nb', 1000, f, approxMeasure)).toEqual(['a', 'b'])
     expect(wrapText('abcdefghijkl', 30, f, approxMeasure)).toEqual(['abcde', 'fghij', 'kl'])
   })
 })
 
 describe('sideDir', () => {
-  it('ujung panah mengarah masuk ke sisi node', () => {
+  it('arrowhead points into the node side', () => {
     expect(sideDir('top')).toEqual({ x: 0, y: 1 })
     expect(sideDir('left')).toEqual({ x: 1, y: 0 })
   })
 })
 
 describe('buildSvg', () => {
-  it('semua jenis node: XML valid, vektor murni, teks ter-escape', () => {
+  it('all node kinds: valid XML, pure vector, escaped text', () => {
     const { nodes, edges } = everyKind()
     const out = buildSvg({ nodes, edges, images: { img1: 'data:image/png;base64,AAAA' }, code: { c: [[{ text: 'const', color: '#bb9af7' }, { text: ' x = 1 < 2', color: '#c0caf5' }], [], [{ text: '  return x', color: '#c0caf5' }]] } })!
     assertWellFormed(out.svg)
     expect(out.svg).not.toMatch(/foreignObject|<marker|<style|class=/)
-    expect(out.svg).not.toMatch(/#[0-9a-fA-F]{8}\b/) // warna 8 digit sudah dipecah jadi warna + opacity
-    // label dibungkus beberapa baris di dalam belah ketupat — cek tiap bagian ter-escape
-    for (const part of ['Valid &amp;', '&quot;aman&quot;', '&lt;ya&gt;?']) expect(out.svg).toContain(part)
-    expect(out.svg).toContain('Grup &lt;A &amp; B&gt;')
+    expect(out.svg).not.toMatch(/#[0-9a-fA-F]{8}\b/) // 8-digit colors are split into color + opacity
+    // label wrapped onto several lines inside the diamond — check each part is escaped
+    for (const part of ['Valid &amp;', '&quot;safe&quot;', '&lt;yes&gt;?']) expect(out.svg).toContain(part)
+    expect(out.svg).toContain('Group &lt;A &amp; B&gt;')
     expect(out.svg).toContain('POST /login &lt;x&gt;')
     expect(out.svg).toContain('<tspan fill="#bb9af7">const</tspan>')
     expect(out.svg).toContain('href="data:image/png;base64,AAAA"')
-    expect(out.svg).toContain('JAVASCRIPT'.replace('JAVA', 'TYPE')) // badge bahasa
-    for (const s of ['User', 'cek &amp; validasi', 'Klien', '[ok]', '[gagal]', 'Login']) expect(out.svg).toContain(s)
+    expect(out.svg).toContain('JAVASCRIPT'.replace('JAVA', 'TYPE')) // language badge
+    for (const s of ['User', 'check &amp; validate', 'Client', '[ok]', '[failed]', 'Login']) expect(out.svg).toContain(s)
     expect(out.nodeCount).toBe(nodes.length)
   })
 
-  it('label panjang dibungkus beberapa baris di dalam shape', () => {
+  it('long label is wrapped onto several lines inside the shape', () => {
     const { nodes } = everyKind()
     const out = buildSvg({ nodes: [nodes[2]], edges: [] })!
     expect(out.svg.match(/<text /g)!.length).toBeGreaterThan(1)
   })
 
-  it('urutan lapisan: frame → garis → node → label panah', () => {
+  it('layer order: frame → line → node → arrow label', () => {
     const { nodes, edges } = everyKind()
     const s = buildSvg({ nodes, edges })!.svg
-    const iFrame = s.indexOf('Grup &lt;'), iEdges = s.indexOf('id="edges"'), iNode = s.indexOf('Valid &amp;'), iLabels = s.indexOf('id="edge-labels"')
+    const iFrame = s.indexOf('Group &lt;'), iEdges = s.indexOf('id="edges"'), iNode = s.indexOf('Valid &amp;'), iLabels = s.indexOf('id="edge-labels"')
     expect(iFrame).toBeLessThan(iEdges)
     expect(iEdges).toBeLessThan(iNode)
     expect(iNode).toBeLessThan(iLabels)
   })
 
-  it('rute dari router dipakai apa adanya, dengan kepala panah di ujungnya', () => {
+  it('router routes are used as-is, with an arrowhead at the end', () => {
     const nodes = [shape('a', 0, 0), shape('b', 0, 300)]
     const route: Route = { points: [{ x: 85, y: 110 }, { x: 85, y: 300 }], path: 'M85 110L85 300', label: { x: 85, y: 200 }, sourceSide: 'bottom', targetSide: 'top', routed: true }
     const s = buildSvg({ nodes, edges: [edge('a', 'b')], routes: new Map([['a-b', route]]) })!.svg
     expect(s).toContain('d="M85 110L85 300"')
-    expect(s).toContain('M79.5 289L85 300L90.5 289Z') // segitiga mengarah ke bawah
+    expect(s).toContain('M79.5 289L85 300L90.5 289Z') // triangle pointing down
   })
 
-  it('label "Ya"/"Tidak" berwarna seperti di kanvas', () => {
+  it('"Yes"/"No" labels are colored as on the canvas', () => {
     const { nodes, edges } = everyKind()
     const s = buildSvg({ nodes, edges })!.svg
     expect(s).toContain('fill="#0d1f1a"')
     expect(s).toContain('fill="#241216"')
   })
 
-  it('hanya yang dipilih: node terpilih + isi frame terpilih, panah di antaranya saja', () => {
+  it('selected only: selected nodes + contents of selected frames, only the arrows between them', () => {
     const nodes: AppNode[] = [
       { ...makeNode({ kind: 'frame', title: 'F', members: ['a'] }, { x: 0, y: 0 }, 'f'), selected: true },
       shape('a', 20, 50), shape('b', 500, 0, 'b', true), shape('c', 900, 0),
     ]
     expect(exportedNodes(nodes, true).map((n) => n.id)).toEqual(['f', 'a', 'b'])
-    const s = buildSvg({ nodes, edges: [edge('a', 'b', 'masuk'), edge('b', 'c', 'keluar')], selectedOnly: true })!.svg
-    expect(s).toContain('masuk')
-    expect(s).not.toContain('keluar')
+    const s = buildSvg({ nodes, edges: [edge('a', 'b', 'incoming'), edge('b', 'c', 'outgoing')], selectedOnly: true })!.svg
+    expect(s).toContain('incoming')
+    expect(s).not.toContain('outgoing')
     expect(buildSvg({ nodes: nodes.map((n) => ({ ...n, selected: false })), edges: [], selectedOnly: true })).toBeNull()
   })
 
-  it('ukuran = batas isi + padding; latar bisa transparan', () => {
+  it('size = content bounds + padding; background can be transparent', () => {
     const out = buildSvg({ nodes: [shape('a', 100, 100)], edges: [], padding: 10, background: null })!
     expect([out.width, out.height]).toEqual([190, 130]) // decision 170×110 + 2×10
     expect(out.svg).toContain('translate(-90 -90)')

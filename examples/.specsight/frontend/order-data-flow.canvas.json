@@ -1,0 +1,779 @@
+{
+  "specsight": 1,
+  "name": "Order data flow",
+  "nodes": [
+    {
+      "id": "title",
+      "type": "text",
+      "position": {
+        "x": 0,
+        "y": -110
+      },
+      "data": {
+        "text": "Order data: from API to component",
+        "fontSize": 28
+      }
+    },
+    {
+      "id": "p_api",
+      "type": "shape",
+      "position": {
+        "x": 30,
+        "y": 70
+      },
+      "data": {
+        "shape": "io",
+        "label": "GET /api/v1/orders/{id}"
+      },
+      "width": 230
+    },
+    {
+      "id": "p_fetch",
+      "type": "shape",
+      "position": {
+        "x": 300,
+        "y": 70
+      },
+      "data": {
+        "shape": "process",
+        "label": "apiGet(): fetch + auth + HTTP errors"
+      },
+      "width": 230
+    },
+    {
+      "id": "p_ok",
+      "type": "shape",
+      "position": {
+        "x": 575,
+        "y": 50
+      },
+      "data": {
+        "shape": "decision",
+        "label": "HTTP 2xx?"
+      }
+    },
+    {
+      "id": "p_parse",
+      "type": "shape",
+      "position": {
+        "x": 900,
+        "y": 70
+      },
+      "data": {
+        "shape": "process",
+        "label": "OrderDto.parse(): validate shape"
+      },
+      "width": 230
+    },
+    {
+      "id": "p_valid",
+      "type": "shape",
+      "position": {
+        "x": 1170,
+        "y": 50
+      },
+      "data": {
+        "shape": "decision",
+        "label": "Schema valid?"
+      }
+    },
+    {
+      "id": "p_map",
+      "type": "shape",
+      "position": {
+        "x": 1380,
+        "y": 70
+      },
+      "data": {
+        "shape": "process",
+        "label": "toOrder(): DTO -> domain model"
+      },
+      "width": 230
+    },
+    {
+      "id": "p_cache",
+      "type": "shape",
+      "position": {
+        "x": 2040,
+        "y": 50
+      },
+      "data": {
+        "shape": "database",
+        "label": "React Query cache ['orders', id]",
+        "color": "#7c3aed"
+      },
+      "width": 190
+    },
+    {
+      "id": "p_view",
+      "type": "shape",
+      "position": {
+        "x": 2650,
+        "y": 70
+      },
+      "data": {
+        "shape": "process",
+        "label": "toOrderView(): format for display"
+      },
+      "width": 240
+    },
+    {
+      "id": "p_render",
+      "type": "shape",
+      "position": {
+        "x": 3010,
+        "y": 70
+      },
+      "data": {
+        "shape": "display",
+        "label": "<OrderSummary /> renders"
+      },
+      "width": 300
+    },
+    {
+      "id": "p_err",
+      "type": "shape",
+      "position": {
+        "x": 1070,
+        "y": 1710
+      },
+      "data": {
+        "shape": "display",
+        "label": "<ErrorState /> (ApiError / ZodError)",
+        "color": "#ef4444"
+      },
+      "width": 320
+    },
+    {
+      "id": "p_log",
+      "type": "shape",
+      "position": {
+        "x": 1490,
+        "y": 1710
+      },
+      "data": {
+        "shape": "process",
+        "label": "Report to error tracking",
+        "color": "#ef4444"
+      },
+      "width": 230
+    },
+    {
+      "id": "c_client",
+      "type": "code",
+      "position": {
+        "x": 40,
+        "y": 230
+      },
+      "data": {
+        "title": "api/client.ts",
+        "code": "// api/client.ts — one place for base URL, auth and errors\nexport async function apiGet(path: string, signal?: AbortSignal): Promise<unknown> {\n  const res = await fetch(`${env.API_URL}${path}`, {\n    headers: { Authorization: `Bearer ${auth.token()}` },\n    signal,\n  })\n  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))\n  return res.json() // still unknown: not trusted yet\n}\n",
+        "language": "typescript"
+      },
+      "width": 700,
+      "height": 245
+    },
+    {
+      "id": "c_schema",
+      "type": "code",
+      "position": {
+        "x": 910,
+        "y": 230
+      },
+      "data": {
+        "title": "api/orders.schema.ts",
+        "code": "// api/orders.schema.ts — validate the wire format (DTO)\nexport const OrderDto = z.object({\n  id: z.string(),\n  status: z.enum(['pending_payment', 'paid', 'expired', 'cancelled']),\n  total: z.string(),                 // decimal as string\n  created_at: z.string().datetime(),\n  items: z.array(z.object({\n    product_id: z.string(), name: z.string(),\n    qty: z.number().int().positive(), price: z.string(),\n  })),\n  payment: z.object({ method: z.string(), paid_at: z.string().datetime() }).nullable(),\n})\nexport type OrderDto = z.infer<typeof OrderDto>\n",
+        "language": "typescript"
+      },
+      "width": 700,
+      "height": 329
+    },
+    {
+      "id": "c_mapper",
+      "type": "code",
+      "position": {
+        "x": 910,
+        "y": 599
+      },
+      "data": {
+        "title": "domain/order.ts",
+        "code": "// domain/order.ts — DTO -> domain model used by the whole app\nexport type Order = {\n  id: string\n  status: OrderStatus\n  total: number            // rupiah, number\n  createdAt: Date\n  items: { productId: string; name: string; qty: number; price: number }[]\n  paidAt: Date | null\n}\n\nexport const toOrder = (d: OrderDto): Order => ({\n  id: d.id,\n  status: d.status,\n  total: Number(d.total),\n  createdAt: new Date(d.created_at),\n  items: d.items.map(i => ({ productId: i.product_id, name: i.name, qty: i.qty, price: Number(i.price) })),\n  paidAt: d.payment ? new Date(d.payment.paid_at) : null,\n})\n",
+        "language": "typescript"
+      },
+      "width": 700,
+      "height": 434
+    },
+    {
+      "id": "c_query",
+      "type": "code",
+      "position": {
+        "x": 1780,
+        "y": 230
+      },
+      "data": {
+        "title": "orders/useOrder.ts",
+        "code": "// orders/useOrder.ts — fetch + parse + map, cached by React Query\nexport const orderKeys = { detail: (id: string) => ['orders', id] as const }\n\nexport function useOrder(id: string) {\n  return useQuery({\n    queryKey: orderKeys.detail(id),\n    queryFn: async ({ signal }) => toOrder(OrderDto.parse(await apiGet(`/api/v1/orders/${id}`, signal))),\n    staleTime: 30_000,\n    refetchInterval: q => (q.state.data?.status === 'pending_payment' ? 5_000 : false),\n  })\n}\n",
+        "language": "typescript"
+      },
+      "width": 700,
+      "height": 287
+    },
+    {
+      "id": "c_view",
+      "type": "code",
+      "position": {
+        "x": 2650,
+        "y": 230
+      },
+      "data": {
+        "title": "orders/orderView.ts",
+        "code": "// orders/orderView.ts — derive what the UI shows (pure, easy to test)\nexport type OrderView = {\n  title: string; badge: { text: string; tone: 'ok' | 'warn' | 'bad' }\n  lines: { name: string; qtyLabel: string; subtotal: string }[]\n  total: string; paidAtLabel: string | null\n}\n\nexport const toOrderView = (o: Order): OrderView => ({\n  title: `Order ${o.id.toUpperCase()}`,\n  badge: STATUS_BADGE[o.status],\n  lines: o.items.map(i => ({ name: i.name, qtyLabel: `${i.qty}×`, subtotal: rupiah(i.qty * i.price) })),\n  total: rupiah(o.total),\n  paidAtLabel: o.paidAt ? formatDateTime(o.paidAt) : null,\n})\n",
+        "language": "typescript"
+      },
+      "width": 700,
+      "height": 350
+    },
+    {
+      "id": "c_component",
+      "type": "code",
+      "position": {
+        "x": 2650,
+        "y": 620
+      },
+      "data": {
+        "title": "orders/OrderSummary.tsx",
+        "code": "// orders/OrderSummary.tsx — only renders, no data logic\nexport function OrderSummary({ id }: { id: string }) {\n  const { data, isPending, error } = useOrder(id)\n  const view = useMemo(() => data && toOrderView(data), [data])\n\n  if (isPending) return <OrderSkeleton />\n  if (error) return <ErrorState error={error} />\n  return (\n    <Card title={view.title} badge={<Badge tone={view.badge.tone}>{view.badge.text}</Badge>}>\n      {view.lines.map(l => <Line key={l.name} {...l} />)}\n      <Total value={view.total} />\n      {view.paidAtLabel && <small>Paid {view.paidAtLabel}</small>}\n    </Card>\n  )\n}\n",
+        "language": "typescript"
+      },
+      "width": 700,
+      "height": 371
+    },
+    {
+      "id": "c_mutation",
+      "type": "code",
+      "position": {
+        "x": 1780,
+        "y": 557
+      },
+      "data": {
+        "title": "orders/useCancelOrder.ts",
+        "code": "// orders/useCancelOrder.ts — writes go the other way and refresh the cache\nexport function useCancelOrder(id: string) {\n  const qc = useQueryClient()\n  return useMutation({\n    mutationFn: () => apiDelete(`/api/v1/orders/${id}`),\n    onSuccess: () => qc.invalidateQueries({ queryKey: orderKeys.detail(id) }),\n  })\n}\n",
+        "language": "typescript"
+      },
+      "width": 700,
+      "height": 224
+    },
+    {
+      "id": "d_raw",
+      "type": "code",
+      "position": {
+        "x": 40,
+        "y": 525
+      },
+      "data": {
+        "title": "1. Raw response (JSON)",
+        "code": "{\n  \"id\": \"ord_9f2\",\n  \"status\": \"paid\",\n  \"total\": \"349000.00\",\n  \"created_at\": \"2026-11-30T10:00:00Z\",\n  \"items\": [\n    {\n      \"product_id\": \"prd_12\",\n      \"name\": \"Canvas tote\",\n      \"qty\": 2,\n      \"price\": \"99000.00\"\n    },\n    {\n      \"product_id\": \"prd_40\",\n      \"name\": \"Notebook A5\",\n      \"qty\": 1,\n      \"price\": \"151000.00\"\n    }\n  ],\n  \"payment\": {\n    \"method\": \"va_bca\",\n    \"paid_at\": \"2026-11-30T10:03:12Z\"\n  }\n}",
+        "language": "json"
+      },
+      "width": 700,
+      "height": 560
+    },
+    {
+      "id": "d_order",
+      "type": "code",
+      "position": {
+        "x": 910,
+        "y": 1083
+      },
+      "data": {
+        "title": "2. Order (domain model)",
+        "code": "{\n  \"id\": \"ord_9f2\",\n  \"status\": \"paid\",\n  \"total\": 349000,\n  \"createdAt\": \"Date(2026-11-30T10:00:00Z)\",\n  \"items\": [\n    {\n      \"productId\": \"prd_12\",\n      \"name\": \"Canvas tote\",\n      \"qty\": 2,\n      \"price\": 99000\n    },\n    {\n      \"productId\": \"prd_40\",\n      \"name\": \"Notebook A5\",\n      \"qty\": 1,\n      \"price\": 151000\n    }\n  ],\n  \"paidAt\": \"Date(2026-11-30T10:03:12Z)\"\n}",
+        "language": "json"
+      },
+      "width": 700,
+      "height": 497
+    },
+    {
+      "id": "d_view",
+      "type": "code",
+      "position": {
+        "x": 2650,
+        "y": 1041
+      },
+      "data": {
+        "title": "3. OrderView (what the UI reads)",
+        "code": "{\n  \"title\": \"Order ORD_9F2\",\n  \"badge\": {\n    \"text\": \"Paid\",\n    \"tone\": \"ok\"\n  },\n  \"lines\": [\n    {\n      \"name\": \"Canvas tote\",\n      \"qtyLabel\": \"2\\u00d7\",\n      \"subtotal\": \"Rp198.000\"\n    },\n    {\n      \"name\": \"Notebook A5\",\n      \"qtyLabel\": \"1\\u00d7\",\n      \"subtotal\": \"Rp151.000\"\n    }\n  ],\n  \"total\": \"Rp349.000\",\n  \"paidAtLabel\": \"30 Nov 2026, 17:03\"\n}",
+        "language": "json"
+      },
+      "width": 700,
+      "height": 497
+    },
+    {
+      "id": "seq_load",
+      "type": "sequence",
+      "position": {
+        "x": 0,
+        "y": 1890
+      },
+      "data": {
+        "title": "Load an order (OrderSummary mounts)",
+        "autonumber": true,
+        "participants": [
+          {
+            "id": "UI",
+            "label": "OrderSummary",
+            "kind": "participant"
+          },
+          {
+            "id": "Hook",
+            "label": "useOrder",
+            "kind": "participant"
+          },
+          {
+            "id": "Cache",
+            "label": "Query cache",
+            "kind": "participant"
+          },
+          {
+            "id": "Client",
+            "label": "apiGet",
+            "kind": "participant"
+          },
+          {
+            "id": "API",
+            "label": "API",
+            "kind": "participant"
+          }
+        ],
+        "messages": [
+          {
+            "id": "mf4kqmr",
+            "from": "UI",
+            "to": "Hook",
+            "label": "useOrder(\"ord_9f2\")",
+            "kind": "sync"
+          },
+          {
+            "id": "mau774k",
+            "from": "Hook",
+            "to": "Cache",
+            "label": "get ['orders','ord_9f2']",
+            "kind": "sync"
+          },
+          {
+            "id": "m8uu0po",
+            "from": "Cache",
+            "to": "Hook",
+            "label": "Order",
+            "kind": "reply"
+          },
+          {
+            "id": "mhbyxb9",
+            "from": "Cache",
+            "to": "Client",
+            "label": "queryFn()",
+            "kind": "sync"
+          },
+          {
+            "id": "m1zswmc",
+            "from": "Client",
+            "to": "API",
+            "label": "GET /api/v1/orders/ord_9f2",
+            "kind": "sync"
+          },
+          {
+            "id": "mfuavg4",
+            "from": "API",
+            "to": "Client",
+            "label": "200 JSON (snake_case, decimals as strings)",
+            "kind": "reply"
+          },
+          {
+            "id": "mxw88xj",
+            "from": "Client",
+            "to": "Cache",
+            "label": "unknown",
+            "kind": "reply"
+          },
+          {
+            "id": "n696etc",
+            "from": "Cache",
+            "to": "Cache",
+            "label": "OrderDto.parse() then toOrder()",
+            "kind": "note",
+            "placement": "over"
+          },
+          {
+            "id": "masnc6h",
+            "from": "Cache",
+            "to": "Hook",
+            "label": "Order",
+            "kind": "reply"
+          },
+          {
+            "id": "mv7vv8y",
+            "from": "Cache",
+            "to": "Hook",
+            "label": "ZodError",
+            "kind": "reply"
+          },
+          {
+            "id": "m6330db",
+            "from": "Hook",
+            "to": "UI",
+            "label": "{ data, isPending, error }",
+            "kind": "reply"
+          },
+          {
+            "id": "n2y2p3y",
+            "from": "UI",
+            "to": "UI",
+            "label": "toOrderView(data) -> render",
+            "kind": "note",
+            "placement": "right"
+          }
+        ],
+        "fragments": [
+          {
+            "id": "f2yc6ho",
+            "kind": "alt",
+            "label": "cached and fresh (< 30s)",
+            "start": 2,
+            "end": 9,
+            "elses": [
+              {
+                "at": 3,
+                "label": "missing or stale"
+              }
+            ]
+          },
+          {
+            "id": "fmo7y78",
+            "kind": "alt",
+            "label": "schema valid",
+            "start": 8,
+            "end": 9,
+            "elses": [
+              {
+                "at": 9,
+                "label": "schema mismatch"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tree_fe",
+      "type": "tree",
+      "position": {
+        "x": 2650,
+        "y": 1890
+      },
+      "data": {
+        "title": "Frontend folders by layer",
+        "source": "src/\n  api/  # network only: fetch, auth, DTO schemas\n    client.ts\n    orders.schema.ts\n  domain/  # app types + mappers, no React\n    order.ts\n  orders/  # feature: hooks, view models, components\n    useOrder.ts\n    useCancelOrder.ts\n    orderView.ts\n    OrderSummary.tsx"
+      }
+    },
+    {
+      "id": "n_rule",
+      "type": "sticky",
+      "position": {
+        "x": 1780,
+        "y": 1890
+      },
+      "data": {
+        "text": "Rule: components never see snake_case or decimal strings. Each layer only knows the one before it."
+      },
+      "width": 320,
+      "height": 150
+    },
+    {
+      "id": "n_poll",
+      "type": "sticky",
+      "position": {
+        "x": 1780,
+        "y": 831
+      },
+      "data": {
+        "text": "While status = pending_payment the hook polls every 5s, so the badge flips to Paid without a reload.",
+        "color": "#bae6fd"
+      },
+      "width": 300,
+      "height": 150
+    },
+    {
+      "id": "cm_cache",
+      "type": "comment",
+      "position": {
+        "x": 2260,
+        "y": 40
+      },
+      "data": {
+        "thread": [
+          {
+            "id": "m1",
+            "text": "Should the webhook push via SSE instead of polling?",
+            "at": 1796039494672
+          }
+        ],
+        "target": "p_cache"
+      }
+    },
+    {
+      "id": "fr_network",
+      "type": "frame",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "width": 780,
+      "height": 1630,
+      "data": {
+        "title": "1 · Network",
+        "members": [
+          "p_api",
+          "p_fetch",
+          "p_ok",
+          "c_client",
+          "d_raw"
+        ]
+      }
+    },
+    {
+      "id": "fr_data",
+      "type": "frame",
+      "position": {
+        "x": 870,
+        "y": 0
+      },
+      "width": 780,
+      "height": 1630,
+      "data": {
+        "title": "2 · Validate & map",
+        "members": [
+          "p_parse",
+          "p_valid",
+          "p_map",
+          "c_schema",
+          "c_mapper",
+          "d_order"
+        ]
+      }
+    },
+    {
+      "id": "fr_state",
+      "type": "frame",
+      "position": {
+        "x": 1740,
+        "y": 0
+      },
+      "width": 780,
+      "height": 1630,
+      "data": {
+        "title": "3 · State (cache)",
+        "members": [
+          "p_cache",
+          "c_query",
+          "c_mutation"
+        ]
+      }
+    },
+    {
+      "id": "fr_ui",
+      "type": "frame",
+      "position": {
+        "x": 2610,
+        "y": 0
+      },
+      "width": 780,
+      "height": 1630,
+      "data": {
+        "title": "4 · UI",
+        "members": [
+          "p_view",
+          "p_render",
+          "c_view",
+          "c_component",
+          "d_view"
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "f1",
+      "source": "p_api",
+      "target": "p_fetch",
+      "label": "JSON"
+    },
+    {
+      "id": "f2",
+      "source": "p_fetch",
+      "target": "p_ok"
+    },
+    {
+      "id": "f3",
+      "source": "p_ok",
+      "target": "p_parse",
+      "label": "Yes: unknown",
+      "data": {
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "f4",
+      "source": "p_ok",
+      "target": "p_err",
+      "label": "No: ApiError",
+      "data": {
+        "color": "#ef4444",
+        "dashed": true
+      }
+    },
+    {
+      "id": "f5",
+      "source": "p_parse",
+      "target": "p_valid"
+    },
+    {
+      "id": "f6",
+      "source": "p_valid",
+      "target": "p_map",
+      "label": "Yes: OrderDto",
+      "data": {
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "f7",
+      "source": "p_valid",
+      "target": "p_err",
+      "label": "No: ZodError",
+      "data": {
+        "color": "#ef4444",
+        "dashed": true
+      }
+    },
+    {
+      "id": "f8",
+      "source": "p_map",
+      "target": "p_cache",
+      "label": "Order"
+    },
+    {
+      "id": "f9",
+      "source": "p_cache",
+      "target": "p_view",
+      "label": "Order",
+      "data": {
+        "animated": true
+      }
+    },
+    {
+      "id": "f10",
+      "source": "p_view",
+      "target": "p_render",
+      "label": "OrderView",
+      "data": {
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "f11",
+      "source": "p_err",
+      "target": "p_log",
+      "data": {
+        "dashed": true
+      }
+    },
+    {
+      "id": "k1",
+      "source": "c_client",
+      "target": "p_fetch",
+      "data": {
+        "line": "straight",
+        "dashed": true,
+        "arrow": "none"
+      }
+    },
+    {
+      "id": "k2",
+      "source": "c_schema",
+      "target": "p_parse",
+      "data": {
+        "line": "straight",
+        "dashed": true,
+        "arrow": "none"
+      }
+    },
+    {
+      "id": "k3",
+      "source": "c_mapper",
+      "target": "p_map",
+      "data": {
+        "line": "straight",
+        "dashed": true,
+        "arrow": "none"
+      }
+    },
+    {
+      "id": "k4",
+      "source": "c_query",
+      "target": "p_cache",
+      "data": {
+        "line": "straight",
+        "dashed": true,
+        "arrow": "none"
+      }
+    },
+    {
+      "id": "k5",
+      "source": "c_view",
+      "target": "p_view",
+      "data": {
+        "line": "straight",
+        "dashed": true,
+        "arrow": "none"
+      }
+    },
+    {
+      "id": "k6",
+      "source": "c_component",
+      "target": "p_render",
+      "data": {
+        "line": "straight",
+        "dashed": true,
+        "arrow": "none"
+      }
+    },
+    {
+      "id": "k7",
+      "source": "c_mutation",
+      "target": "p_cache",
+      "label": "invalidate",
+      "data": {
+        "dashed": true,
+        "color": "#7c3aed"
+      }
+    },
+    {
+      "id": "d1",
+      "source": "d_raw",
+      "target": "d_order",
+      "label": "toOrder()",
+      "data": {
+        "color": "#7c3aed"
+      }
+    },
+    {
+      "id": "d2",
+      "source": "d_order",
+      "target": "d_view",
+      "label": "toOrderView()",
+      "data": {
+        "color": "#7c3aed"
+      }
+    }
+  ]
+}

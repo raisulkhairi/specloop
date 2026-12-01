@@ -141,6 +141,22 @@ After the developer edits a sequence in the browser, the file stores structured 
 
 - **`headers` and `query`:** one entry per line, `Key: value  # note`.
 - **`responses`:** `description` defaults from the status (200 → OK), and ids are automatically `<node>_r1`, `<node>_r2`, and so on.
+- **`body`:** leave it as `""` for endpoints without a request body (GET, DELETE); an omitted `body` gets a sample body.
+- **Arrow from a response row:** set `sourceHandle` to `res:<response id>:r` (right side) or `:l` (left side). The arrow then leaves from that status row. Put the target to the right of the card so the line stays straight:
+
+```json
+{
+  "nodes": [
+    { "id": "api_me", "type": "api", "data": { "title": "Me", "method": "GET", "url": "/api/v1/me", "body": "", "responses": [{ "status": 200 }, { "status": 401 }] } },
+    { "id": "dashboard", "type": "shape", "data": { "shape": "process", "label": "Show dashboard", "color": "#10b981" } },
+    { "id": "to_login", "type": "shape", "data": { "shape": "display", "label": "Redirect to login", "color": "#ef4444" } }
+  ],
+  "edges": [
+    { "id": "r200", "source": "api_me", "target": "dashboard", "sourceHandle": "res:api_me_r1:r", "data": { "color": "#10b981" } },
+    { "id": "r401", "source": "api_me", "target": "to_login", "sourceHandle": "res:api_me_r2:r", "data": { "color": "#ef4444" } }
+  ]
+}
+```
 
 ## Folder structure (tree)
 

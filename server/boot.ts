@@ -1,4 +1,4 @@
-/** Persiapan server: argumen, folder `.specsight/`, port bebas, dan file runtime untuk skill. */
+/** Server setup: arguments, the `.specsight/` folder, a free port, and the runtime file for the skill. */
 import type { Server } from 'node:http'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -28,7 +28,7 @@ export async function ensureDir(dir: string): Promise<void> {
   if (!existsSync(gi)) await writeFile(gi, GITIGNORE)
 }
 
-/** Listen di 127.0.0.1 mulai `start`; port terpakai → coba berikutnya. */
+/** Listen on 127.0.0.1 starting at `start`; port in use → try the next one. */
 export function listenFree(server: Server, start: number, tries = 20): Promise<{ server: Server; port: number }> {
   return new Promise((ok, fail) => {
     let port = start
@@ -48,7 +48,7 @@ export async function writeRuntime(dir: string, port: number): Promise<void> {
   await writeFile(join(dir, RUNTIME_FILE), JSON.stringify({ port, pid: process.pid, dir }, null, 2) + '\n')
 }
 
-/** Hapus file runtime hanya bila milik proses ini (server lain untuk folder yang sama bisa sudah menimpanya). */
+/** Delete the runtime file only if it belongs to this process (another server for the same folder may have overwritten it). */
 export function removeRuntime(dir: string): void {
   const file = join(dir, RUNTIME_FILE)
   try {

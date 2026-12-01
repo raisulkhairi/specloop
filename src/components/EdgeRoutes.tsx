@@ -6,18 +6,18 @@ import { routeEdges, type Rect, type Route, type EdgeIn } from '../lib/router'
 import { edgeStyleOf } from '../types'
 import { toEdgeIn } from '../lib/edgeInput'
 
-/** Hasil routing semua edge (dibaca FloatingEdge & EdgeToolbar). */
+/** Routing result for all edges (read by FloatingEdge & EdgeToolbar). */
 export const useRoutes = create<{ routes: Map<string, Route> }>(() => ({ routes: new Map() }))
 export const useEdgeRoute = (id: string) => useRoutes((s) => s.routes.get(id))
 
 /**
- * Menghitung rute panah yang menghindari shape untuk SELURUH diagram sekaligus,
- * supaya port bisa disebar dan rute saling menghindar. Dijalankan paling banyak
- * sekali per frame (requestAnimationFrame) saat node digeser.
+ * Computes shape-avoiding arrow routes for the WHOLE diagram at once,
+ * so ports can be spread out and routes avoid each other. Runs at most
+ * once per frame (requestAnimationFrame) while nodes are dragged.
  */
 export function EdgeRoutesComputer() {
   const store = useStoreApi()
-  // signature posisi & ukuran node (string → re-render hanya jika berubah)
+  // node position & size signature (string → re-render only when it changes)
   const nodeSig = useStore((s) => {
     let sig = ''
     for (const n of s.nodeLookup.values()) {
@@ -28,7 +28,7 @@ export function EdgeRoutesComputer() {
     return sig
   })
   const edgeSig = useDocStore((s) => s.edges.map((e) => `${e.id}:${e.source}>${e.target}:${edgeStyleOf(e.data).line}:${typeof e.label === 'string' ? e.label : ''}:${e.data?.sourceColumn ?? ''}>${e.data?.targetColumn ?? ''}:${e.data?.sourceResponse ?? ''}>${e.data?.targetResponse ?? ''}:${e.data?.waypoints?.map((p) => `${p.x},${p.y}`).join(' ') ?? ''}`).join(';'))
-  // urutan kolom tabel / response API menentukan baris tempel panah
+  // table column / API response order determines the arrow attach row
   const columnSig = useDocStore((s) => s.nodes.map((n) => (n.type === 'table' ? `${n.id}:${n.data.columns.map((c) => c.id).join(',')}` : n.type === 'api' ? `${n.id}:${n.data.responses.map((r) => r.id).join(',')}` : '')).join(';'))
   const frame = useRef(0)
 

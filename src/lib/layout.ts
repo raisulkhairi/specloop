@@ -7,7 +7,7 @@ import { applyPoolLayout, isSwimlane } from './swimlane'
 
 type Pos = { x: number; y: number }
 
-/** Geser node & seluruh keturunannya (container) sejauh delta. */
+/** Shift nodes & all their descendants (containers) by delta. */
 function shiftWithDescendants(nodes: AppNode[], moves: Map<string, Pos>): AppNode[] {
   if (!moves.size) return nodes
   const delta = new Map<string, Pos>()
@@ -18,13 +18,13 @@ function shiftWithDescendants(nodes: AppNode[], moves: Map<string, Pos>): AppNod
   return nodes.map((n) => { const d = delta.get(n.id); return d && (d.x || d.y) ? ({ ...n, position: { x: n.position.x + d.x, y: n.position.y + d.y } } as AppNode) : n })
 }
 
-/** Susun isi setiap swimlane (lajur dikunci); container di dalam lajur ikut membawa isinya. */
+/** Lay out the contents of each swimlane (lanes locked); containers inside a lane carry their contents along. */
 export function layoutPools(nodes: AppNode[], edges: AppEdge[], only?: string[]): AppNode[] {
   let out = nodes
   for (const pool of nodes.filter((n) => isSwimlane(n) && (!only || only.includes(n.id)))) {
     const before = new Map(out.map((n) => [n.id, n.position]))
     out = applyPoolLayout(out, edges, pool.id)
-    // layoutPool hanya memindah anggota langsung → isi frame di dalam lajur digeser sejauh frame-nya
+    // layoutPool only moves direct members → contents of frames inside a lane are shifted by their frame's delta
     const kidMoves = new Map<string, Pos>()
     for (const n of out) {
       if (!isContainer(n) || n.id === pool.id) continue
@@ -37,10 +37,10 @@ export function layoutPools(nodes: AppNode[], edges: AppEdge[], only?: string[])
 }
 
 /**
- * Rapikan node yang terhubung edge dengan dagre. Frame/grup dipakai sebagai cluster (compound graph)
- * sehingga anggotanya tetap berkumpul di dalam frame; ukuran frame disesuaikan dengan isinya.
- * Swimlane disusun di dalam dulu (lajur dikunci), lalu diperlakukan sebagai satu blok kaku.
- * Node lepas (tanpa edge, mis. code block) disusun di kanan; container lepas ikut bersama isinya.
+ * Tidy edge-connected nodes with dagre. Frames/groups are used as clusters (compound graph)
+ * so their members stay together inside the frame; the frame is resized to fit its contents.
+ * Swimlanes are laid out internally first (lanes locked), then treated as one rigid block.
+ * Loose nodes (no edges, e.g. code blocks) are stacked on the right; loose containers move with their contents.
  */
 export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' | 'LR' = 'TB'): AppNode[] {
   const nodes = layoutPools(input, edges)
@@ -49,7 +49,7 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
   g.setDefaultEdgeLabel(() => ({}))
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const parents = parentMap(nodes)
-  /** node yang mewakili id di graf luar: swimlane terdekat yang memuatnya, atau dirinya sendiri */
+  /** node representing the id in the outer graph: the nearest swimlane containing it, or itself */
   const rep = (id: string) => {
     let r = id, p = parents.get(id)
     const seen = new Set<string>()
@@ -57,7 +57,7 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
     return r
   }
 
-  // node yang ikut graf: ujung edge (bukan frame) + seluruh isi frame yang memuat salah satunya
+  // nodes in the graph: edge endpoints (not frames) + all contents of frames containing any of them
   const inGraph = new Set<string>()
   for (const e of edges) for (const raw of [e.source, e.target]) {
     if (!byId.has(raw)) continue
@@ -70,18 +70,18 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
     while (p && !frames.has(p) && isFrame(byId.get(p)!)) { frames.add(p); p = parents.get(p) }
   }
   for (const f of [...frames]) for (const d of descendants(f, nodes)) {
-    if (rep(d) !== d) continue // isi swimlane ikut swimlane-nya
+    if (rep(d) !== d) continue // swimlane contents move with their swimlane
     const n = byId.get(d)!
     if (isFrame(n)) frames.add(d)
     else if (n.type !== 'arrow') inGraph.add(d)
   }
 
   for (const id of inGraph) g.setNode(id, nodeSize(byId.get(id)!))
-  // frame tanpa isi di graf tidak bisa jadi cluster dagre
+  // a frame with no contents in the graph can't be a dagre cluster
   const clusters = [...frames].filter((f) => [...descendants(f, nodes)].some((d) => inGraph.has(d)))
   for (const f of clusters) g.setNode(f, {})
   for (const id of [...inGraph, ...clusters]) { const p = parents.get(id); if (p && clusters.includes(p)) g.setParent(id, p) }
-  // dagre tidak mendukung edge ke cluster → edge yang menyentuh frame dilewati; edge di dalam satu swimlane sudah diatur
+  // dagre doesn't support edges to clusters → edges touching frames are skipped; edges within one swimlane are already handled
   const seenEdge = new Set<string>()
   for (const e of edges) {
     if (!byId.has(e.source) || !byId.has(e.target)) continue
@@ -102,7 +102,7 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
     maxX = Math.max(maxX, pos.x + width)
     minY = Math.min(minY, pos.y)
   }
-  // frame: kotak cluster dagre diperluas supaya judul & padding muat (dalam → luar)
+  // frame: dagre cluster box is expanded to fit title & padding (inner → outer)
   const depth = (id: string) => { let d = 0, p = parents.get(id); while (p) { d++; p = parents.get(p) } return d }
   for (const f of [...clusters].sort((a, b) => depth(b) - depth(a))) {
     const fn = byId.get(f)
@@ -117,9 +117,9 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
   }
   if (!isFinite(minY)) minY = 0
 
-  // node/container lepas disusun vertikal di sebelah kanan
+  // loose nodes/containers are stacked vertically on the right
   let y = minY
-  // panah bebas tidak dipindah; komentar yang menempel ke node diletakkan di sampingnya setelah layout
+  // free arrows aren't moved; comments attached to a node are placed beside it after layout
   const pinned = (n: AppNode) => n.type === 'comment' && !!n.data.target && byId.has(n.data.target)
   const loose = nodes.filter((n) => !placed.has(n.id) && n.type !== 'arrow' && !parents.has(n.id) && !pinned(n))
   for (const n of loose) {
@@ -127,7 +127,7 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
     y += nodeSize(n).height + 40
   }
 
-  // swimlane & container lepas: blok kaku — isinya ikut bergeser sejauh blok itu
+  // swimlanes & loose containers: rigid blocks — their contents shift by the block's delta
   const rigid = new Map<string, Pos>()
   for (const [id, p] of placed) {
     const n = byId.get(id)!
@@ -141,7 +141,7 @@ export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' |
   return placeComments(shiftWithDescendants(laid, rigid))
 }
 
-/** Komentar yang menempel ke node dipindah ke samping node itu (berurutan bila satu node punya beberapa). */
+/** Comments attached to a node are moved beside that node (stacked when one node has several). */
 function placeComments(nodes: AppNode[]): AppNode[] {
   const out = [...nodes]
   for (let i = 0; i < out.length; i++) {
@@ -149,7 +149,7 @@ function placeComments(nodes: AppNode[]): AppNode[] {
     if (c.type !== 'comment' || !c.data.target) continue
     const t = out.find((n) => n.id === c.data.target)
     if (!t) continue
-    // hanya komentar sebelumnya yang sudah ditempatkan ulang yang dipakai sebagai acuan tumpukan
+    // only earlier, already-repositioned comments are used as the stacking reference
     out[i] = { ...c, position: besideTarget(t, out.slice(0, i), c.id) }
   }
   return out
@@ -158,9 +158,9 @@ function placeComments(nodes: AppNode[]): AppNode[] {
 const NEW_GAP = 120
 
 /**
- * Tata hanya node `ids` (node tanpa posisi di file). Node lain tidak dipindah: hasil tata letak diletakkan
- * di kanan bounding box node yang sudah berposisi, atau mulai (0,0) bila semua node baru.
- * Komentar baru yang menempel ke node berposisi diletakkan di samping node itu.
+ * Lay out only nodes `ids` (nodes without a position in the file). Other nodes aren't moved: the layout result is placed
+ * to the right of the positioned nodes' bounding box, or starting at (0,0) when all nodes are new.
+ * New comments attached to a positioned node are placed beside that node.
  */
 export function placeUnpositioned(nodes: AppNode[], edges: AppEdge[], ids: string[], direction: 'TB' | 'LR' = 'TB'): AppNode[] {
   if (!ids.length) return nodes
@@ -188,7 +188,7 @@ export function placeUnpositioned(nodes: AppNode[], edges: AppEdge[], ids: strin
     const l = sized.get(n.id)!
     return { ...n, position: p, ...(l.width !== n.width || l.height !== n.height ? { width: l.width, height: l.height } : {}) } as AppNode
   })
-  // komentar baru → di samping target berposisinya (berurutan)
+  // new comments → beside their positioned target (stacked)
   for (let i = 0; i < out.length; i++) {
     const c = out[i]
     if (!fresh.has(c.id) || !pinnedToFixed(c) || c.type !== 'comment') continue

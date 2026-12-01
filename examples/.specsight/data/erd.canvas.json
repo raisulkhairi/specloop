@@ -1,0 +1,374 @@
+{
+  "specsight": 1,
+  "name": "ERD",
+  "nodes": [
+    {
+      "id": "tbl_users",
+      "type": "table",
+      "position": {
+        "x": 25,
+        "y": 790
+      },
+      "data": {
+        "name": "users",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigserial",
+            "pk": true,
+            "id": "c_id"
+          },
+          {
+            "name": "email",
+            "type": "varchar(255)",
+            "unique": true,
+            "id": "c_email"
+          },
+          {
+            "name": "password_hash",
+            "type": "varchar(255)",
+            "id": "c_password_hash"
+          },
+          {
+            "name": "name",
+            "type": "varchar(120)",
+            "id": "c_name"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "id": "c_created_at"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tbl_addresses",
+      "type": "table",
+      "position": {
+        "x": 103,
+        "y": 536
+      },
+      "data": {
+        "name": "addresses",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigserial",
+            "pk": true,
+            "id": "c_id"
+          },
+          {
+            "name": "user_id",
+            "type": "bigint",
+            "fk": true,
+            "id": "c_user_id"
+          },
+          {
+            "name": "line1",
+            "type": "text",
+            "id": "c_line1"
+          },
+          {
+            "name": "city",
+            "type": "varchar(80)",
+            "id": "c_city"
+          },
+          {
+            "name": "postal_code",
+            "type": "varchar(10)",
+            "id": "c_postal_code"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tbl_products",
+      "type": "table",
+      "position": {
+        "x": 344,
+        "y": 268
+      },
+      "data": {
+        "name": "products",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigserial",
+            "pk": true,
+            "id": "c_id"
+          },
+          {
+            "name": "sku",
+            "type": "varchar(40)",
+            "unique": true,
+            "id": "c_sku"
+          },
+          {
+            "name": "name",
+            "type": "varchar(200)",
+            "id": "c_name"
+          },
+          {
+            "name": "price",
+            "type": "numeric(12,2)",
+            "id": "c_price"
+          },
+          {
+            "name": "stock",
+            "type": "integer",
+            "note": "reserved stock is subtracted",
+            "id": "c_stock"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tbl_orders",
+      "type": "table",
+      "position": {
+        "x": 25,
+        "y": 254
+      },
+      "data": {
+        "name": "orders",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigserial",
+            "pk": true,
+            "id": "c_id"
+          },
+          {
+            "name": "user_id",
+            "type": "bigint",
+            "fk": true,
+            "id": "c_user_id"
+          },
+          {
+            "name": "address_id",
+            "type": "bigint",
+            "fk": true,
+            "id": "c_address_id"
+          },
+          {
+            "name": "status",
+            "type": "order_status",
+            "id": "c_status"
+          },
+          {
+            "name": "total",
+            "type": "numeric(12,2)",
+            "id": "c_total"
+          },
+          {
+            "name": "expires_at",
+            "type": "timestamptz",
+            "nullable": true,
+            "id": "c_expires_at"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tbl_order_items",
+      "type": "table",
+      "position": {
+        "x": 334,
+        "y": 14
+      },
+      "data": {
+        "name": "order_items",
+        "columns": [
+          {
+            "name": "order_id",
+            "type": "bigint",
+            "pk": true,
+            "fk": true,
+            "id": "c_order_id"
+          },
+          {
+            "name": "product_id",
+            "type": "bigint",
+            "pk": true,
+            "fk": true,
+            "id": "c_product_id"
+          },
+          {
+            "name": "qty",
+            "type": "integer",
+            "id": "c_qty"
+          },
+          {
+            "name": "price",
+            "type": "numeric(12,2)",
+            "note": "price at checkout",
+            "id": "c_price"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tbl_payments",
+      "type": "table",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "name": "payments",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigserial",
+            "pk": true,
+            "id": "c_id"
+          },
+          {
+            "name": "order_id",
+            "type": "bigint",
+            "fk": true,
+            "unique": true,
+            "id": "c_order_id"
+          },
+          {
+            "name": "method",
+            "type": "varchar(30)",
+            "id": "c_method"
+          },
+          {
+            "name": "transaction_id",
+            "type": "varchar(64)",
+            "nullable": true,
+            "id": "c_transaction_id"
+          },
+          {
+            "name": "paid_at",
+            "type": "timestamptz",
+            "nullable": true,
+            "id": "c_paid_at"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tbl_refresh_tokens",
+      "type": "table",
+      "position": {
+        "x": 420,
+        "y": 790
+      },
+      "data": {
+        "name": "refresh_tokens",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigserial",
+            "pk": true,
+            "id": "c_id"
+          },
+          {
+            "name": "user_id",
+            "type": "bigint",
+            "fk": true,
+            "id": "c_user_id"
+          },
+          {
+            "name": "token_hash",
+            "type": "char(64)",
+            "unique": true,
+            "id": "c_token_hash"
+          },
+          {
+            "name": "expires_at",
+            "type": "timestamptz",
+            "id": "c_expires_at"
+          },
+          {
+            "name": "revoked_at",
+            "type": "timestamptz",
+            "nullable": true,
+            "id": "c_revoked_at"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "id": "c_created_at"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "fk_addr_user",
+      "source": "tbl_addresses",
+      "target": "tbl_users",
+      "data": {
+        "relation": "n-1",
+        "sourceColumn": "c_user_id",
+        "targetColumn": "c_id"
+      }
+    },
+    {
+      "id": "fk_order_user",
+      "source": "tbl_orders",
+      "target": "tbl_users",
+      "data": {
+        "relation": "n-1",
+        "sourceColumn": "c_user_id",
+        "targetColumn": "c_id"
+      }
+    },
+    {
+      "id": "fk_order_addr",
+      "source": "tbl_orders",
+      "target": "tbl_addresses",
+      "data": {
+        "relation": "n-1",
+        "sourceColumn": "c_address_id",
+        "targetColumn": "c_id"
+      }
+    },
+    {
+      "id": "fk_item_order",
+      "source": "tbl_order_items",
+      "target": "tbl_orders",
+      "data": {
+        "relation": "n-1",
+        "sourceColumn": "c_order_id",
+        "targetColumn": "c_id"
+      }
+    },
+    {
+      "id": "fk_item_product",
+      "source": "tbl_order_items",
+      "target": "tbl_products",
+      "data": {
+        "relation": "n-1",
+        "sourceColumn": "c_product_id",
+        "targetColumn": "c_id"
+      }
+    },
+    {
+      "id": "fk_pay_order",
+      "source": "tbl_payments",
+      "target": "tbl_orders",
+      "data": {
+        "relation": "1-1",
+        "sourceColumn": "c_order_id",
+        "targetColumn": "c_id"
+      }
+    },
+    {
+      "id": "fk_token_user",
+      "source": "tbl_refresh_tokens",
+      "target": "tbl_users",
+      "data": {
+        "relation": "n-1",
+        "sourceColumn": "c_user_id",
+        "targetColumn": "c_id"
+      }
+    }
+  ]
+}

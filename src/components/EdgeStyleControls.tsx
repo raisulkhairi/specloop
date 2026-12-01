@@ -4,18 +4,18 @@ import { COLORS, type EdgeStyle, type LineKind, type ArrowHead } from '../types'
 type Props = { style: EdgeStyle; onChange: (patch: Partial<EdgeStyle>) => void; onDelete: () => void; children?: React.ReactNode }
 
 const LINES: { v: LineKind; title: string; icon: React.ReactNode }[] = [
-  { v: 'step', title: 'Siku', icon: <CornerDownRight size={14} /> },
-  { v: 'straight', title: 'Lurus', icon: <MoveRight size={14} /> },
-  { v: 'curve', title: 'Lengkung', icon: <Spline size={14} /> },
+  { v: 'step', title: 'Elbow', icon: <CornerDownRight size={14} /> },
+  { v: 'straight', title: 'Straight', icon: <MoveRight size={14} /> },
+  { v: 'curve', title: 'Curved', icon: <Spline size={14} /> },
 ]
 const HEADS: { v: ArrowHead; title: string; icon: React.ReactNode }[] = [
-  { v: 'end', title: 'Panah di ujung', icon: <MoveRight size={14} /> },
-  { v: 'both', title: 'Dua arah', icon: <ArrowLeftRight size={14} /> },
-  { v: 'none', title: 'Tanpa kepala', icon: <Minus size={14} /> },
+  { v: 'end', title: 'Arrow at end', icon: <MoveRight size={14} /> },
+  { v: 'both', title: 'Two-way', icon: <ArrowLeftRight size={14} /> },
+  { v: 'none', title: 'No arrowhead', icon: <Minus size={14} /> },
 ]
 const EDGE_COLORS = ['#8b93a7', ...COLORS.filter((c) => c !== '#64748b')]
 
-/** Kontrol gaya garis/panah — dipakai toolbar edge dan toolbar panah bebas. */
+/** Line/arrow style controls — used by the edge toolbar and the free arrow toolbar. */
 export function EdgeStyleControls({ style, onChange, onDelete, children }: Props) {
   return (
     <div
@@ -26,8 +26,8 @@ export function EdgeStyleControls({ style, onChange, onDelete, children }: Props
       <Seg>{LINES.map((l) => <Btn key={l.v} title={l.title} active={style.line === l.v} onClick={() => onChange({ line: l.v })}>{l.icon}</Btn>)}</Seg>
       <Sep />
       <Seg>
-        <Btn title="Garis solid" active={!style.dashed} onClick={() => onChange({ dashed: false })}><span className="block h-0.5 w-4 rounded bg-current" /></Btn>
-        <Btn title="Putus-putus" active={style.dashed} onClick={() => onChange({ dashed: true })}><span className="block w-4 border-t-2 border-dashed border-current" /></Btn>
+        <Btn title="Solid line" active={!style.dashed} onClick={() => onChange({ dashed: false })}><span className="block h-0.5 w-4 rounded bg-current" /></Btn>
+        <Btn title="Dashed" active={style.dashed} onClick={() => onChange({ dashed: true })}><span className="block w-4 border-t-2 border-dashed border-current" /></Btn>
       </Seg>
       <Sep />
       <Seg>{HEADS.map((h) => <Btn key={h.v} title={h.title} active={style.arrow === h.v} onClick={() => onChange({ arrow: h.v })}>{h.icon}</Btn>)}</Seg>
@@ -42,9 +42,9 @@ export function EdgeStyleControls({ style, onChange, onDelete, children }: Props
         />
       ))}
       <Sep />
-      <Btn title="Animasi aliran" active={style.animated} onClick={() => onChange({ animated: !style.animated })}><Zap size={14} /></Btn>
+      <Btn title="Flow animation" active={style.animated} onClick={() => onChange({ animated: !style.animated })}><Zap size={14} /></Btn>
       {children}
-      <Btn title="Hapus" onClick={onDelete} danger><Trash2 size={14} /></Btn>
+      <Btn title="Delete" onClick={onDelete} danger><Trash2 size={14} /></Btn>
     </div>
   )
 }

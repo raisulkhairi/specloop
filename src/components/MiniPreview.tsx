@@ -4,10 +4,10 @@ import { SHAPES } from '../../shared/shapeKinds'
 import { parseTree } from '../lib/fileTree'
 import { METHOD_COLOR, statusColor } from '../lib/apiContract'
 
-/** Thumbnail SVG statis dari isi dokumen untuk kartu di Home. */
+/** Static SVG thumbnail of the document content for cards on Home. */
 export function MiniPreview({ nodes, edges }: { nodes: AppNode[]; edges: AppEdge[] }) {
-  if (!nodes.length) return <div className="grid h-full place-items-center font-mono text-xs text-dim">kanvas kosong</div>
-  // frame digambar paling dulu supaya berada di belakang isinya
+  if (!nodes.length) return <div className="grid h-full place-items-center font-mono text-xs text-dim">empty canvas</div>
+  // frames are drawn first so they sit behind their contents
   const boxes = [...nodes].sort((a, b) => Number(b.type === 'frame' || b.type === 'swimlane') - Number(a.type === 'frame' || a.type === 'swimlane')).map((n) => ({ n, ...nodeSize(n), x: n.position.x, y: n.position.y }))
   const minX = Math.min(...boxes.map((b) => b.x)), minY = Math.min(...boxes.map((b) => b.y))
   const maxX = Math.max(...boxes.map((b) => b.x + b.width)), maxY = Math.max(...boxes.map((b) => b.y + b.height))

@@ -10,7 +10,7 @@ import { toast } from '../components/Toast'
 
 function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNodeT>) {
   const src = useImageUrl(data.imageId)
-  // gambar gagal dimuat (file di assets/ hilang) → tampilkan penanda; dicoba lagi bila id berganti
+  // image failed to load (file in assets/ missing) → show a placeholder; retried when the id changes
   const [broken, setBroken] = useState<string | null>(null)
   const url = src && broken !== src ? src : null
   const fileRef = useRef<HTMLInputElement>(null)
@@ -26,7 +26,7 @@ function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNod
       const meta = await saveImage(f, f.name)
       const st = useDocStore.getState()
       st.snapshot()
-      // pertahankan lebar, sesuaikan tinggi dengan rasio gambar baru
+      // keep the width, adjust the height to the new image's aspect ratio
       const w = width ?? 300
       st.setGraph(
         st.nodes.map((n) => (n.id === id ? ({ ...n, height: Math.round((w * meta.height) / meta.width), data: { ...n.data, imageId: meta.id, name: meta.name } } as typeof n) : n)),
@@ -48,10 +48,10 @@ function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNod
   return (
     <>
       <FloatingToolbar id={id} selected={selected}>
-        <IconBtn title={data.radius ? 'Sudut tajam' : 'Sudut membulat'} onClick={() => set({ radius: data.radius ? 0 : 12 })} className={data.radius ? 'text-violet-soft' : ''}>
+        <IconBtn title={data.radius ? 'Sharp corners' : 'Rounded corners'} onClick={() => set({ radius: data.radius ? 0 : 12 })} className={data.radius ? 'text-violet-soft' : ''}>
           <SquareRoundCorner size={14} />
         </IconBtn>
-        <IconBtn title="Ganti gambar" onClick={() => fileRef.current?.click()}><Replace size={14} /></IconBtn>
+        <IconBtn title="Replace image" onClick={() => fileRef.current?.click()}><Replace size={14} /></IconBtn>
         <IconBtn title="Download" onClick={download}><Download size={14} /></IconBtn>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { replace(e.target.files?.[0]); e.target.value = '' }} />
       </FloatingToolbar>
@@ -66,7 +66,7 @@ function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNod
       >
         {url === null && (
           <div className="grid h-full w-full place-items-center border border-dashed border-line-hi text-center text-xs text-muted">
-            <div><ImageOff className="mx-auto mb-1" size={20} />Gambar tidak ditemukan</div>
+            <div><ImageOff className="mx-auto mb-1" size={20} />Image not found</div>
           </div>
         )}
         {url && <img src={url} alt={data.name} draggable={false} onError={() => setBroken(url)} className="pointer-events-none h-full w-full select-none object-cover" />}

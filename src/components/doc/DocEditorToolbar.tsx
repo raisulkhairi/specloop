@@ -13,10 +13,10 @@ const FONTS = [
   { label: 'Mono', value: 'var(--font-mono)' },
 ]
 const BLOCKS = [
-  { label: 'Teks biasa', value: 'p' },
-  { label: 'Judul 1', value: 'h1' },
-  { label: 'Judul 2', value: 'h2' },
-  { label: 'Judul 3', value: 'h3' },
+  { label: 'Normal text', value: 'p' },
+  { label: 'Heading 1', value: 'h1' },
+  { label: 'Heading 2', value: 'h2' },
+  { label: 'Heading 3', value: 'h3' },
 ]
 
 const px = (v: unknown) => (typeof v === 'string' && v.endsWith('px') ? Number.parseFloat(v) : null)
@@ -25,7 +25,7 @@ export function Btn({ label, active, disabled, onClick, children }: { label: str
   return (
     <button
       type="button" title={label} aria-label={label} aria-pressed={active} disabled={disabled}
-      // jangan ambil fokus dari editor supaya seleksi tidak hilang
+      // don't steal focus from the editor so the selection is kept
       onMouseDown={(e) => e.preventDefault()} onClick={onClick}
       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${active ? 'bg-violet/25 text-violet-soft' : 'text-muted hover:bg-card hover:text-ink'}`}
     >{children}</button>
@@ -71,7 +71,7 @@ export function DocEditorToolbar({ editor, onEmbed }: { editor: Editor; onEmbed:
   const setBlock = (v: string) => (v === 'p' ? c().setParagraph().run() : c().setHeading({ level: Number(v[1]) as 1 | 2 | 3 }).run())
   const editLink = async () => {
     const prev = (editor.getAttributes('link').href as string | undefined) ?? ''
-    const url = await promptDialog({ title: prev ? 'Ubah tautan' : 'Sisipkan tautan', label: 'URL', defaultValue: prev, placeholder: 'https://…', confirmLabel: 'Simpan' })
+    const url = await promptDialog({ title: prev ? 'Edit link' : 'Insert link', label: 'URL', defaultValue: prev, placeholder: 'https://…', confirmLabel: 'Save' })
     if (url === null) { editor.commands.focus(); return }
     if (!url.trim()) { c().extendMarkRange('link').unsetLink().run(); return }
     const href = /^[a-z][a-z0-9+.-]*:|^\/|^#/i.test(url.trim()) ? url.trim() : `https://${url.trim()}`
@@ -80,52 +80,52 @@ export function DocEditorToolbar({ editor, onEmbed }: { editor: Editor; onEmbed:
   }
 
   return (
-    <div role="toolbar" aria-label="Format dokumen" className="flex shrink-0 flex-wrap items-center gap-0.5 gap-y-1 border-b border-line bg-panel px-3 py-1.5">
-      <Btn label="Urungkan (Ctrl+Z)" disabled={!st.canUndo} onClick={() => c().undo().run()}><Undo2 size={16} /></Btn>
-      <Btn label="Ulangi (Ctrl+Shift+Z)" disabled={!st.canRedo} onClick={() => c().redo().run()}><Redo2 size={16} /></Btn>
+    <div role="toolbar" aria-label="Document formatting" className="flex shrink-0 flex-wrap items-center gap-0.5 gap-y-1 border-b border-line bg-panel px-3 py-1.5">
+      <Btn label="Undo (Ctrl+Z)" disabled={!st.canUndo} onClick={() => c().undo().run()}><Undo2 size={16} /></Btn>
+      <Btn label="Redo (Ctrl+Shift+Z)" disabled={!st.canRedo} onClick={() => c().redo().run()}><Redo2 size={16} /></Btn>
       <Sep />
-      <select aria-label="Jenis paragraf" value={st.block} onChange={(e) => setBlock(e.target.value)} className={`${selectCls} w-[112px]`}>
+      <select aria-label="Paragraph style" value={st.block} onChange={(e) => setBlock(e.target.value)} className={`${selectCls} w-[112px]`}>
         {BLOCKS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
       </select>
-      <select aria-label="Jenis huruf" value={st.fontFamily} onChange={(e) => (e.target.value ? c().setFontFamily(e.target.value).run() : c().unsetFontFamily().run())} className={`${selectCls} ml-1 w-[78px]`}>
+      <select aria-label="Font" value={st.fontFamily} onChange={(e) => (e.target.value ? c().setFontFamily(e.target.value).run() : c().unsetFontFamily().run())} className={`${selectCls} ml-1 w-[78px]`}>
         {FONTS.map((f) => <option key={f.label} value={f.value}>{f.label}</option>)}
       </select>
       <Sep />
-      <div className="flex items-center" aria-label="Ukuran huruf">
-        <Btn label="Perkecil huruf" disabled={size <= FONT_SIZES[0]} onClick={() => step(-1)}><Minus size={14} /></Btn>
-        <select aria-label="Ukuran huruf" value={size} onChange={(e) => setSize(Number(e.target.value))} className={`${selectCls} w-[58px] text-center`}>
+      <div className="flex items-center" aria-label="Font size">
+        <Btn label="Decrease font size" disabled={size <= FONT_SIZES[0]} onClick={() => step(-1)}><Minus size={14} /></Btn>
+        <select aria-label="Font size" value={size} onChange={(e) => setSize(Number(e.target.value))} className={`${selectCls} w-[58px] text-center`}>
           {(FONT_SIZES.includes(size) ? FONT_SIZES : [...FONT_SIZES, size].sort((a, b) => a - b)).map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <Btn label="Perbesar huruf" disabled={size >= FONT_SIZES[FONT_SIZES.length - 1]} onClick={() => step(1)}><Plus size={14} /></Btn>
+        <Btn label="Increase font size" disabled={size >= FONT_SIZES[FONT_SIZES.length - 1]} onClick={() => step(1)}><Plus size={14} /></Btn>
       </div>
       <Sep />
-      <Btn label="Tebal (Ctrl+B)" active={st.bold} onClick={() => c().toggleBold().run()}><Bold size={16} /></Btn>
-      <Btn label="Miring (Ctrl+I)" active={st.italic} onClick={() => c().toggleItalic().run()}><Italic size={16} /></Btn>
-      <Btn label="Garis bawah (Ctrl+U)" active={st.underline} onClick={() => c().toggleUnderline().run()}><Underline size={16} /></Btn>
-      <Btn label="Coret (Ctrl+Shift+S)" active={st.strike} onClick={() => c().toggleStrike().run()}><Strikethrough size={16} /></Btn>
-      <ColorBtn label="Warna teks" value={st.color} onChange={(v) => c().setColor(v).run()}><Baseline size={15} /></ColorBtn>
-      <ColorBtn label="Warna sorotan" value={st.highlight} onChange={(v) => c().setHighlight({ color: v }).run()}><Highlighter size={15} /></ColorBtn>
+      <Btn label="Bold (Ctrl+B)" active={st.bold} onClick={() => c().toggleBold().run()}><Bold size={16} /></Btn>
+      <Btn label="Italic (Ctrl+I)" active={st.italic} onClick={() => c().toggleItalic().run()}><Italic size={16} /></Btn>
+      <Btn label="Underline (Ctrl+U)" active={st.underline} onClick={() => c().toggleUnderline().run()}><Underline size={16} /></Btn>
+      <Btn label="Strikethrough (Ctrl+Shift+S)" active={st.strike} onClick={() => c().toggleStrike().run()}><Strikethrough size={16} /></Btn>
+      <ColorBtn label="Text color" value={st.color} onChange={(v) => c().setColor(v).run()}><Baseline size={15} /></ColorBtn>
+      <ColorBtn label="Highlight color" value={st.highlight} onChange={(v) => c().setHighlight({ color: v }).run()}><Highlighter size={15} /></ColorBtn>
       <Sep />
-      <Btn label="Rata kiri" active={st.align === 'left'} onClick={() => c().setTextAlign('left').run()}><AlignLeft size={16} /></Btn>
-      <Btn label="Rata tengah" active={st.align === 'center'} onClick={() => c().setTextAlign('center').run()}><AlignCenter size={16} /></Btn>
-      <Btn label="Rata kanan" active={st.align === 'right'} onClick={() => c().setTextAlign('right').run()}><AlignRight size={16} /></Btn>
-      <Btn label="Rata kanan-kiri" active={st.align === 'justify'} onClick={() => c().setTextAlign('justify').run()}><AlignJustify size={16} /></Btn>
+      <Btn label="Align left" active={st.align === 'left'} onClick={() => c().setTextAlign('left').run()}><AlignLeft size={16} /></Btn>
+      <Btn label="Align center" active={st.align === 'center'} onClick={() => c().setTextAlign('center').run()}><AlignCenter size={16} /></Btn>
+      <Btn label="Align right" active={st.align === 'right'} onClick={() => c().setTextAlign('right').run()}><AlignRight size={16} /></Btn>
+      <Btn label="Justify" active={st.align === 'justify'} onClick={() => c().setTextAlign('justify').run()}><AlignJustify size={16} /></Btn>
       <Sep />
-      <Btn label="Daftar poin" active={st.bullet} onClick={() => c().toggleBulletList().run()}><List size={16} /></Btn>
-      <Btn label="Daftar bernomor" active={st.ordered} onClick={() => c().toggleOrderedList().run()}><ListOrdered size={16} /></Btn>
-      <Btn label="Daftar tugas" active={st.task} onClick={() => c().toggleTaskList().run()}><ListChecks size={16} /></Btn>
+      <Btn label="Bulleted list" active={st.bullet} onClick={() => c().toggleBulletList().run()}><List size={16} /></Btn>
+      <Btn label="Numbered list" active={st.ordered} onClick={() => c().toggleOrderedList().run()}><ListOrdered size={16} /></Btn>
+      <Btn label="Task list" active={st.task} onClick={() => c().toggleTaskList().run()}><ListChecks size={16} /></Btn>
       <Sep />
-      <Btn label="Tautan" active={st.link} onClick={editLink}><Link2 size={16} /></Btn>
-      <Btn label="Kutipan" active={st.quote} onClick={() => c().toggleBlockquote().run()}><Quote size={16} /></Btn>
-      <Btn label="Kode sebaris" active={st.code} onClick={() => c().toggleCode().run()}><Code size={16} /></Btn>
-      <Btn label="Blok kode" active={st.codeBlock} onClick={() => c().toggleCodeBlock().run()}><SquareCode size={16} /></Btn>
-      <Btn label="Tabel" active={st.table} onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table size={16} /></Btn>
-      <Btn label="Garis pemisah" onClick={() => c().setHorizontalRule().run()}><span className="text-[15px] leading-none">―</span></Btn>
-      <Btn label="Hapus format" onClick={() => c().unsetAllMarks().unsetTextAlign().run()}><RemoveFormatting size={16} /></Btn>
+      <Btn label="Link" active={st.link} onClick={editLink}><Link2 size={16} /></Btn>
+      <Btn label="Quote" active={st.quote} onClick={() => c().toggleBlockquote().run()}><Quote size={16} /></Btn>
+      <Btn label="Inline code" active={st.code} onClick={() => c().toggleCode().run()}><Code size={16} /></Btn>
+      <Btn label="Code block" active={st.codeBlock} onClick={() => c().toggleCodeBlock().run()}><SquareCode size={16} /></Btn>
+      <Btn label="Table" active={st.table} onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table size={16} /></Btn>
+      <Btn label="Divider" onClick={() => c().setHorizontalRule().run()}><span className="text-[15px] leading-none">―</span></Btn>
+      <Btn label="Clear formatting" onClick={() => c().unsetAllMarks().unsetTextAlign().run()}><RemoveFormatting size={16} /></Btn>
       <Sep />
       <button
         type="button" onMouseDown={(e) => e.preventDefault()} onClick={onEmbed}
-        title="Sisipkan elemen dari Editor (API contract, ERD, struktur folder, diagram…) — selalu ikut versi terbaru"
+        title="Insert an element from the Editor (API contract, ERD, folder structure, diagram…) — always shows the latest version"
         className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-violet/40 bg-violet/10 px-2.5 text-[12.5px] font-medium text-violet-soft hover:bg-violet/20"
       ><Blocks size={15} />Embed</button>
     </div>

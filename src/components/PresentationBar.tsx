@@ -7,18 +7,18 @@ import { focusRect } from '../lib/presentation'
 import { layoutSequence } from '../../shared/sequence'
 
 const AUTOPLAY_MS = 2200
-const MIN_VIEW = { width: 980, height: 560 } // kamera tidak memperbesar node kecil berlebihan (zoom ±1–1.5×)
+const MIN_VIEW = { width: 980, height: 560 } // the camera does not over-zoom small nodes (zoom ±1–1.5×)
 
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
-/** Bar kontrol + pengendali kamera, keyboard dan autoplay selama mode presentasi. */
+/** Control bar + camera, keyboard and autoplay handling during presentation mode. */
 export function PresentationBar() {
   const { active, steps, index, playing, follow } = usePresentation()
   const p = usePresentation.getState
   const { fitBounds, fitView } = useReactFlow()
   const [full, setFull] = useState(!!document.fullscreenElement)
 
-  // kamera mengikuti langkah aktif
+  // the camera follows the active step
   useEffect(() => {
     if (!active || !follow) return
     const step = steps[index]
@@ -60,7 +60,7 @@ export function PresentationBar() {
     return () => window.removeEventListener('keydown', onKey)
   }, [active, p])
 
-  // keluar: tampilkan lagi seluruh diagram (hanya saat transisi aktif → selesai)
+  // exit: show the whole diagram again (only on the active → finished transition)
   const wasActive = useRef(active)
   useEffect(() => {
     const was = wasActive.current
@@ -83,19 +83,19 @@ export function PresentationBar() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex flex-col items-center gap-2">
-      {index === 0 && <p className="rounded-full border border-line bg-card/90 px-3 py-1 font-mono text-[10.5px] text-muted">← → / Spasi navigasi · P putar · Esc keluar</p>}
+      {index === 0 && <p className="rounded-full border border-line bg-card/90 px-3 py-1 font-mono text-[10.5px] text-muted">← → / Space navigate · P play · Esc exit</p>}
       <div className="pointer-events-auto flex w-[min(720px,92vw)] flex-col overflow-hidden rounded-2xl border border-line bg-card/95 shadow-2xl shadow-black/60 backdrop-blur">
         <div className="flex items-center gap-1.5 px-2.5 py-2">
-          <Btn title="Sebelumnya (←)" disabled={index === 0} onClick={() => { p().setPlaying(false); p().prev() }}><ChevronLeft size={18} /></Btn>
-          <Btn title={playing ? 'Jeda (P)' : 'Putar otomatis (P)'} onClick={() => p().setPlaying(!playing)} primary>
+          <Btn title="Previous (←)" disabled={index === 0} onClick={() => { p().setPlaying(false); p().prev() }}><ChevronLeft size={18} /></Btn>
+          <Btn title={playing ? 'Pause (P)' : 'Autoplay (P)'} onClick={() => p().setPlaying(!playing)} primary>
             {playing ? <Pause size={16} /> : <Play size={16} />}
           </Btn>
-          <Btn title="Berikutnya (→)" disabled={index >= steps.length - 1} onClick={() => { p().setPlaying(false); p().next() }}><ChevronRight size={18} /></Btn>
+          <Btn title="Next (→)" disabled={index >= steps.length - 1} onClick={() => { p().setPlaying(false); p().next() }}><ChevronRight size={18} /></Btn>
           <span className="ml-1 shrink-0 font-mono text-[11.5px] text-muted">{index + 1} / {steps.length}</span>
           <p className={`mx-2 min-w-0 flex-1 truncate text-[13.5px] font-medium ${step?.revisit ? 'text-muted' : 'text-ink'}`} title={step?.label}>{step?.label}</p>
-          <Btn title={follow ? 'Kamera mengikuti langkah (klik untuk bebas)' : 'Kamera bebas (klik untuk mengikuti)'} active={follow} onClick={() => p().setFollow(!follow)}><Crosshair size={16} /></Btn>
-          <Btn title={full ? 'Keluar layar penuh' : 'Layar penuh'} onClick={toggleFull}>{full ? <Minimize size={16} /> : <Maximize size={16} />}</Btn>
-          <Btn title="Keluar presentasi (Esc)" onClick={() => p().stop()}><X size={17} /></Btn>
+          <Btn title={follow ? 'Camera follows the step (click to free it)' : 'Free camera (click to follow)'} active={follow} onClick={() => p().setFollow(!follow)}><Crosshair size={16} /></Btn>
+          <Btn title={full ? 'Exit full screen' : 'Full screen'} onClick={toggleFull}>{full ? <Minimize size={16} /> : <Maximize size={16} />}</Btn>
+          <Btn title="Exit presentation (Esc)" onClick={() => p().stop()}><X size={17} /></Btn>
         </div>
         <div className="h-1 bg-bg/70">
           <div className="grad h-full transition-[width] duration-300" style={{ width: `${((index + 1) / steps.length) * 100}%` }} />

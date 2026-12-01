@@ -1,13 +1,13 @@
 /**
- * Router panah ortogonal yang menghindari shape.
+ * Orthogonal arrow router that avoids shapes.
  *
- * - Semua node (kecuali panah bebas) jadi obstacle yang diperbesar MARGIN px.
- * - Sisi keluar/masuk dipilih dari beberapa kandidat berdasarkan biaya rute.
- * - Edge yang memakai sisi sama disebar di sepanjang sisi (tidak menumpuk).
- * - A* di grid visibilitas ortogonal; biaya = panjang + penalti belok
- *   + penalti menumpuk/menyilang rute lain yang sudah dibuat.
+ * - Every node (except free arrows) becomes an obstacle inflated by MARGIN px.
+ * - Exit/entry sides are picked from several candidates based on route cost.
+ * - Edges that share a side are spread along that side (no stacking).
+ * - A* on an orthogonal visibility grid; cost = length + bend penalty
+ *   + penalty for overlapping/crossing routes already built.
  *
- * Murni (tanpa React/DOM) supaya bisa diuji di Node.
+ * Pure (no React/DOM) so it can be tested in Node.
  */
 
 import { manualPoints } from './edgeBend'
@@ -15,20 +15,20 @@ import { manualPoints } from './edgeBend'
 export type Pt = { x: number; y: number }
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 export type LineKind = 'step' | 'straight' | 'curve'
-/** passable = boleh dilewati panah (mis. frame/grup): tetap bisa jadi ujung panah, tapi bukan penghalang. */
+/** passable = arrows may pass through it (e.g. frame/group): it can still be an arrow endpoint, but is not an obstacle. */
 export type Rect = { id: string; x: number; y: number; w: number; h: number; shape?: string; passable?: boolean }
 /**
- * sourceRow/targetRow: titik tempel tetap di sisi kiri/kanan pada jarak y ini dari atas node (baris kolom ERD).
- * waypoints: titik belok yang diatur user (garis siku digeser manual) — rute otomatis tidak dipakai.
+ * sourceRow/targetRow: fixed attachment point on the left/right side at this y distance from the node's top (ERD column row).
+ * waypoints: bend points set by the user (elbow line dragged manually) — the automatic route is not used.
  */
 export type EdgeIn = { id: string; source: string; target: string; line: LineKind; label?: string; sourceRow?: number; targetRow?: number; waypoints?: Pt[] }
 export type Route = { points: Pt[]; path: string; label: Pt; sourceSide: Side; targetSide: Side; routed: boolean }
 
 export const MARGIN = 14
-const STUB = MARGIN + 8 // titik keluar dari port, berada di luar obstacle yang diperbesar
+const STUB = MARGIN + 8 // exit point from the port, outside the inflated obstacle
 const BEND = 40
-const OVERLAP = 3 // biaya per px yang menumpuk rute lain
-const CROSS = 18 // biaya per persilangan dengan rute lain
+const OVERLAP = 3 // cost per px overlapping another route
+const CROSS = 18 // cost per crossing with another route
 const REGION_PAD = 240
 
 const OPP: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
@@ -38,7 +38,7 @@ const DIRS: Side[] = ['top', 'right', 'bottom', 'left']
 
 type PortRule = { kind: 'flat' } | { kind: 'point'; inset: number }
 
-/** Bagaimana panah menempel di sisi shape: 'flat' bisa disebar, 'point' hanya di tengah (+ inset ke dalam). */
+/** How arrows attach to a shape side: 'flat' can be spread, 'point' only at the middle (+ inward inset). */
 function portRule(shape: string | undefined, side: Side, w: number, h: number): PortRule {
   const flat: PortRule = { kind: 'flat' }
   const point = (inset = 0): PortRule => ({ kind: 'point', inset })
@@ -72,7 +72,7 @@ function portRule(shape: string | undefined, side: Side, w: number, h: number): 
 }
 
 function portPoint(r: Rect, side: Side, t: number, inset: number): Pt {
-  // t = posisi 0..1 sepanjang sisi
+  // t = position 0..1 along the side
   switch (side) {
     case 'top': return { x: r.x + r.w * t, y: r.y + inset }
     case 'bottom': return { x: r.x + r.w * t, y: r.y + r.h - inset }
@@ -81,7 +81,7 @@ function portPoint(r: Rect, side: Side, t: number, inset: number): Pt {
   }
 }
 const stubOf = (r: Rect, side: Side, p: Pt): Pt => {
-  // stub dihitung dari tepi kotak (bukan dari titik port yang bisa ter-inset)
+  // stub is computed from the box edge (not from the port point, which may be inset)
   if (side === 'top') return { x: p.x, y: r.y - STUB }
   if (side === 'bottom') return { x: p.x, y: r.y + r.h + STUB }
   if (side === 'left') return { x: r.x - STUB, y: p.y }
@@ -93,7 +93,7 @@ const stubOf = (r: Rect, side: Side, p: Pt): Pt => {
 type Box = { x1: number; y1: number; x2: number; y2: number; id: string }
 const inflate = (r: Rect, m: number): Box => ({ x1: r.x - m, y1: r.y - m, x2: r.x + r.w + m, y2: r.y + r.h + m, id: r.id })
 
-/** Apakah segmen (a→b) melewati bagian dalam kotak (Liang–Barsky, tepi tidak dihitung). */
+/** Whether segment (a→b) passes through the box interior (Liang–Barsky, edges excluded). */
 export function segmentHitsBox(a: Pt, b: Pt, box: { x1: number; y1: number; x2: number; y2: number }): boolean {
   const e = 0.5
   const x1 = box.x1 + e, y1 = box.y1 + e, x2 = box.x2 - e, y2 = box.y2 - e
@@ -110,7 +110,7 @@ export function segmentHitsBox(a: Pt, b: Pt, box: { x1: number; y1: number; x2: 
   return t1 - t0 > 1e-6
 }
 
-// ---------------------------------------------------------------- occupancy (rute yang sudah dibuat)
+// ---------------------------------------------------------------- occupancy (routes already built)
 
 class Occupancy {
   h: { y: number; x1: number; x2: number }[] = []
@@ -173,8 +173,8 @@ const uniqSorted = (xs: number[]) => {
 }
 
 /**
- * Cari jalur ortogonal dari S (keluar ke arah sDir) ke E (tiba dengan arah eDir).
- * Mengembalikan titik-titik belok termasuk S dan E, atau null.
+ * Find an orthogonal path from S (leaving in direction sDir) to E (arriving in direction eDir).
+ * Returns the bend points including S and E, or null.
  */
 export const stats = { calls: 0, wide: 0 }
 function astar(S: Pt, sDir: Side, E: Pt, eDir: Side, boxes: Box[], occ: Occupancy, wide = false, allowWide = true): { pts: Pt[]; cost: number } | null {
@@ -188,15 +188,15 @@ function astar(S: Pt, sDir: Side, E: Pt, eDir: Side, boxes: Box[], occ: Occupanc
   let ys = [S.y, E.y, ry1, ry2]
   for (const b of obs) { xs.push(b.x1, b.x2); ys.push(b.y1, b.y2) }
   xs = uniqSorted(xs); ys = uniqSorted(ys)
-  // jalur tengah di antara garis-garis supaya rute lewat di tengah celah antar shape
+  // midlines between grid lines so routes pass through the middle of gaps between shapes
   const mid = (a: number[]) => { const m: number[] = []; for (let i = 1; i < a.length; i++) m.push((a[i - 1] + a[i]) / 2); return uniqSorted([...a, ...m]) }
   xs = mid(xs); ys = mid(ys)
 
   const W = xs.length, H = ys.length
-  // Rasterisasi obstacle sekali: titik grid yang terblokir & segmen grid yang terblokir
+  // Rasterize obstacles once: blocked grid points & blocked grid segments
   const free = new Uint8Array(W * H).fill(1)
-  const hBlocked = new Uint8Array(W * H) // segmen (i,j)→(i+1,j)
-  const vBlocked = new Uint8Array(W * H) // segmen (i,j)→(i,j+1)
+  const hBlocked = new Uint8Array(W * H) // segment (i,j)→(i+1,j)
+  const vBlocked = new Uint8Array(W * H) // segment (i,j)→(i,j+1)
   const lowerBound = (a: number[], v: number) => { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < v - 0.01) lo = m + 1; else hi = m } return lo }
   for (const b of obs) {
     const i0 = lowerBound(xs, b.x1), i1 = lowerBound(xs, b.x2) // xs[i0]≈x1, xs[i1]≈x2
@@ -206,7 +206,7 @@ function astar(S: Pt, sDir: Side, E: Pt, eDir: Side, boxes: Box[], occ: Occupanc
       for (let i = i0; i <= Math.min(i1, W - 1); i++) {
         const xIn = xs[i] > b.x1 + 0.01 && xs[i] < b.x2 - 0.01
         if (xIn && yIn) free[j * W + i] = 0
-        // segmen horizontal di dalam obstacle: baris di dalam & kedua ujung dalam rentang x obstacle
+        // horizontal segment inside an obstacle: row inside & both ends within the obstacle's x range
         if (yIn && i < i1 && i + 1 < W && xs[i] >= b.x1 - 0.01 && xs[i + 1] <= b.x2 + 0.01) hBlocked[j * W + i] = 1
         if (xIn && j < j1 && j + 1 < H && ys[j] >= b.y1 - 0.01 && ys[j + 1] <= b.y2 + 0.01) vBlocked[j * W + i] = 1
       }
@@ -216,7 +216,7 @@ function astar(S: Pt, sDir: Side, E: Pt, eDir: Side, boxes: Box[], occ: Occupanc
   const si = xs.findIndex((x) => Math.abs(x - S.x) < 0.5), sj = ys.findIndex((y) => Math.abs(y - S.y) < 0.5)
   const ei = xs.findIndex((x) => Math.abs(x - E.x) < 0.5), ej = ys.findIndex((y) => Math.abs(y - E.y) < 0.5)
   if (si < 0 || sj < 0 || ei < 0 || ej < 0) return null
-  // titik stub boleh dipakai walau menempel obstacle lain
+  // stub points are usable even when touching another obstacle
   free[idx(si, sj)] = 1; free[idx(ei, ej)] = 1
 
   const segFree = (i1: number, j1: number, i2: number, j2: number) =>
@@ -243,7 +243,7 @@ function astar(S: Pt, sDir: Side, E: Pt, eDir: Side, boxes: Box[], occ: Occupanc
     const node = cur >> 2, d = cur & 3
     const ci = node % W, cj = (node - ci) / W
     if (ci === ei && cj === ej) {
-      // tiba di E: arah akhir harus eDir (atau tambahkan satu belok)
+      // reached E: final direction must be eDir (or add one bend)
       if (d === goalDir) { found = cur; break }
       const alt = node * 4 + goalDir
       const c = g[cur] + BEND
@@ -251,7 +251,7 @@ function astar(S: Pt, sDir: Side, E: Pt, eDir: Side, boxes: Box[], occ: Occupanc
       continue
     }
     for (let nd = 0; nd < 4; nd++) {
-      if ((nd + 2) % 4 === d) continue // tidak boleh putar balik
+      if ((nd + 2) % 4 === d) continue // no U-turns
       if (node === idx(si, sj) && nd === backDir) continue
       const ni = ci + steps[nd][0], nj = cj + steps[nd][1]
       if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue
@@ -279,7 +279,7 @@ function astar(S: Pt, sDir: Side, E: Pt, eDir: Side, boxes: Box[], occ: Occupanc
   return { pts: simplify(pts), cost: g[found] }
 }
 
-/** Hapus titik kolinear. */
+/** Remove collinear points. */
 export function simplify(pts: Pt[]): Pt[] {
   const out: Pt[] = []
   for (const p of pts) {
@@ -299,7 +299,7 @@ export function simplify(pts: Pt[]): Pt[] {
 
 const f = (n: number) => Math.round(n * 10) / 10
 
-/** Polyline ortogonal dengan sudut membulat. */
+/** Orthogonal polyline with rounded corners. */
 export function roundedPath(pts: Pt[], r = 10): string {
   if (pts.length < 2) return ''
   let d = `M${f(pts[0].x)} ${f(pts[0].y)}`
@@ -315,7 +315,7 @@ export function roundedPath(pts: Pt[], r = 10): string {
   return `${d}L${f(z.x)} ${f(z.y)}`
 }
 
-/** Kurva halus melalui titik-titik (Catmull-Rom → cubic Bézier). */
+/** Smooth curve through the points (Catmull-Rom → cubic Bézier). */
 export function smoothPath(pts: Pt[]): string {
   if (pts.length < 2) return ''
   if (pts.length === 2) return `M${f(pts[0].x)} ${f(pts[0].y)}L${f(pts[1].x)} ${f(pts[1].y)}`
@@ -330,22 +330,22 @@ export function smoothPath(pts: Pt[]): string {
   return d
 }
 
-/** Perkiraan ukuran kotak label (font mono 10.5px + padding). */
+/** Estimated label box size (10.5px mono font + padding). */
 export const labelSize = (text: string) => ({ w: text.length * 6.6 + 16, h: 20 })
 
 type LBox = { x1: number; y1: number; x2: number; y2: number }
 const overlaps = (a: LBox, b: LBox) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1
 
 /**
- * Posisi label: coba beberapa titik di segmen-segmen rute (terpanjang dulu) dan
- * pilih yang kotak labelnya tidak menimpa shape maupun label lain.
+ * Label position: try several points on the route segments (longest first) and
+ * pick one whose label box overlaps neither shapes nor other labels.
  */
 function placeLabel(pts: Pt[], text: string | undefined, rects: Rect[], placed: LBox[]): Pt {
   const fallback = labelPoint(pts)
   if (!text) return fallback
   const { w, h } = labelSize(text)
   const segs = pts.slice(1).map((b, i) => ({ a: pts[i], b, len: Math.abs(pts[i].x - b.x) + Math.abs(pts[i].y - b.y), i }))
-  // stub pertama/terakhir dihindari kecuali tidak ada pilihan lain
+  // first/last stubs are avoided unless there is no other choice
   segs.sort((s1, s2) => (s1.i === 0 || s1.i === pts.length - 2 ? 1 : 0) - (s2.i === 0 || s2.i === pts.length - 2 ? 1 : 0) || s2.len - s1.len)
   const fits = (c: Pt) => {
     const box = { x1: c.x - w / 2 - 4, y1: c.y - h / 2 - 3, x2: c.x + w / 2 + 4, y2: c.y + h / 2 + 3 }
@@ -354,7 +354,7 @@ function placeLabel(pts: Pt[], text: string | undefined, rects: Rect[], placed: 
     placed.push(box)
     return true
   }
-  // 1) tepat di atas garis; 2) di samping garis (celah sempit, mis. loop balik)
+  // 1) right on the line; 2) beside the line (narrow gap, e.g. a loop back)
   for (const beside of [false, true]) {
     for (const sg of segs) {
       const vertical = Math.abs(sg.a.x - sg.b.x) < 0.5
@@ -371,7 +371,7 @@ function placeLabel(pts: Pt[], text: string | undefined, rects: Rect[], placed: 
 }
 
 function labelPoint(pts: Pt[]): Pt {
-  // tengah segmen terpanjang (abaikan stub pertama & terakhir jika ada segmen lain)
+  // middle of the longest segment (ignore first & last stubs if there are other segments)
   const inner = pts.length > 4 ? pts.slice(1, -1) : pts
   let best = 0, at = { x: (pts[0].x + pts[pts.length - 1].x) / 2, y: (pts[0].y + pts[pts.length - 1].y) / 2 }
   for (let i = 1; i < inner.length; i++) {
@@ -384,18 +384,18 @@ function labelPoint(pts: Pt[]): Pt {
 
 // ---------------------------------------------------------------- main
 
-/** Titik tempel tetap untuk ujung berbaris (hanya sisi kiri/kanan). */
+/** Fixed attachment point for row-anchored ends (left/right sides only). */
 function anchorPoint(r: Rect, side: Side, row: number | undefined): Pt | null {
   if (row === undefined || (side !== 'left' && side !== 'right')) return null
   return { x: side === 'left' ? r.x : r.x + r.w, y: r.y + Math.min(Math.max(row, 0), r.h) }
 }
-/** Pasangan sisi kiri/kanan untuk relasi berbaris: berhadapan dulu, lalu memutar dari sisi yang sama. */
+/** Left/right side pairs for row-anchored relations: facing first, then looping around from the same side. */
 function rowPairs(s: Rect, t: Rect): [Side, Side][] {
   const hs: Side = t.x + t.w / 2 >= s.x + s.w / 2 ? 'right' : 'left'
   return [[hs, OPP[hs]], [hs, hs], [OPP[hs], OPP[hs]], [OPP[hs], hs]]
 }
 
-/** Urutan sisi kandidat untuk pasangan node (dimulai dari yang paling alami). */
+/** Candidate side order for a node pair (starting with the most natural). */
 function candidatePairs(s: Rect, t: Rect): [Side, Side][] {
   const dx = t.x + t.w / 2 - (s.x + s.w / 2)
   const dy = t.y + t.h / 2 - (s.y + s.h / 2)
@@ -405,7 +405,7 @@ function candidatePairs(s: Rect, t: Rect): [Side, Side][] {
   const pairs: [Side, Side][] = vertFirst
     ? [[vs, OPP[vs]], [hs, OPP[hs]], [vs, OPP[hs]], [hs, OPP[vs]]]
     : [[hs, OPP[hs]], [vs, OPP[vs]], [hs, OPP[vs]], [vs, OPP[hs]]]
-  // putaran balik (mis. loop "coba lagi" ke node di atas): keluar & masuk dari sisi yang sama
+  // loop back (e.g. a "retry" loop to a node above): exit & enter from the same side
   pairs.push([hs, hs], [OPP[hs], OPP[hs]])
   return pairs
 }
@@ -417,8 +417,8 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
   const out = new Map<string, Route>()
   const valid = edges.filter((e) => byId.has(e.source) && byId.has(e.target) && e.source !== e.target)
 
-  // 1) pilih sisi untuk tiap edge (port di tengah sisi, tanpa occupancy)
-  const usedPoint = new Map<string, number>() // `${node}:${side}` → jumlah pemakai sisi 'point'
+  // 1) pick sides for each edge (port at the side's middle, without occupancy)
+  const usedPoint = new Map<string, number>() // `${node}:${side}` → number of users of a 'point' side
   const emptyOcc = new Occupancy()
   const sides = new Map<string, [Side, Side]>()
   const order = [...valid].sort((a, b) => dist(byId.get(a.source)!, byId.get(a.target)!) - dist(byId.get(b.source)!, byId.get(b.target)!))
@@ -426,23 +426,23 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
     const s = byId.get(e.source)!, t = byId.get(e.target)!
     let best: { c: number; p: [Side, Side] } | null = null
     const anchored = e.sourceRow !== undefined || e.targetRow !== undefined
-    // relasi berbaris (ERD): hanya sisi kiri/kanan, titik tempel di baris kolomnya
+    // row-anchored relation (ERD): left/right sides only, attached at its column row
     const pairs = anchored ? rowPairs(s, t) : candidatePairs(s, t)
     const manhattan = dist(s, t)
     for (let pi = 0; pi < pairs.length; pi++) {
       const [ss, ts] = pairs[pi]
-      // kandidat putar-balik hanya jika rute biasa jauh memutar
+      // loop-back candidates only if the normal route makes a long detour
       if (pi >= 4 && best && best.c < manhattan * 1.6 + 3 * BEND) break
       const rs = portRule(s.shape, ss, s.w, s.h), rt = portRule(t.shape, ts, t.w, t.h)
       const ps = anchorPoint(s, ss, e.sourceRow) ?? portPoint(s, ss, 0.5, rs.kind === 'point' ? rs.inset : 0)
       const pt = anchorPoint(t, ts, e.targetRow) ?? portPoint(t, ts, 0.5, rt.kind === 'point' ? rt.inset : 0)
-      const r = astar(stubOf(s, ss, ps), ss, stubOf(t, ts, pt), OPP[ts], boxes, emptyOcc, false, pi === 0 /* area lebar hanya untuk kandidat utama */)
+      const r = astar(stubOf(s, ss, ps), ss, stubOf(t, ts, pt), OPP[ts], boxes, emptyOcc, false, pi === 0 /* wide area only for the primary candidate */)
       if (!r) continue
-      // sisi berbentuk titik yang sudah dipakai → mahal (panah akan menumpuk)
+      // point-type side already in use → expensive (arrows would stack)
       let c = r.cost
       if (rs.kind === 'point') c += (usedPoint.get(`${s.id}:${ss}`) ?? 0) * 400
       if (rt.kind === 'point') c += (usedPoint.get(`${t.id}:${ts}`) ?? 0) * 400
-      // jangan keluar & masuk di sisi yang sama dari node yang sama (konflik in/out)
+      // don't exit & enter on the same side of the same node (in/out conflict)
       c += (usedPoint.get(`${s.id}:${ss}:in`) ?? 0) * 150 + (usedPoint.get(`${t.id}:${ts}:out`) ?? 0) * 150
       if (!best || c < best.c) best = { c, p: [ss, ts] }
     }
@@ -452,7 +452,7 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
     inc(`${s.id}:${p[0]}`); inc(`${t.id}:${p[1]}`); inc(`${s.id}:${p[0]}:out`); inc(`${t.id}:${p[1]}:in`)
   }
 
-  // 2) sebar port pada sisi 'flat' yang dipakai beberapa edge
+  // 2) spread ports on 'flat' sides used by several edges
   type End = { edge: string; node: string; side: Side; other: Pt; isSource: boolean }
   const groups = new Map<string, End[]>()
   const ports = new Map<string, Pt>() // `${edge}:s|t`
@@ -460,7 +460,7 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
     const [ss, ts] = sides.get(e.id)!
     const s = byId.get(e.source)!, t = byId.get(e.target)!
     const cs = { x: s.x + s.w / 2, y: s.y + s.h / 2 }, ct = { x: t.x + t.w / 2, y: t.y + t.h / 2 }
-    // ujung yang berbaris punya titik tetap → tidak ikut disebar
+    // row-anchored ends have a fixed point → not spread
     const fs = anchorPoint(s, ss, e.sourceRow), ft = anchorPoint(t, ts, e.targetRow)
     if (fs) ports.set(`${e.id}:s`, fs)
     if (ft) ports.set(`${e.id}:t`, ft)
@@ -479,13 +479,13 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
     const horizSide = side === 'top' || side === 'bottom'
     list.sort((a, b) => (horizSide ? a.other.x - b.other.x : a.other.y - b.other.y))
     list.forEach((end, i) => {
-      // sebar di 70% bagian tengah sisi supaya menghindari sudut membulat
+      // spread over the middle 70% of the side to avoid rounded corners
       const t = rule.kind === 'flat' && list.length > 1 ? 0.15 + (0.7 * (i + 1)) / (list.length + 1) : 0.5
       ports.set(`${end.edge}:${end.isSource ? 's' : 't'}`, portPoint(r, side, t, rule.kind === 'point' ? rule.inset : 0))
     })
   }
 
-  // 3) rute final berurutan; tiap rute menghindari rute sebelumnya
+  // 3) final routes in order; each route avoids the previous ones
   const occ = new Occupancy()
   const placed: LBox[] = []
   for (const e of order) {
@@ -494,7 +494,7 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
     const ps = ports.get(`${e.id}:s`)!, pt = ports.get(`${e.id}:t`)!
     const S = stubOf(s, ss, ps), E = stubOf(t, ts, pt)
 
-    // rute manual (segmen digeser user): port tetap dari router, titik beloknya dari user
+    // manual route (segment dragged by user): ports still from the router, bend points from the user
     if (e.line === 'step' && e.waypoints?.length) {
       const pts = simplify(manualPoints(ps, ss, e.waypoints, pt, ts))
       occ.add(pts)
@@ -502,7 +502,7 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
       continue
     }
 
-    // garis lurus dipertahankan jika tidak menabrak shape lain
+    // straight line is kept if it doesn't hit other shapes
     if (e.line === 'straight') {
       const others = boxes.filter((b) => b.id !== s.id && b.id !== t.id)
       if (!others.some((b) => segmentHitsBox(ps, pt, b))) {
@@ -513,7 +513,7 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
     }
 
     const r = astar(S, ss, E, OPP[ts], boxes, occ)
-    if (!r) continue // fallback ditangani pemanggil
+    if (!r) continue // fallback handled by the caller
     const pts = simplify([ps, ...r.pts, pt])
     occ.add(pts)
     const path = e.line === 'curve' ? smoothPath(pts) : e.line === 'straight' ? roundedPath(pts, 0) : roundedPath(pts, 10)

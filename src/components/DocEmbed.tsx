@@ -12,7 +12,7 @@ import { getImageBase64 } from '../lib/imageStore'
 import { tokenizeCode, type CodeToken } from '../lib/codeTokens'
 import { ApiCard } from './ApiCard'
 
-/** Elemen kanvas yang di-embed di Doc. Selalu membaca data terbaru dari file Editor-nya. */
+/** A canvas element embedded in a Doc. Always reads the latest data from its Editor file. */
 export function DocEmbed({ embed, framed = true }: { embed: EmbedRef; framed?: boolean }) {
   const src = useCanvasSource(embed.doc)
   const { nodes, edges } = src
@@ -20,15 +20,15 @@ export function DocEmbed({ embed, framed = true }: { embed: EmbedRef; framed?: b
   const target = embed.node ? nodes.find((n) => n.id === embed.node) : undefined
   const open = useContext(EmbedNav)
 
-  if (src.loading) return <div className="not-prose my-4 h-16 animate-pulse rounded-xl border border-line bg-card/40" aria-label="Memuat embed" />
-  const missing = !src.exists ? `File Editor "${embed.doc}" tidak ditemukan (mungkin sudah dihapus atau dipindah).`
-    : src.error ? `File Editor "${doc.name}" tidak bisa dibaca: ${src.error}`
-    : embed.node && !target ? `Elemen tidak ditemukan di "${doc.name}" (mungkin sudah dihapus).`
-    : !nodes.length ? `Kanvas "${doc.name}" masih kosong.` : null
+  if (src.loading) return <div className="not-prose my-4 h-16 animate-pulse rounded-xl border border-line bg-card/40" aria-label="Loading embed" />
+  const missing = !src.exists ? `Editor file "${embed.doc}" not found (it may have been deleted or moved).`
+    : src.error ? `Editor file "${doc.name}" could not be read: ${src.error}`
+    : embed.node && !target ? `Element not found in "${doc.name}" (it may have been deleted).`
+    : !nodes.length ? `Canvas "${doc.name}" is still empty.` : null
   if (missing)
     return (
       <div className="not-prose my-4 flex items-center gap-2.5 rounded-xl border border-dashed border-bad/50 bg-bad/5 px-4 py-3 text-[13px] text-bad" role="note">
-        <Link2Off size={15} className="shrink-0" /> <span>Embed rusak — {missing}</span>
+        <Link2Off size={15} className="shrink-0" /> <span>Broken embed — {missing}</span>
       </div>
     )
 
@@ -37,16 +37,16 @@ export function DocEmbed({ embed, framed = true }: { embed: EmbedRef; framed?: b
     : <SvgEmbed nodes={nodes} edges={edges} only={target?.id} />
   if (!framed) return body
 
-  const label = target ? nodeLabel(target).replace(/\s+/g, ' ').trim() || TYPE_LABEL[target.type] : 'Seluruh kanvas'
+  const label = target ? nodeLabel(target).replace(/\s+/g, ' ').trim() || TYPE_LABEL[target.type] : 'Whole canvas'
   return (
     <figure className="embed not-prose my-5">
       <figcaption className="mb-1.5 flex items-center gap-2 font-mono text-[11px] text-dim">
-        <span className="rounded bg-white/[0.06] px-1.5 py-0.5 uppercase tracking-wider">{target ? TYPE_LABEL[target.type] : 'Kanvas'}</span>
+        <span className="rounded bg-white/[0.06] px-1.5 py-0.5 uppercase tracking-wider">{target ? TYPE_LABEL[target.type] : 'Canvas'}</span>
         <span className="min-w-0 truncate">{label} · {doc!.name}</span>
         <span className="flex-1" />
         {open && (
-          <button onClick={() => open(embed.doc, target?.id)} className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-muted hover:bg-card-hi hover:text-ink" title="Buka elemen ini di Editor untuk mengubahnya">
-            <ExternalLink size={12} /> Buka di Editor
+          <button onClick={() => open(embed.doc, target?.id)} className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-muted hover:bg-card-hi hover:text-ink" title="Open this element in the Editor to edit it">
+            <ExternalLink size={12} /> Open in Editor
           </button>
         )}
       </figcaption>
@@ -55,7 +55,7 @@ export function DocEmbed({ embed, framed = true }: { embed: EmbedRef; framed?: b
   )
 }
 
-/** Render SVG vektor (renderer yang sama dengan Export) untuk satu elemen + isinya, atau seluruh kanvas. */
+/** Render a vector SVG (same renderer as Export) for one element + its contents, or the whole canvas. */
 function SvgEmbed({ nodes, edges, only }: { nodes: AppNode[]; edges: AppEdge[]; only?: string }) {
   const prefix = `e${useId().replace(/[^a-zA-Z0-9]/g, '')}_`
   const marked = useMemo(() => (only ? nodes.map((n) => ({ ...n, selected: n.id === only }) as AppNode) : nodes), [nodes, only])
@@ -72,7 +72,7 @@ function SvgEmbed({ nodes, edges, only }: { nodes: AppNode[]; edges: AppEdge[]; 
         className="mx-auto [&>svg]:h-auto [&>svg]:max-w-full"
         style={{ width: out.width, maxWidth: '100%' }}
         role="img"
-        aria-label={only ? `Diagram: ${nodeLabel(scope.find((n) => n.id === only)!)}` : 'Diagram kanvas'}
+        aria-label={only ? `Diagram: ${nodeLabel(scope.find((n) => n.id === only)!)}` : 'Canvas diagram'}
         dangerouslySetInnerHTML={{ __html: out.svg.replace(/^<\?xml[^>]*\?>\s*/, '') }}
       />
     </div>
@@ -80,7 +80,7 @@ function SvgEmbed({ nodes, edges, only }: { nodes: AppNode[]; edges: AppEdge[]; 
 }
 
 type Need = { id: string; kind: 'code'; code: string; lang: string } | { id: string; kind: 'image'; imageId: string }
-/** Token warna untuk code block & data gambar dimuat async; SVG dirender ulang setelah siap. */
+/** Color tokens for code blocks & image data load async; the SVG re-renders once ready. */
 function useAssets(nodes: AppNode[]) {
   const key = JSON.stringify(nodes.flatMap((n): Need[] => (n.type === 'code' ? [{ id: n.id, kind: 'code', code: n.data.code, lang: n.data.language }] : n.type === 'image' ? [{ id: n.id, kind: 'image', imageId: n.data.imageId }] : [])))
   const needs = useMemo(() => JSON.parse(key) as Need[], [key])

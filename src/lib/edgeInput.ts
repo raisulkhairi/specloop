@@ -3,7 +3,7 @@ import { edgeStyleOf, type AppEdge, type AppNode } from '../types'
 import { rowCenter } from '../../shared/erd'
 import { responseRow } from './apiContract'
 
-/** Baris (y relatif) kolom di tabel, untuk relasi yang terikat ke kolom. */
+/** Row (relative y) of a table column, for relations bound to a column. */
 function columnRow(nodes: AppNode[], nodeId: string, columnId: string | undefined): number | undefined {
   if (!columnId) return undefined
   const n = nodes.find((x) => x.id === nodeId)
@@ -12,7 +12,7 @@ function columnRow(nodes: AppNode[], nodeId: string, columnId: string | undefine
   return i < 0 ? undefined : rowCenter(i)
 }
 
-/** Baris (y relatif) status response di API contract, untuk panah yang menempel ke response. */
+/** Row (relative y) of a response status in an API contract, for arrows attached to a response. */
 function apiResponseRow(nodes: AppNode[], nodeId: string, resId: string | undefined): number | undefined {
   if (!resId) return undefined
   const n = nodes.find((x) => x.id === nodeId)

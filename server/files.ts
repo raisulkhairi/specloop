@@ -1,6 +1,6 @@
 /**
- * Penyimpanan file `.specsight/`: semua path relatif terhadap root dan dijaga agar tidak keluar dari root.
- * Penulisan atomik (file sementara + rename), cadangan versi sebelumnya ke `.history/`, versi = hash isi.
+ * Storage for `.specsight/` files: all paths are relative to the root and guarded so they cannot escape it.
+ * Atomic writes (temp file + rename), the previous version is backed up to `.history/`, version = content hash.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, realpathSync } from 'node:fs'
@@ -16,6 +16,8 @@ export class ExistsError extends Error { status = 409 }
 export const HISTORY_DIR = '.history'
 export const HISTORY_LIMIT = 20
 export const TMP_MARK = '.specsight-tmp-'
+/** top-level folder for images (served via /api/assets); not part of the file tree */
+export const ASSETS_DIR = 'assets'
 const ASSET_RE = /^[\w-][\w.-]*\.(png|jpe?g|gif|webp|svg|avif)$/i
 
 export type WriteResult = { version: string } | { conflict: { content: string | null; version: string | null } }
@@ -29,23 +31,25 @@ function stamp(d = new Date()): string {
 
 export function createFileStore(root: string) {
   const realRoot = () => realpathSync(root)
-  /** isi terakhir yang diketahui per path: untuk mengenali tulisan sendiri & mencadangkan perubahan dari luar */
+  /** last known content per path: used to recognize our own writes & back up external changes */
   const known = new Map<string, string>()
 
   const version = (content: string | Buffer) => createHash('sha1').update(content).digest('hex').slice(0, 12)
 
   function resolve(rel: string): string {
     if (typeof rel !== 'string' || !rel || rel.includes('\0') || isAbsolute(rel) || /^[\\/]|^[a-z]:/i.test(rel) || rel.includes('\\')) {
-      throw new PathError(`Path tidak valid: "${rel}"`)
+      throw new PathError(`Invalid path: "${rel}"`)
     }
     const segs = rel.split('/')
-    if (segs.some((s) => !s || s === '.' || s === '..' || s.startsWith('.'))) throw new PathError(`Path tidak valid: "${rel}"`)
+    if (segs.some((s) => !s || s === '.' || s === '..' || s.startsWith('.'))) throw new PathError(`Invalid path: "${rel}"`)
+    // files there would be hidden from the tree and mixed with images
+    if (segs[0] === ASSETS_DIR) throw new PathError(`"${ASSETS_DIR}" is reserved for images at the top level of .specsight/; choose another name.`)
     const abs = join(root, ...segs)
-    // symlink di jalur yang sudah ada tidak boleh membawa keluar dari root
+    // a symlink in an existing path must not lead outside the root
     let probe = abs
     while (!existsSync(probe) && probe !== root) probe = dirname(probe)
     const real = realpathSync(probe), base = realRoot()
-    if (real !== base && !real.startsWith(base + sep)) throw new PathError(`Path keluar dari folder .specsight: "${rel}"`)
+    if (real !== base && !real.startsWith(base + sep)) throw new PathError(`Path escapes the .specsight folder: "${rel}"`)
     return abs
   }
 
@@ -55,7 +59,7 @@ export function createFileStore(root: string) {
 
   async function read(rel: string): Promise<{ content: string; version: string }> {
     const content = await readText(rel)
-    if (content === null) throw new NotFound(`File tidak ditemukan: ${rel}`)
+    if (content === null) throw new NotFound(`File not found: ${rel}`)
     known.set(rel, content)
     return { content, version: version(content) }
   }
@@ -77,7 +81,7 @@ export function createFileStore(root: string) {
     await rename(tmp, abs)
   }
 
-  /** penulisan ke path yang sama dijalankan berurutan (dua tab / autosave bersamaan) */
+  /** writes to the same path run sequentially (two tabs / simultaneous autosaves) */
   const locks = new Map<string, Promise<unknown>>()
   function withLock<T>(rel: string, fn: () => Promise<T>): Promise<T> {
     const prev = locks.get(rel) ?? Promise.resolve()
@@ -95,10 +99,10 @@ export function createFileStore(root: string) {
       const curVersion = cur === null ? null : version(cur)
       if (curVersion !== baseVersion) return { conflict: { content: cur, version: curVersion } }
       if (cur !== null) await backup(rel, cur)
-      // periksa ulang tepat sebelum menulis: penulis dari luar (Claude) bisa masuk selama backup
+      // re-check right before writing: an external writer (Claude) may have written during the backup
       const now = await readText(rel)
       if (now !== cur) return { conflict: { content: now, version: now === null ? null : version(now) } }
-      // dicatat sebelum rename supaya watcher langsung mengenalinya sebagai tulisan sendiri
+      // recorded before the rename so the watcher immediately recognizes it as our own write
       known.set(rel, content)
       await atomicWrite(abs, content)
       return { version: version(content) }
@@ -109,7 +113,7 @@ export function createFileStore(root: string) {
     const out: TreeEntry[] = []
     const walk = async (dirRel: string) => {
       const abs = dirRel ? resolve(dirRel) : root
-      const entries = (await readdir(abs, { withFileTypes: true })).filter((e) => !e.name.startsWith('.') && !e.name.includes(TMP_MARK) && !(dirRel === '' && e.name === 'assets'))
+      const entries = (await readdir(abs, { withFileTypes: true })).filter((e) => !e.name.startsWith('.') && !e.name.includes(TMP_MARK) && !(dirRel === '' && e.name === ASSETS_DIR))
       const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
       for (const d of entries.filter((e) => e.isDirectory()).sort(byName)) {
         const path = dirRel ? `${dirRel}/${d.name}` : d.name
@@ -135,18 +139,20 @@ export function createFileStore(root: string) {
     for (const k of [...known.keys()]) if (k === rel || k.startsWith(rel + '/')) known.delete(k)
   }
 
-  async function remove(rel: string) {
+  /** returns whether a folder was removed (the watcher reports folders itself, files are reported by the API) */
+  async function remove(rel: string): Promise<{ folder: boolean }> {
     const abs = resolve(rel)
-    if (!existsSync(abs)) throw new NotFound(`Tidak ditemukan: ${rel}`)
+    const info = await stat(abs).catch((e) => { if (isMissing(e)) throw new NotFound(`Not found: ${rel}`); throw e })
     await rm(abs, { recursive: true })
     forget(rel)
+    return { folder: info.isDirectory() }
   }
 
   async function move(from: string, to: string): Promise<{ rewritten: string[] }> {
     const src = resolve(from), dst = resolve(to)
-    if (to === from || to.startsWith(from + '/')) throw new PathError('Folder tidak bisa dipindah ke dalam dirinya sendiri.')
-    if (!existsSync(src)) throw new NotFound(`Tidak ditemukan: ${from}`)
-    if (existsSync(dst)) throw new ExistsError(`"${to}" sudah ada.`)
+    if (to === from || to.startsWith(from + '/')) throw new PathError('A folder cannot be moved into itself.')
+    if (!existsSync(src)) throw new NotFound(`Not found: ${from}`)
+    if (existsSync(dst)) throw new ExistsError(`"${to}" already exists.`)
     await mkdir(dirname(dst), { recursive: true })
     await rename(src, dst)
     for (const [k, v] of [...known]) {
@@ -166,12 +172,12 @@ export function createFileStore(root: string) {
   }
 
   function assetPath(name: string) {
-    if (!ASSET_RE.test(name)) throw new PathError(`Nama gambar tidak valid: "${name}"`)
-    return join(root, 'assets', name)
+    if (!ASSET_RE.test(name)) throw new PathError(`Invalid image name: "${name}"`)
+    return join(root, ASSETS_DIR, name)
   }
   async function putAsset(name: string, data: Buffer) { await atomicWrite(assetPath(name), data) }
   async function readAsset(name: string): Promise<Buffer> {
-    try { return await readFile(assetPath(name)) } catch (e) { if (isMissing(e)) throw new NotFound(`Gambar tidak ditemukan: ${name}`); throw e }
+    try { return await readFile(assetPath(name)) } catch (e) { if (isMissing(e)) throw new NotFound(`Image not found: ${name}`); throw e }
   }
 
   return { root, known, version, resolve, read, readText, write, backup, tree, mkdir: mkdirRel, remove, move, putAsset, readAsset }

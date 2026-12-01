@@ -1,7 +1,7 @@
 import { chmodSync, cpSync, existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** Salin folder skill ke dest. Folder lama diganti seluruhnya, jadi pasang ulang = update. */
+/** Copy the skill folder to dest. The old folder is replaced entirely, so reinstalling = updating. */
 export function installSkill(src, dest) {
   const existed = existsSync(dest)
   rmSync(dest, { recursive: true, force: true })
@@ -20,7 +20,7 @@ export function parseArgs(argv) {
     else if (a === '--no-setup') o.setup = false
     else if (a === '-y' || a === '--yes') o.yes = true
     else if (a === '-h' || a === '--help') o.help = true
-    else throw new Error(`opsi tidak dikenal: ${a} (lihat --help)`)
+    else throw new Error(`unknown option: ${a} (see --help)`)
   }
   return o
 }

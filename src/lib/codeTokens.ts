@@ -2,10 +2,10 @@ import { highlightCode, tagHighlighter, tags as t } from '@lezer/highlight'
 import type { Lang } from '../types'
 import { loadLang } from './codeLang'
 
-/** Satu potongan teks berwarna; satu baris = array potongan. */
+/** One colored text fragment; one line = an array of fragments. */
 export type CodeToken = { text: string; color: string }
 
-/** Warna mengikuti tema Tokyo Night yang dipakai editor (@uiw/codemirror-theme-tokyo-night). */
+/** Colors follow the Tokyo Night theme used by the editor (@uiw/codemirror-theme-tokyo-night). */
 export const CODE_FG = '#787c99'
 const TOKYO = tagHighlighter([
   { tag: t.keyword, class: '#bb9af7' },
@@ -25,7 +25,7 @@ const TOKYO = tagHighlighter([
 
 type WithParser = { language?: { parser: { parse: (code: string) => Parameters<typeof highlightCode>[1] } } }
 
-/** Pecah kode menjadi baris berwarna memakai parser CodeMirror yang sama dengan editor. */
+/** Split code into colored lines using the same CodeMirror parser as the editor. */
 export async function tokenizeCode(code: string, lang: Lang): Promise<CodeToken[][]> {
   const plain = () => code.split('\n').map((l) => (l ? [{ text: l, color: CODE_FG }] : []))
   try {

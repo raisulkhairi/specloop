@@ -6,20 +6,20 @@ const ortho = (pts: { x: number; y: number }[]) =>
   pts.every((p, i) => i === 0 || Math.abs(p.x - pts[i - 1].x) < 0.5 || Math.abs(p.y - pts[i - 1].y) < 0.5)
 
 describe('segmentHandles', () => {
-  it('memberi pegangan pada segmen ortogonal yang cukup panjang, sumbu geser tegak lurus', () => {
+  it('gives handles to orthogonal segments that are long enough, with a perpendicular shift axis', () => {
     const h = segmentHandles([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 10 }, { x: 100, y: 200 }])
     expect(h.map((x) => [x.index, x.axis])).toEqual([[0, 'y'], [2, 'x']])
   })
 })
 
 describe('moveSegment', () => {
-  it('menggeser segmen tengah tanpa mengubah titik ujung', () => {
-    // Z: kanan → turun → kanan; segmen vertikal digeser ke kanan 30
+  it('shifts a middle segment without changing the endpoints', () => {
+    // Z: right → down → right; the vertical segment is shifted 30 to the right
     const pts = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 100 }, { x: 200, y: 100 }]
     expect(moveSegment(pts, 1, 30)).toEqual([{ x: 80, y: 0 }, { x: 80, y: 100 }])
   })
-  it('segmen yang menempel ke port: ujung tetap di port, diberi potongan pendek lalu berbelok', () => {
-    const pts = [{ x: 0, y: 0 }, { x: 200, y: 0 }] // garis lurus mendatar, digeser turun 40
+  it('segment attached to a port: the end stays on the port, gets a short stub, then bends', () => {
+    const pts = [{ x: 0, y: 0 }, { x: 200, y: 0 }] // straight horizontal line, shifted down 40
     const w = moveSegment(pts, 0, 40)
     const full = [pts[0], ...w, pts[1]]
     expect(ortho(full)).toBe(true)
@@ -30,7 +30,7 @@ describe('moveSegment', () => {
 })
 
 describe('manualPoints', () => {
-  it('tetap siku walau port bergeser setelah node digeser', () => {
+  it('stays orthogonal even when the port shifts after the node moves', () => {
     const pts = manualPoints({ x: 0, y: 13 }, 'right', [{ x: 80, y: 0 }, { x: 80, y: 100 }], { x: 200, y: 120 }, 'left')
     expect(ortho(pts)).toBe(true)
     expect(pts[0]).toEqual({ x: 0, y: 13 })
@@ -39,7 +39,7 @@ describe('manualPoints', () => {
 })
 
 describe('router + waypoints', () => {
-  it('memakai titik belok manual untuk garis siku', () => {
+  it('uses manual bend points for elbow lines', () => {
     const rects = [{ id: 'a', x: 0, y: 0, w: 100, h: 60 }, { id: 'b', x: 400, y: 200, w: 100, h: 60 }]
     const r = routeEdges(rects, [{ id: 'e', source: 'a', target: 'b', line: 'step', waypoints: [{ x: 300, y: 30 }, { x: 300, y: 230 }] }]).get('e')!
     expect(ortho(r.points)).toBe(true)

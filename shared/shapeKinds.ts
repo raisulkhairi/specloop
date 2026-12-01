@@ -1,7 +1,7 @@
 /**
- * Definisi shape flowchart — data murni (tanpa React) supaya bisa dipakai
- * UI dan export.
- * `paths(w, h)` menghasilkan path SVG dalam koordinat piksel node.
+ * Flowchart shape definitions — pure data (no React) so they can be used by
+ * the UI and export.
+ * `paths(w, h)` produces SVG paths in the node's pixel coordinates.
  */
 export const SHAPE_KINDS = [
   'terminal', 'process', 'decision', 'io',
@@ -18,14 +18,14 @@ export type ShapeDef = {
   height: number
   color: string
   defaultLabel: string
-  /** padding teks dalam fraksi lebar/tinggi: [atas, kanan, bawah, kiri] */
+  /** text padding as a fraction of width/height: [top, right, bottom, left] */
   inset: [number, number, number, number]
-  /** kapan dipakai — tampil sebagai tooltip di sidebar */
+  /** when to use it — shown as a tooltip in the sidebar */
   hint: string
   paths: (w: number, h: number) => ShapePath[]
 }
 
-const P = 1.5 // setengah tebal stroke agar tidak terpotong
+const P = 1.5 // half the stroke width so it is not clipped
 const box = (w: number, h: number) => ({ x0: P, y0: P, x1: w - P, y1: h - P, W: w - 2 * P, H: h - 2 * P, cx: w / 2, cy: h / 2 })
 const f = (n: number) => Math.round(n * 10) / 10
 const roundRect = (w: number, h: number, r: number) => {
@@ -50,7 +50,7 @@ export const SHAPES: Record<ShapeKind, ShapeDef> = {
     paths: (w, h) => [{ d: roundRect(w, h, 10), fill: true }],
   },
   decision: {
-    label: 'Decision', group: 'basic', width: 170, height: 110, color: '#f59e0b', defaultLabel: 'Kondisi?',
+    label: 'Decision', group: 'basic', width: 170, height: 110, color: '#f59e0b', defaultLabel: 'Condition?',
     inset: [0.2, 0.22, 0.2, 0.22], hint: 'yes/no question with two labelled outgoing arrows',
     paths: (w, h) => { const { x0, y0, x1, y1, cx, cy } = box(w, h); return [{ d: `M${cx} ${y0}L${x1} ${cy}L${cx} ${y1}L${x0} ${cy}Z`, fill: true }] },
   },
@@ -60,12 +60,12 @@ export const SHAPES: Record<ShapeKind, ShapeDef> = {
     paths: (w, h) => { const { x0, y0, x1, y1, W } = box(w, h); const k = Math.min(W * 0.16, 30); return [{ d: `M${f(x0 + k)} ${y0}L${x1} ${y0}L${f(x1 - k)} ${y1}L${x0} ${y1}Z`, fill: true }] },
   },
   document: {
-    label: 'Document', group: 'advanced', width: 190, height: 84, color: '#3b82f6', defaultLabel: 'Laporan',
+    label: 'Document', group: 'advanced', width: 190, height: 84, color: '#3b82f6', defaultLabel: 'Report',
     inset: [0.08, 0.07, 0.24, 0.07], hint: 'a document, report, file or printout',
     paths: (w, h) => { const { x0, y0, x1, y1 } = box(w, h); return [{ d: docPath(x0, y0, x1, y1), fill: true }] },
   },
   multidoc: {
-    label: 'Multi-document', group: 'advanced', width: 190, height: 92, color: '#3b82f6', defaultLabel: 'Dokumen',
+    label: 'Multi-document', group: 'advanced', width: 190, height: 92, color: '#3b82f6', defaultLabel: 'Documents',
     inset: [0.2, 0.12, 0.24, 0.07], hint: 'several documents or a batch of files',
     paths: (w, h) => {
       const { x0, y0, x1, y1 } = box(w, h); const o = 7
@@ -88,32 +88,32 @@ export const SHAPES: Record<ShapeKind, ShapeDef> = {
     },
   },
   subroutine: {
-    label: 'Predefined process', group: 'advanced', width: 200, height: 72, color: '#7c3aed', defaultLabel: 'Sub-proses',
+    label: 'Predefined process', group: 'advanced', width: 200, height: 72, color: '#7c3aed', defaultLabel: 'Subprocess',
     inset: [0.1, 0.1, 0.1, 0.1], hint: 'a predefined process / function call defined elsewhere',
     paths: (w, h) => { const { x0, y0, x1, y1 } = box(w, h); const k = 12; return [{ d: roundRect(w, h, 4), fill: true }, { d: `M${x0 + k} ${y0}V${y1}M${x1 - k} ${y0}V${y1}`, fill: false }] },
   },
   manual_input: {
-    label: 'Manual input', group: 'advanced', width: 190, height: 80, color: '#06b6d4', defaultLabel: 'Isi form',
+    label: 'Manual input', group: 'advanced', width: 190, height: 80, color: '#06b6d4', defaultLabel: 'Fill in form',
     inset: [0.3, 0.07, 0.1, 0.07], hint: 'data typed in manually by a person (form, keyboard)',
     paths: (w, h) => { const { x0, y0, x1, y1, H } = box(w, h); return [{ d: `M${x0} ${f(y0 + H * 0.3)}L${x1} ${y0}L${x1} ${y1}L${x0} ${y1}Z`, fill: true }] },
   },
   preparation: {
-    label: 'Preparation', group: 'advanced', width: 200, height: 70, color: '#ec4899', defaultLabel: 'Inisialisasi',
+    label: 'Preparation', group: 'advanced', width: 200, height: 70, color: '#ec4899', defaultLabel: 'Initialize',
     inset: [0.1, 0.15, 0.1, 0.15], hint: 'setup / initialisation step, loop preparation',
     paths: (w, h) => { const { x0, y0, x1, y1, W, cy } = box(w, h); const k = Math.min(W * 0.15, 26); return [{ d: `M${f(x0 + k)} ${y0}H${f(x1 - k)}L${x1} ${cy}L${f(x1 - k)} ${y1}H${f(x0 + k)}L${x0} ${cy}Z`, fill: true }] },
   },
   manual_op: {
-    label: 'Manual operation', group: 'advanced', width: 190, height: 70, color: '#f59e0b', defaultLabel: 'Cek manual',
+    label: 'Manual operation', group: 'advanced', width: 190, height: 70, color: '#f59e0b', defaultLabel: 'Manual check',
     inset: [0.1, 0.16, 0.1, 0.16], hint: 'a step done manually by a person',
     paths: (w, h) => { const { x0, y0, x1, y1, W } = box(w, h); const k = Math.min(W * 0.14, 26); return [{ d: `M${x0} ${y0}H${x1}L${f(x1 - k)} ${y1}H${f(x0 + k)}Z`, fill: true }] },
   },
   delay: {
-    label: 'Delay', group: 'advanced', width: 170, height: 70, color: '#f59e0b', defaultLabel: 'Tunggu',
+    label: 'Delay', group: 'advanced', width: 170, height: 70, color: '#f59e0b', defaultLabel: 'Wait',
     inset: [0.1, 0.2, 0.1, 0.08], hint: 'waiting / delay / timeout',
     paths: (w, h) => { const { x0, y0, x1, y1, H, W } = box(w, h); const r = Math.min(H / 2, W / 2); return [{ d: `M${x0} ${y0}H${f(x1 - r)}A${f(r)} ${f(r)} 0 0 1 ${f(x1 - r)} ${y1}H${x0}Z`, fill: true }] },
   },
   display: {
-    label: 'Display', group: 'advanced', width: 200, height: 70, color: '#10b981', defaultLabel: 'Tampilkan',
+    label: 'Display', group: 'advanced', width: 200, height: 70, color: '#10b981', defaultLabel: 'Show',
     inset: [0.1, 0.12, 0.1, 0.16], hint: 'information displayed on a screen',
     paths: (w, h) => { const { x0, y0, x1, y1, W, H, cy } = box(w, h); const k = Math.min(W * 0.14, 26); const r = Math.min(W * 0.12, H / 2); return [{ d: `M${x0} ${cy}L${f(x0 + k)} ${y0}H${f(x1 - r)}A${f(r)} ${f(H / 2)} 0 0 1 ${f(x1 - r)} ${y1}H${f(x0 + k)}Z`, fill: true }] },
   },
@@ -123,17 +123,17 @@ export const SHAPES: Record<ShapeKind, ShapeDef> = {
     paths: (w, h) => { const { x0, x1, W, H, cy } = box(w, h); return [{ d: `M${x0} ${cy}A${f(W / 2)} ${f(H / 2)} 0 1 1 ${x1} ${cy}A${f(W / 2)} ${f(H / 2)} 0 1 1 ${x0} ${cy}Z`, fill: true }] },
   },
   offpage: {
-    label: 'Off-page connector', group: 'advanced', width: 90, height: 84, color: '#64748b', defaultLabel: 'Hal. 2',
+    label: 'Off-page connector', group: 'advanced', width: 90, height: 84, color: '#64748b', defaultLabel: 'Page 2',
     inset: [0.1, 0.1, 0.38, 0.1], hint: 'continues on another page/diagram',
     paths: (w, h) => { const { x0, y0, x1, y1, H, cx } = box(w, h); return [{ d: `M${x0} ${y0}H${x1}V${f(y0 + H * 0.6)}L${cx} ${y1}L${x0} ${f(y0 + H * 0.6)}Z`, fill: true }] },
   },
   merge: {
-    label: 'Merge', group: 'advanced', width: 130, height: 96, color: '#ec4899', defaultLabel: 'Gabung',
+    label: 'Merge', group: 'advanced', width: 130, height: 96, color: '#ec4899', defaultLabel: 'Merge',
     inset: [0.08, 0.22, 0.48, 0.22], hint: 'several flows merge into one',
     paths: (w, h) => { const { x0, y0, x1, y1, cx } = box(w, h); return [{ d: `M${x0} ${y0}H${x1}L${cx} ${y1}Z`, fill: true }] },
   },
   annotation: {
-    label: 'Annotation', group: 'advanced', width: 200, height: 70, color: '#64748b', defaultLabel: 'Catatan / komentar',
+    label: 'Annotation', group: 'advanced', width: 200, height: 70, color: '#64748b', defaultLabel: 'Note / comment',
     inset: [0.1, 0.04, 0.1, 0.12], hint: 'a comment explaining a nearby step (connect with a dashed arrow, no arrowhead)',
     paths: (w, h) => { const { x0, y0, y1 } = box(w, h); return [{ d: `M${x0 + 16} ${y0}H${x0}V${y1}H${x0 + 16}`, fill: false }] },
   },

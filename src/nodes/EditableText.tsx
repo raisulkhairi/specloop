@@ -3,15 +3,15 @@ import { useDocStore } from '../store/useDocStore'
 
 type Props = {
   value: string; onCommit: (v: string) => void; className?: string; style?: React.CSSProperties; multiline?: boolean; placeholder?: string
-  /** langsung masuk mode edit saat dipasang (mis. label panah baru lewat double-click panah) */
+  /** enter edit mode right away when mounted (e.g. a new arrow label via double-clicking the arrow) */
   startEditing?: boolean
-  /** dipanggil setelah selesai mengedit (simpan maupun batal) */
+  /** called after editing finishes (save or cancel) */
   onDone?: () => void
-  /** atribut tambahan untuk elemen teks (mode tampil) */
+  /** extra attributes for the text element (display mode) */
   textProps?: Record<string, string>
 }
 
-/** Teks yang bisa diedit dengan double-click (gaya Canva). */
+/** Text editable by double-click (Canva style). */
 export function EditableText({ value, onCommit, className = '', style, placeholder, startEditing = false, onDone, textProps }: Props) {
   const [editing, setEditing] = useState(startEditing)
   const [draft, setDraft] = useState(value)
@@ -47,7 +47,7 @@ export function EditableText({ value, onCommit, className = '', style, placehold
     )
   return (
     <div {...textProps} onDoubleClick={() => setEditing(true)} className={`whitespace-pre-wrap break-words ${className}`} style={style}>
-      {value || <span className="opacity-40">{placeholder ?? 'Ketik…'}</span>}
+      {value || <span className="opacity-40">{placeholder ?? 'Type…'}</span>}
     </div>
   )
 }

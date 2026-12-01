@@ -7,13 +7,13 @@ import { EditableText } from './EditableText'
 import { Handles } from './Handles'
 import { FloatingToolbar, IconBtn } from '../components/FloatingToolbar'
 
-/** Frame/grup: kotak berjudul di belakang anggotanya. Menggeser frame ikut menggeser anggotanya (lihat Canvas). */
+/** Frame/group: titled box behind its members. Moving the frame moves its members too (see Canvas). */
 function FrameNodeImpl({ id, data, selected }: NodeProps<FrameNodeT>) {
   const { color, title } = data
   return (
     <>
       <FloatingToolbar id={id} selected={selected} color={color}>
-        <IconBtn title="Lepas grup (Ctrl+Shift+G) — isi tetap ada" onClick={() => useDocStore.getState().ungroupFrames([id])}><Ungroup size={14} /></IconBtn>
+        <IconBtn title="Ungroup (Ctrl+Shift+G) — contents are kept" onClick={() => useDocStore.getState().ungroupFrames([id])}><Ungroup size={14} /></IconBtn>
       </FloatingToolbar>
       <NodeResizer isVisible={selected} minWidth={120} minHeight={80} lineStyle={{ borderColor: 'transparent' }} />
       <Handles />
@@ -25,7 +25,7 @@ function FrameNodeImpl({ id, data, selected }: NodeProps<FrameNodeT>) {
           <div className="max-w-full rounded-md px-1.5 py-0.5" style={{ background: `${color}2e` }}>
             <EditableText
               value={title}
-              placeholder="Judul grup"
+              placeholder="Group title"
               onCommit={(v) => useDocStore.getState().updateNodeData(id, { title: v.trim() })}
               className="truncate text-left text-[12.5px] font-semibold text-ink/90"
             />

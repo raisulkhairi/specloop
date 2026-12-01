@@ -9,24 +9,24 @@ const comment = (id: string, target: string | undefined, text: string, resolved 
 }
 
 describe('openComments', () => {
-  it('hanya komentar yang belum selesai, dengan label elemen yang dikomentari', () => {
-    const nodes = [shape('valid', 'Validasi email'), comment('c1', 'valid', 'Tambah cek domain'), comment('c2', undefined, 'Umum'), comment('c3', 'valid', 'Sudah', true)]
+  it('only unresolved comments, with the label of the commented element', () => {
+    const nodes = [shape('valid', 'Validate email'), comment('c1', 'valid', 'Add domain check'), comment('c2', undefined, 'General'), comment('c3', 'valid', 'Done', true)]
     expect(openComments(nodes)).toEqual([
-      { id: 'c1', target: 'valid', targetLabel: 'Validasi email', thread: [expect.objectContaining({ text: 'Tambah cek domain' })] },
-      { id: 'c2', thread: [expect.objectContaining({ text: 'Umum' })] },
+      { id: 'c1', target: 'valid', targetLabel: 'Validate email', thread: [expect.objectContaining({ text: 'Add domain check' })] },
+      { id: 'c2', thread: [expect.objectContaining({ text: 'General' })] },
     ])
   })
-  it('target yang sudah tidak ada → tanpa label', () => {
-    expect(openComments([comment('c1', 'hilang', 'x')])[0]).toEqual(expect.objectContaining({ target: 'hilang', targetLabel: undefined }))
+  it('target that no longer exists → no label', () => {
+    expect(openComments([comment('c1', 'gone', 'x')])[0]).toEqual(expect.objectContaining({ target: 'gone', targetLabel: undefined }))
   })
 })
 
 describe('lineDiff', () => {
-  it('isi sama → string kosong', () => { expect(lineDiff('a\nb\n', 'a\nb\n')).toBe('') })
-  it('baris yang diubah ditandai -/+ dengan konteks dan nomor baris', () => {
+  it('same content → empty string', () => { expect(lineDiff('a\nb\n', 'a\nb\n')).toBe('') })
+  it('changed lines marked -/+ with context and line numbers', () => {
     const a = ['1', '2', '3', '4', '5', '6', '7', '8'].join('\n')
-    const b = ['1', '2', '3', 'EMPAT', '5', '6', '7', '8'].join('\n')
-    expect(lineDiff(a, b)).toBe(['@@ baris 2 @@', '  2', '  3', '- 4', '+ EMPAT', '  5', '  6'].join('\n'))
+    const b = ['1', '2', '3', 'FOUR', '5', '6', '7', '8'].join('\n')
+    expect(lineDiff(a, b)).toBe(['@@ line 2 @@', '  2', '  3', '- 4', '+ FOUR', '  5', '  6'].join('\n'))
   })
-  it('file baru → semua baris +', () => { expect(lineDiff('', 'x\ny')).toBe(['@@ baris 1 @@', '+ x', '+ y'].join('\n')) })
+  it('new file → all lines +', () => { expect(lineDiff('', 'x\ny')).toBe(['@@ line 1 @@', '+ x', '+ y'].join('\n')) })
 })

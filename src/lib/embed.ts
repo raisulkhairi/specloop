@@ -1,13 +1,13 @@
 /**
- * Embed elemen kanvas di Doc (PRD, spesifikasi, …). Disimpan di markdown sebagai blok kode berbahasa `embed`:
+ * Embed a canvas element in a Doc (PRD, spec, …). Stored in markdown as a code block with language `embed`:
  *
  *   ```embed
- *   doc: <path file kanvas, mis. flows/login.canvas.json>
- *   node: <id elemen>        ← tanpa baris ini = seluruh kanvas
+ *   doc: <canvas file path, e.g. flows/login.canvas.json>
+ *   node: <element id>       ← without this line = the whole canvas
  *   ```
  *
- * Isi tidak disalin: pratinjau Doc selalu membaca elemen terbaru dari file Editor-nya,
- * jadi perubahan di Editor langsung terlihat di Doc. Viewer markdown lain tetap menampilkannya sebagai blok kode.
+ * Content is not copied: the Doc preview always reads the latest element from its Editor file,
+ * so changes in the Editor show up in the Doc immediately. Other markdown viewers still show it as a code block.
  */
 import type { AppNode } from '../types'
 import { nodeLabel } from './presentation'
@@ -20,21 +20,21 @@ export function embedSnippet(ref: EmbedRef): string {
 }
 
 export function parseEmbed(body: string): EmbedRef | null {
-  // path boleh berisi spasi → ambil sampai akhir baris
+  // the path may contain spaces → take everything up to the end of the line
   const get = (k: string) => body.match(new RegExp(`^\\s*${k}\\s*[:=][ \\t]*(.+?)[ \\t]*$`, 'm'))?.[1]
   const doc = get('doc')
   return doc ? { doc, ...(get('node') ? { node: get('node') } : {}) } : null
 }
 
 export const TYPE_LABEL: Record<AppNode['type'], string> = {
-  api: 'API contract', tree: 'Struktur folder', table: 'Tabel ERD', sequence: 'Sequence diagram', swimlane: 'Swimlane',
-  frame: 'Frame / grup', code: 'Code block', shape: 'Bentuk', text: 'Teks', sticky: 'Sticky note', image: 'Gambar', arrow: 'Panah', comment: 'Komentar',
+  api: 'API contract', tree: 'Folder structure', table: 'ERD table', sequence: 'Sequence diagram', swimlane: 'Swimlane',
+  frame: 'Frame / group', code: 'Code block', shape: 'Shape', text: 'Text', sticky: 'Sticky note', image: 'Image', arrow: 'Arrow', comment: 'Comment',
 }
-/** urutan tampil di pemilih: elemen "dokumen" dulu, bentuk kecil belakangan */
+/** display order in the picker: "document" elements first, small shapes last */
 const ORDER: AppNode['type'][] = ['api', 'tree', 'table', 'sequence', 'swimlane', 'frame', 'code', 'image', 'sticky', 'text', 'shape']
 
 export type EmbedItem = { node: AppNode; label: string; type: string }
-/** Elemen yang bisa di-embed dari satu kanvas (panah bebas & komentar tidak). */
+/** Elements of a canvas that can be embedded (free arrows & comments cannot). */
 export function embeddable(nodes: AppNode[]): EmbedItem[] {
   return nodes
     .filter((n) => n.type !== 'arrow' && n.type !== 'comment')
@@ -43,7 +43,7 @@ export function embeddable(nodes: AppNode[]): EmbedItem[] {
 }
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-/** Semua embed di sebuah markdown (untuk menghitung / memeriksa tautan rusak). */
+/** All embeds in a markdown document (to count them / check for broken links). */
 export function findEmbeds(markdown: string): EmbedRef[] {
   const out: EmbedRef[] = []
   for (const m of markdown.matchAll(/^```embed[^\n]*\n([\s\S]*?)^```/gm)) {

@@ -1,6 +1,6 @@
 /**
- * Jembatan kanvas ↔ model ERD (shared/erd.ts): baca tabel & relasi dari node/edge (untuk SQL),
- * dan bangun node tabel + edge relasi dari hasil parse (untuk import).
+ * Canvas ↔ ERD model bridge (shared/erd.ts): read tables & relations from nodes/edges (for SQL),
+ * and build table nodes + relation edges from parse results (for import).
  */
 import type { AppEdge, AppNode, TableNodeT } from '../types'
 import { DEFAULT_EDGE_STYLE } from '../types'
@@ -9,10 +9,10 @@ import { makeNode } from './nodeFactory'
 import { uid } from './id'
 
 export const isTable = (n: AppNode): n is TableNodeT => n.type === 'table'
-/** Gaya garis relasi: siku, tanpa kepala panah (ujungnya crow's foot). */
+/** Relation line style: elbow, no arrowhead (the ends are crow's feet). */
 export const RELATION_STYLE = { ...DEFAULT_EDGE_STYLE, arrow: 'none' as const, color: '#7c8aa5' }
 
-/** Tabel & relasi di kanvas (opsional: hanya tabel tertentu + relasi yang keluar darinya). */
+/** Tables & relations on the canvas (optionally: only certain tables + relations going out of them). */
 export function canvasErd(nodes: AppNode[], edges: AppEdge[], only?: string[]): { tables: ErdTable[]; relations: ErdRelation[] } {
   const tables = nodes.filter(isTable).filter((n) => !only || only.includes(n.id))
   const byId = new Map(nodes.filter(isTable).map((n) => [n.id, n]))
@@ -34,7 +34,7 @@ export const tableSql = (nodes: AppNode[], edges: AppEdge[], only?: string[]) =>
   return serializeSql(tables, relations)
 }
 
-/** id node dari nama tabel (snake_case, unik terhadap `taken`). */
+/** Node id from a table name (snake_case, unique against `taken`). */
 function tableId(name: string, taken: Set<string>) {
   const base = `tbl_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'table'}`
   let id = base
@@ -43,7 +43,7 @@ function tableId(name: string, taken: Set<string>) {
   return id
 }
 
-/** Node tabel + edge relasi dari hasil parse. Posisi (0,0) — pemanggil yang menata. */
+/** Table nodes + relation edges from parse results. Position (0,0) — the caller lays them out. */
 export function buildErd(tables: ErdTable[], relations: ErdRelation[], taken: Set<string>, color?: string): { nodes: TableNodeT[]; edges: AppEdge[]; ids: Map<string, string> } {
   const ids = new Map<string, string>()
   const nodes = tables.map((t) => {

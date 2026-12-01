@@ -7,7 +7,7 @@ const cols = (r: ReturnType<typeof ok>, table: string) =>
 const rels = (r: ReturnType<typeof ok>) => r.relations.map((x) => `${x.from}.${x.fromColumn ?? '*'} ${x.card} ${x.to}.${x.toColumn ?? '*'}${x.optional ? ' opt' : ''}`)
 
 describe('parseSql', () => {
-  it('kolom, tipe bertingkat & berkurung, constraint inline', () => {
+  it('columns, multi-word & parenthesized types, inline constraints', () => {
     const r = ok(parseSql(`CREATE TABLE users (
       id SERIAL PRIMARY KEY,
       email VARCHAR(255) NOT NULL UNIQUE,
@@ -18,13 +18,13 @@ describe('parseSql', () => {
     expect(cols(r, 'users')).toEqual(['id:SERIAL:pk', 'email:VARCHAR(255):uq', 'total:NUMERIC(12, 2):null', 'seen_at:TIMESTAMP WITH TIME ZONE', 'name:text:null'])
   })
 
-  it('kutip, skema, IF NOT EXISTS, komentar -- dan /* */', () => {
-    const r = ok(parseSql('-- awal\nCREATE TABLE IF NOT EXISTS public."User Account" (\n  `id` int NOT NULL, /* kunci */\n  [Full Name] nvarchar(100)\n);'))
+  it('quotes, schema, IF NOT EXISTS, -- and /* */ comments', () => {
+    const r = ok(parseSql('-- start\nCREATE TABLE IF NOT EXISTS public."User Account" (\n  `id` int NOT NULL, /* key */\n  [Full Name] nvarchar(100)\n);'))
     expect(r.tables[0].name).toBe('User Account')
     expect(cols(r, 'User Account')).toEqual(['id:int', 'Full Name:nvarchar(100):null'])
   })
 
-  it('FK inline, tingkat tabel, ALTER TABLE; PK komposit; 1-1 bila FK unik/satu-satunya PK', () => {
+  it('inline FK, table-level, ALTER TABLE; composite PK; 1-1 when FK is unique/the only PK', () => {
     const r = ok(parseSql(`
       CREATE TABLE users (id bigint PRIMARY KEY);
       CREATE TABLE orders (id bigint PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id), coupon_id int);
@@ -37,23 +37,23 @@ describe('parseSql', () => {
       'orders.user_id n-1 users.id',
       'profiles.user_id 1-1 users.id',
       'items.order_id n-1 orders.id',
-      'orders.coupon_id n-1 coupons.id opt', // kolom referensi default = PK induk; FK nullable → opsional
+      'orders.coupon_id n-1 coupons.id opt', // default referenced column = parent PK; nullable FK → optional
     ])
     expect(cols(r, 'items')).toEqual(['order_id:bigint:pk:fk', 'sku:varchar(20):pk'])
   })
 
-  it('pernyataan lain diabaikan dengan peringatan; FK ke tabel di luar SQL tetap dibawa', () => {
+  it('other statements ignored with a warning; FKs to tables outside the SQL are kept', () => {
     const r = ok(parseSql('CREATE TABLE a (id int, b_id int REFERENCES b(id), c_id int REFERENCES c); CREATE INDEX i ON a(id); INSERT INTO a VALUES (1);'))
-    expect(r.warnings).toEqual(['CREATE INDEX diabaikan', 'INSERT INTO diabaikan'])
+    expect(r.warnings).toEqual(['CREATE INDEX ignored', 'INSERT INTO ignored'])
     expect(rels(r)).toEqual(['a.b_id n-1 b.id opt', 'a.c_id n-1 c.* opt'])
   })
 
   it.each([
-    ['SELECT 1;', 1, /tidak dikenali/],
-    ['CREATE TABLE a (id int);\n\nFOO bar;', 3, /tidak dikenali/],
-    ['CREATE TABLE a (id int); CREATE TABLE a (x int);', 1, /dua kali/],
-    ['-- kosong', 1, /Tidak ada CREATE TABLE/],
-  ])('error bernomor baris: %j', (src, line, msg) => {
+    ['SELECT 1;', 1, /Unrecognized/],
+    ['CREATE TABLE a (id int);\n\nFOO bar;', 3, /Unrecognized/],
+    ['CREATE TABLE a (id int); CREATE TABLE a (x int);', 1, /twice/],
+    ['-- empty', 1, /No CREATE TABLE/],
+  ])('error with line number: %j', (src, line, msg) => {
     const r = parseSql(src)
     expect(r.ok).toBe(false)
     if (!r.ok) { expect(r.line).toBe(line); expect(r.error).toMatch(msg) }
@@ -66,7 +66,7 @@ describe('parseSql', () => {
 })
 
 describe('serializeSql', () => {
-  it('round-trip stabil: PK tunggal/komposit, NOT NULL, UNIQUE, FK, nama berkutip', () => {
+  it('stable round-trip: single/composite PK, NOT NULL, UNIQUE, FK, quoted names', () => {
     const src = `CREATE TABLE users (id bigserial PRIMARY KEY, "E-mail" varchar(255) NOT NULL UNIQUE, nick text);
       CREATE TABLE orders (id bigint PRIMARY KEY, user_id bigint NOT NULL REFERENCES users(id));
       CREATE TABLE tags (post_id int, tag text, PRIMARY KEY (post_id, tag));`
@@ -76,16 +76,16 @@ describe('serializeSql', () => {
     expect(once).toContain('"E-mail" varchar(255) NOT NULL UNIQUE')
     expect(once).toContain('FOREIGN KEY (user_id) REFERENCES users(id)')
     expect(once).toContain('PRIMARY KEY (post_id, tag)')
-    expect(once).toContain('  nick text\n') // nullable → tanpa NOT NULL (kolom terakhir, tanpa koma)
+    expect(once).toContain('  nick text\n') // nullable → no NOT NULL (last column, no comma)
   })
 
-  it('relasi tanpa kolom ditulis sebagai komentar', () => {
-    expect(serializeSql([{ name: 'a', columns: [] }], [{ from: 'a', to: 'b', card: '1-n', label: 'punya' }])).toContain('-- relasi a 1-N b (punya)')
+  it('relations without columns are written as comments', () => {
+    expect(serializeSql([{ name: 'a', columns: [] }], [{ from: 'a', to: 'b', card: '1-n', label: 'has' }])).toContain('-- relation a 1-N b (has)')
   })
 })
 
 describe('parseMermaidEr', () => {
-  it('entitas, atribut (PK/FK/UK, komentar, tipe berkurung), alias, relasi & kardinalitas', () => {
+  it('entities, attributes (PK/FK/UK, comment, parenthesized type), alias, relations & cardinality', () => {
     const r = ok(parseMermaidEr(`erDiagram
       CUSTOMER ||--o{ ORDER : places
       ORDER ||--|{ LINE_ITEM : "contains"
@@ -109,9 +109,9 @@ describe('parseMermaidEr', () => {
 
   it.each([
     ['graph TD', 1, /erDiagram/],
-    ['erDiagram\n  A {\n    string\n  }', 3, /Atribut/],
-    ['erDiagram\n  A {\n    int id', 3, /belum ditutup/],
-    ['erDiagram\n  A <-> B', 2, /tidak dikenali/],
+    ['erDiagram\n  A {\n    string\n  }', 3, /attribute/],
+    ['erDiagram\n  A {\n    int id', 3, /not closed/],
+    ['erDiagram\n  A <-> B', 2, /Unrecognized/],
   ])('error: %j', (src, line, msg) => {
     const r = parseMermaidEr(src)
     expect(r.ok).toBe(false)
@@ -119,13 +119,13 @@ describe('parseMermaidEr', () => {
   })
 })
 
-describe('utilitas', () => {
-  it('ukuran tabel & pusat baris', () => {
+describe('utilities', () => {
+  it('table size & row center', () => {
     expect(tableSize({ name: 'x', columns: [] }).height).toBe(TABLE.HEAD + TABLE.ROW + TABLE.PAD_B)
     expect(tableSize({ name: 'x', columns: [{ id: 'a', name: 'a', type: 'int' }, { id: 'b', name: 'b', type: 'int' }] }, 300)).toEqual({ width: 300, height: 38 + 56 + 6 })
     expect(rowCenter(1)).toBe(38 + 28 + 14)
   })
-  it('kardinalitas', () => {
+  it('cardinality', () => {
     expect(isManyEnd('n-1', 'source')).toBe(true)
     expect(isManyEnd('n-1', 'target')).toBe(false)
     expect(flipCard('n-1')).toBe('1-n')

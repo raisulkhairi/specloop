@@ -7,8 +7,8 @@ const api = (patch: Partial<ApiData> = {}): ApiData => ({ ...structuredClone(DEF
 
 describe('apiContract', () => {
   it('parses key/value lines with notes', () => {
-    expect(parseKV('Authorization: Bearer x  # wajib\npage=1\n\nflag')).toEqual([
-      { key: 'Authorization', value: 'Bearer x', note: 'wajib' },
+    expect(parseKV('Authorization: Bearer x  # required\npage=1\n\nflag')).toEqual([
+      { key: 'Authorization', value: 'Bearer x', note: 'required' },
       { key: 'page', value: '1', note: undefined },
       { key: 'flag', value: '', note: undefined },
     ])
@@ -46,7 +46,7 @@ describe('apiContract', () => {
     const curl = toCurl(api({ query: 'page: 2' }))
     expect(curl).toContain("curl -X POST 'https://api.example.com/api/v1/users?page=2'")
     expect(curl).toContain("-H 'Content-Type: application/json'")
-    expect(curl).toContain('"email": "budi@mail.com"')
+    expect(curl).toContain('"email": "jane@mail.com"')
     expect(toCurl(api({ method: 'GET' }))).not.toContain('-d ')
     const md = toMarkdown(api())
     expect(md).toContain('`POST /api/v1/users`')
@@ -54,25 +54,25 @@ describe('apiContract', () => {
   })
 })
 
-describe('titik sambung per response', () => {
+describe('connection points per response', () => {
   const d = { ...DEFAULT_API, color: '#3b82f6' }
-  it('responseRow = tengah baris status response, berurutan dari atas', () => {
+  it('responseRow = middle of the response status row, in order from the top', () => {
     const [ok, bad] = d.responses
     const lay = apiLayout(d).blocks.filter((b) => b.kind === 'response')
     expect(responseRow(d, ok.id)).toBe(lay[0].y + API.RESP / 2)
     expect(responseRow(d, bad.id)).toBe(lay[1].y + API.RESP / 2)
     expect(responseRow(d, bad.id)!).toBeGreaterThan(responseRow(d, ok.id)!)
-    expect(responseRow(d, 'tidak-ada')).toBeUndefined()
+    expect(responseRow(d, 'missing')).toBeUndefined()
     expect(responseRow(d, undefined)).toBeUndefined()
   })
-  it('id handle bolak-balik', () => {
+  it('handle id round-trip', () => {
     expect(responseFromHandle(responseHandleId('r1x', 'l'))).toBe('r1x')
     expect(responseFromHandle(responseHandleId('r1x', 'r'))).toBe('r1x')
     expect(responseFromHandle('r')).toBeUndefined()
     expect(responseFromHandle('col:abc:l')).toBeUndefined()
     expect(responseFromHandle(null)).toBeUndefined()
   })
-  it('toEdgeIn memberi sourceRow untuk panah dari response', () => {
+  it('toEdgeIn sets sourceRow for arrows from a response', () => {
     const api = { id: 'a', type: 'api', position: { x: 0, y: 0 }, data: d } as AppNode
     const e = { id: 'e', source: 'a', target: 'b', data: { sourceResponse: d.responses[1].id } } as AppEdge
     expect(toEdgeIn(e, [api]).sourceRow).toBe(responseRow(d, d.responses[1].id))

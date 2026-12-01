@@ -1,10 +1,10 @@
 /**
- * Sequence diagram (UML) — data murni tanpa React supaya bisa dipakai UI dan export.
- * Representasi teks memakai subset sintaks Mermaid `sequenceDiagram`.
+ * Sequence diagram (UML) — pure data without React so it can be used by the UI and export.
+ * The text representation uses a subset of the Mermaid `sequenceDiagram` syntax.
  *
- * Model: `messages` adalah daftar LANGKAH berurutan — pesan panah atau note. Semua yang terikat
- * waktu (note, activate/deactivate, create/destroy) menempel pada langkah, sehingga indeks
- * fragment, urutan dan undo tetap konsisten saat langkah ditambah/dihapus/dipindah.
+ * Model: `messages` is an ordered list of STEPS — arrow messages or notes. Everything tied to
+ * time (note, activate/deactivate, create/destroy) is attached to a step, so fragment indices,
+ * order and undo stay consistent when steps are added/removed/moved.
  */
 export const PARTICIPANT_KINDS = ['participant', 'actor', 'database', 'queue'] as const
 export type ParticipantKind = (typeof PARTICIPANT_KINDS)[number]
@@ -17,8 +17,8 @@ export type NotePlacement = (typeof NOTE_PLACEMENTS)[number]
 
 export type Participant = { id: string; label: string; kind: ParticipantKind }
 /**
- * Satu langkah. Pesan panah: from → to (from === to → self-message).
- * Note (`kind: 'note'`): menempel ke `from` (dan `to` bila `over` dua participant); `label` = isi note.
+ * One step. Arrow message: from → to (from === to → self-message).
+ * Note (`kind: 'note'`): attached to `from` (and `to` when `over` two participants); `label` = note content.
  */
 export type Message = {
   id: string
@@ -27,16 +27,16 @@ export type Message = {
   label: string
   kind: MessageKind | 'note'
   placement?: NotePlacement
-  /** mode activation manual: participant yang mulai/berhenti aktif pada langkah ini */
+  /** manual activation mode: participants that start/stop being active at this step */
   activate?: string[]
   deactivate?: string[]
-  /** pesan ini membuat participant (header muncul di baris ini) / menghancurkan participant (lifeline berakhir + X) */
+  /** this message creates a participant (header appears on this row) / destroys a participant (lifeline ends + X) */
   creates?: string
   destroys?: string
 }
-/** start/end = indeks langkah (inklusif). elses: pemisah `else` (alt) / `and` (par) sebelum langkah ke-`at`. */
+/** start/end = step indices (inclusive). elses: `else` (alt) / `and` (par) separators before step `at`. */
 export type Fragment = { id: string; kind: FragmentKind; label: string; start: number; end: number; elses: { at: number; label: string }[] }
-/** Kotak pengelompokan participant (`box`). */
+/** Participant grouping box (`box`). */
 export type Box = { id: string; label: string; color: string; participants: string[] }
 export type SequenceData = {
   title: string
@@ -45,7 +45,7 @@ export type SequenceData = {
   participants: Participant[]
   messages: Message[]
   fragments: Fragment[]
-  /** 'auto' (default): sync mengaktifkan penerima, reply mengakhiri pengirim. 'manual': hanya activate/deactivate eksplisit. */
+  /** 'auto' (default): sync activates the receiver, reply ends the sender. 'manual': only explicit activate/deactivate. */
   activation?: 'auto' | 'manual'
   boxes?: Box[]
 }
@@ -65,7 +65,7 @@ end
 User->>API: POST /checkout      (->> sync call, -) async message, -->> reply/return; same id on both sides = self-message)
 API-)Queue: publish event
 API-->>User: 200 OK
-note over API: validasi token   (also: note over A,B: … / note left of A: … / note right of A: …; <br> = new line)
+note over API: validate token   (also: note over A,B: … / note left of A: … / note right of A: …; <br> = new line)
 loop every item / alt valid ... else invalid ... end / opt cache hit ... end / par ... and ... end   (fragments, can nest)
 create participant Job          (on the line before the message that creates it; its header appears there)
 destroy Job                     (on the line before the message that ends its lifeline)
@@ -83,7 +83,7 @@ const BOX_RE = /^box\b\s*(.*)$/i
 const IGNORE_LINE_RE = /^(link|links|properties|details)\b/i
 const NAMED_COLORS = new Set(['transparent', 'aqua', 'black', 'blue', 'fuchsia', 'gray', 'grey', 'green', 'lime', 'maroon', 'navy', 'olive', 'orange', 'purple', 'red', 'silver', 'teal', 'white', 'yellow', 'pink', 'cyan', 'magenta', 'lightblue', 'lightgreen', 'lightyellow', 'lightgray', 'lightgrey', 'violet', 'indigo', 'gold', 'coral', 'salmon', 'khaki', 'plum', 'orchid', 'tan', 'beige', 'ivory', 'lavender', 'wheat'])
 
-/** `box` header → warna + label. Warna: hex, rgb()/rgba(), atau nama warna CSS umum. */
+/** `box` header → color + label. Color: hex, rgb()/rgba(), or a common CSS color name. */
 function parseBoxHeader(rest: string): { color: string; label: string } {
   const s = rest.trim()
   const fn = s.match(/^(rgba?\([^)]*\))\s*(.*)$/i)
@@ -124,7 +124,7 @@ export function parseSequence(src: string, base: Partial<SequenceData> = {}): Pa
     if (/^autonumber\b/i.test(line)) { autonumber = true; continue }
     if ((m = line.match(PART_RE))) {
       const id = m[3]
-      if (m[1] && participants.some((p) => p.id === id)) return { ok: false, error: `"create": participant "${id}" sudah ada`, line: no }
+      if (m[1] && participants.some((p) => p.id === id)) return { ok: false, error: `"create": participant "${id}" already exists`, line: no }
       ensure(id, m[2].toLowerCase() as ParticipantKind, m[4]?.trim().replace(/^"(.*)"$/, '$1'))
       if (m[1]) pendingCreate = { id, line: no }
       continue
@@ -140,7 +140,7 @@ export function parseSequence(src: string, base: Partial<SequenceData> = {}): Pa
     if ((m = line.match(NOTE_RE))) {
       const a = m[2], b = m[3] ?? m[2]
       const placement: NotePlacement = /^over/i.test(m[1]) ? 'over' : /^left/i.test(m[1]) ? 'left' : 'right'
-      if (placement !== 'over' && m[3]) return { ok: false, error: `"note ${m[1]}" hanya untuk satu participant`, line: no }
+      if (placement !== 'over' && m[3]) return { ok: false, error: `"note ${m[1]}" only applies to one participant`, line: no }
       ensure(a); ensure(b)
       messages.push({ id: rid('n'), from: a, to: b, label: noteText(m[4]), kind: 'note', placement })
       continue
@@ -150,12 +150,12 @@ export function parseSequence(src: string, base: Partial<SequenceData> = {}): Pa
       const kind: FragmentKind = k === 'critical' || k === 'break' ? 'opt' : (k as FragmentKind)
       const label = k === 'critical' || k === 'break' ? `${k}: ${m[2].trim()}` : m[2].trim()
       const f: Fragment = { id: rid('f'), kind, label, start: messages.length, end: -1, elses: [] }
-      fragments.push(f) // urutan buka → fragment luar lebih dulu
+      fragments.push(f) // opening order → outer fragment first
       stack.push({ t: 'frag', f })
       continue
     }
     if ((m = line.match(BOX_RE))) {
-      if (stack.length) return { ok: false, error: '"box" hanya boleh di tingkat teratas', line: no }
+      if (stack.length) return { ok: false, error: '"box" is only allowed at the top level', line: no }
       const b: Box = { id: rid('b'), ...parseBoxHeader(m[1]), participants: [] }
       boxes.push(b)
       stack.push({ t: 'box', b })
@@ -164,44 +164,44 @@ export function parseSequence(src: string, base: Partial<SequenceData> = {}): Pa
     if (/^rect\b/i.test(line)) { stack.push({ t: 'ignore' }); continue }
     if ((m = line.match(/^(else|and|option)\b\s*(.*)$/i))) {
       const top = stack.at(-1)
-      if (top?.t !== 'frag') return { ok: false, error: `"${m[1]}" di luar blok alt/par`, line: no }
+      if (top?.t !== 'frag') return { ok: false, error: `"${m[1]}" outside an alt/par block`, line: no }
       top.f.elses.push({ at: messages.length, label: m[2].trim() })
       continue
     }
     if (/^end$/i.test(line)) {
       const top = stack.pop()
-      if (!top) return { ok: false, error: '"end" tanpa pembuka (loop/alt/opt/par/box)', line: no }
+      if (!top) return { ok: false, error: '"end" without an opening block (loop/alt/opt/par/box)', line: no }
       if (top.t === 'frag') top.f.end = messages.length - 1
       continue
     }
     if (IGNORE_LINE_RE.test(line)) continue
     if ((m = line.match(ARROW_RE))) {
       const from = m[1].trim(), to = m[4].trim()
-      if (/\s/.test(from) || /\s/.test(to)) return { ok: false, error: `Id participant tidak boleh berspasi: "${/\s/.test(from) ? from : to}" (pakai "participant Id as Label")`, line: no }
+      if (/\s/.test(from) || /\s/.test(to)) return { ok: false, error: `Participant id must not contain spaces: "${/\s/.test(from) ? from : to}" (use "participant Id as Label")`, line: no }
       ensure(from); ensure(to)
       const kind = ARROWS.find(([a]) => a === m![2])![1]
       const msg: Message = { id: rid('m'), from, to, label: (m[5] ?? '').trim(), kind }
       if (m[3] === '+') { manual = true; msg.activate = [to] }
       if (m[3] === '-') { manual = true; msg.deactivate = [from] }
       if (pendingCreate) {
-        if (pendingCreate.id !== to && pendingCreate.id !== from) return { ok: false, error: `Pesan setelah "create ${pendingCreate.id}" harus melibatkan ${pendingCreate.id}`, line: no }
+        if (pendingCreate.id !== to && pendingCreate.id !== from) return { ok: false, error: `The message after "create ${pendingCreate.id}" must involve ${pendingCreate.id}`, line: no }
         msg.creates = pendingCreate.id
         pendingCreate = null
       }
       if (pendingDestroy) {
-        if (pendingDestroy.id !== to && pendingDestroy.id !== from) return { ok: false, error: `Pesan setelah "destroy ${pendingDestroy.id}" harus melibatkan ${pendingDestroy.id}`, line: no }
+        if (pendingDestroy.id !== to && pendingDestroy.id !== from) return { ok: false, error: `The message after "destroy ${pendingDestroy.id}" must involve ${pendingDestroy.id}`, line: no }
         msg.destroys = pendingDestroy.id
         pendingDestroy = null
       }
       messages.push(msg)
       continue
     }
-    return { ok: false, error: `Baris tidak dikenali: "${line}"`, line: no }
+    return { ok: false, error: `Unrecognized line: "${line}"`, line: no }
   }
-  if (stack.length) return { ok: false, error: 'Blok belum ditutup dengan "end"', line: lines.length }
-  if (pendingCreate) return { ok: false, error: `"create ${pendingCreate.id}" harus diikuti pesan`, line: pendingCreate.line }
-  if (pendingDestroy) return { ok: false, error: `"destroy ${pendingDestroy.id}" harus diikuti pesan`, line: pendingDestroy.line }
-  if (!participants.length) return { ok: false, error: 'Diagram kosong: tambahkan minimal satu participant atau pesan', line: 1 }
+  if (stack.length) return { ok: false, error: 'Block not closed with "end"', line: lines.length }
+  if (pendingCreate) return { ok: false, error: `"create ${pendingCreate.id}" must be followed by a message`, line: pendingCreate.line }
+  if (pendingDestroy) return { ok: false, error: `"destroy ${pendingDestroy.id}" must be followed by a message`, line: pendingDestroy.line }
+  if (!participants.length) return { ok: false, error: 'Empty diagram: add at least one participant or message', line: 1 }
   const frags = fragments
     .filter((f) => f.end >= f.start)
     .map((f) => ({ ...f, elses: f.elses.filter((e) => e.at > f.start && e.at <= f.end) }))
@@ -265,12 +265,12 @@ export function serializeSequence(d: SequenceData): string {
   return out.join('\n')
 }
 
-/** Kedalaman nesting tiap fragment (0 = paling luar). Indeks lebih kecil = luar bila rentangnya sama. */
+/** Nesting depth of each fragment (0 = outermost). Lower index = outer when ranges are equal. */
 export function fragmentDepths(fs: Fragment[]): number[] {
   return fs.map((f, i) => fs.filter((g, j) => j !== i && g.start <= f.start && g.end >= f.end && (g.start < f.start || g.end > f.end || j < i)).length)
 }
 
-// ---------------------------------------------------------------- operasi edit (immutable)
+// ---------------------------------------------------------------- edit operations (immutable)
 
 export const DEFAULT_SEQ_COLOR = '#7c3aed'
 
@@ -310,7 +310,7 @@ export function removeParticipant(d: SequenceData, id: string): SequenceData {
     boxes: (d.boxes ?? []).map((b) => ({ ...b, participants: b.participants.filter((p) => p !== id) })).filter((b) => b.participants.length),
   }
   for (let i = out.messages.length - 1; i >= 0; i--) if (out.messages[i].from === id || out.messages[i].to === id) out = removeMessage(out, i)
-  // referensi activation di langkah lain
+  // activation references in other steps
   out = { ...out, messages: out.messages.map((m) => ({ ...m, activate: m.activate?.filter((p) => p !== id), deactivate: m.deactivate?.filter((p) => p !== id) })) }
   return out
 }
@@ -323,7 +323,7 @@ export function moveParticipant(d: SequenceData, id: string, dir: -1 | 1): Seque
   return { ...d, participants }
 }
 
-/** Id participant baru yang unik dari label. */
+/** New unique participant id derived from the label. */
 export function participantId(d: SequenceData, label: string): string {
   const base = label.replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '') || 'P'
   let id = base, n = 2
@@ -332,8 +332,8 @@ export function participantId(d: SequenceData, label: string): string {
 }
 
 /**
- * Ganti mode activation. auto → manual menanam marker eksplisit yang setara dengan hasil otomatis
- * (sync → activate penerima, reply → deactivate pengirim), jadi tampilan tidak berubah. manual → auto menghapus marker.
+ * Switch activation mode. auto → manual inserts explicit markers equivalent to the automatic result
+ * (sync → activate receiver, reply → deactivate sender), so the rendering does not change. manual → auto removes the markers.
  */
 export function setActivationMode(d: SequenceData, mode: 'auto' | 'manual'): SequenceData {
   if ((d.activation ?? 'auto') === mode) return d
@@ -349,7 +349,7 @@ export function setActivationMode(d: SequenceData, mode: 'auto' | 'manual'): Seq
   }
 }
 
-/** Nomor urut tampilan tiap langkah (note tidak bernomor → null). */
+/** Display number of each step (notes are unnumbered → null). */
 export function messageNumbers(d: SequenceData): (number | null)[] {
   let n = 0
   return d.messages.map((m) => (isNote(m) ? null : ++n))
@@ -368,13 +368,13 @@ export type SeqRect = { x1: number; y1: number; x2: number; y2: number }
 export type SeqLayout = {
   width: number
   height: number
-  /** header tiap kolom; `y` = atas header (participant yang dibuat pesan muncul di tengah diagram) */
+  /** header of each column; `y` = top of header (participants created by a message appear mid-diagram) */
   heads: { col: number; y: number }[]
-  /** header bawah (tidak ada untuk participant yang dihancurkan) */
+  /** bottom header (absent for destroyed participants) */
   bottomHeads: { col: number; y: number }[]
   lifelines: { col: number; y1: number; y2: number; destroyed: boolean }[]
   cols: { id: string; x: number; w: number }[]
-  /** per langkah: panah (y garis, x1→x2) atau note (rect) */
+  /** per step: arrow (line y, x1→x2) or note (rect) */
   rows: { y: number; x1: number; x2: number; self: boolean; note?: SeqRect }[]
   activations: { col: number; y1: number; y2: number; depth: number }[]
   frags: (SeqRect & { elses: number[] })[]
@@ -396,7 +396,7 @@ export function layoutSequence(d: SequenceData): SeqLayout {
   const boxOf = (col: number) => boxes.findIndex((b) => b.participants.includes(d.participants[col].id))
   const auto = (d.activation ?? 'auto') === 'auto'
 
-  // ---- jarak antar kolom bersebelahan
+  // ---- spacing between adjacent columns
   const gaps = Array.from({ length: Math.max(0, n - 1) }, (_, i) => heads[i] / 2 + heads[i + 1] / 2 + 44 + (boxOf(i) !== boxOf(i + 1) && (boxOf(i) >= 0 || boxOf(i + 1) >= 0) ? 24 : 0))
   const need = (lo: number, hi: number, w: number) => {
     const span = gaps.slice(lo, hi).reduce((s, g) => s + g, 0)
@@ -425,7 +425,7 @@ export function layoutSequence(d: SequenceData): SeqLayout {
   const titleW = d.title ? PAD + textW(d.title, 9) + PAD : 0
   const width = Math.max(titleW, lastX + Math.max((heads.at(-1) ?? 110) / 2, edgeMargin, rightExtra) + PAD + (boxes.length ? 12 : 0), 220)
 
-  // ---- langkah vertikal
+  // ---- vertical steps
   const boxTop = PAD + (d.title ? SEQ.TITLE_H : 0)
   const top = boxTop + (boxes.length ? BOX_H : 0)
   const headY: number[] = d.participants.map(() => top)
@@ -435,7 +435,7 @@ export function layoutSequence(d: SequenceData): SeqLayout {
   const rows: SeqLayout['rows'] = []
   const activations: SeqLayout['activations'] = []
   const stacks: { y1: number }[][] = d.participants.map(() => [])
-  /** Titik tepi activation bar terdalam pada kolom `col` di sisi `dir` (-1 kiri, 1 kanan); garis lifeline jika tidak aktif. */
+  /** Edge point of the innermost activation bar in column `col` on side `dir` (-1 left, 1 right); the lifeline if inactive. */
   const edge = (col: number, dir: number) => {
     const len = stacks[col].length
     return len ? xs[col] + ((len - 1) * ACT_W) / 2 + (dir * ACT_W) / 2 : xs[col]
@@ -453,7 +453,7 @@ export function layoutSequence(d: SequenceData): SeqLayout {
     d.fragments.forEach((f, k) => f.elses.forEach((e) => {
       if (e.at !== i) return
       frags[k].elses.push(y)
-      // cabang alt berikutnya mulai dari kondisi activation yang sama dengan awal alt
+      // the next alt branch starts from the same activation state as the start of the alt
       const snap = altSnap.get(k)
       if (snap) stacks.forEach((st, c) => {
         while (st.length && !snap[c].includes(st.at(-1)!)) close(c, y)
@@ -470,7 +470,7 @@ export function layoutSequence(d: SequenceData): SeqLayout {
       if (m.placement === 'left') x1 = xs[a] - 12 - w
       else if (m.placement === 'right') x1 = xs[a] + 12
       else {
-        // over: di tengah participant; over A,B: membentang dari A sampai B
+        // over: centered on the participant; over A,B: spans from A to B
         const pad = a === b ? 0 : 40
         const lo = Math.min(xs[a], xs[b]) - pad, hi = Math.max(xs[a], xs[b]) + pad
         w = Math.max(w, hi - lo)
@@ -490,7 +490,7 @@ export function layoutSequence(d: SequenceData): SeqLayout {
     const act = (list: string[] | undefined, y1: number) => list?.forEach((p) => { const c = col(p); if (c !== undefined) stacks[c].push({ y1 }) })
     const deact = (list: string[] | undefined, y2: number) => list?.forEach((p) => { const c = col(p); if (c !== undefined) close(c, y2) })
     if (self) {
-      // loop ke kanan lalu kembali 22px di bawahnya
+      // loop to the right, then come back 22px below
       x1 = edge(a, 1)
       if (auto) {
         if (m.kind === 'sync') { stacks[a].push({ y1: ay + 16 }); x2 = edge(a, 1); close(a, ay + 34) }
@@ -570,9 +570,9 @@ actor User
 participant App
 participant API as Auth API
 database DB
-User->>App: Isi email & password
+User->>App: Enter email & password
 App->>API: POST /login
-API->>DB: Cari user
-DB-->>API: Data user
+API->>DB: Find user
+DB-->>API: User data
 API-->>App: Token
-App-->>User: Tampilkan dashboard`
+App-->>User: Show dashboard`

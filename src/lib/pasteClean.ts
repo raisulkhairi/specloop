@@ -1,7 +1,7 @@
 /**
- * Pembersih HTML yang ditempel dari luar (Google Docs, Word, halaman web) ke Doc editor.
- * Sumber luar biasanya membawa warna teks hitam, latar putih, font, dan ukuran `pt` bawaan
- * yang membuat teks nyaris tak terbaca di tema gelap. Warna yang "berwarna" (mis. merah) dipertahankan.
+ * Cleaner for HTML pasted from outside (Google Docs, Word, web pages) into the Doc editor.
+ * External sources usually carry default black text, white background, fonts, and `pt` sizes
+ * that make text nearly unreadable in the dark theme. "Colorful" colors (e.g. red) are kept.
  */
 
 const NEUTRAL_NAMES = new Set([
@@ -9,7 +9,7 @@ const NEUTRAL_NAMES = new Set([
   'gainsboro', 'whitesmoke', 'snow', 'ghostwhite', 'windowtext', 'canvastext', 'auto', 'inherit', 'initial', 'currentcolor',
 ])
 
-/** RGB dari #rgb / #rrggbb / rgb() / rgba(); null bila format lain. */
+/** RGB from #rgb / #rrggbb / rgb() / rgba(); null for any other format. */
 function parseRgb(v: string): [number, number, number] | null {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})([0-9a-f]{2})?$/i.exec(v)
   if (hex) {
@@ -20,7 +20,7 @@ function parseRgb(v: string): [number, number, number] | null {
   return fn ? [Number(fn[1]), Number(fn[2]), Number(fn[3])] : null
 }
 
-/** Warna hitam/putih/abu (tanpa rona) yang hanya "bawaan" dokumen sumber. */
+/** Black/white/gray (hueless) colors that are just the source document's "defaults". */
 export function isNeutralColor(value: string): boolean {
   const v = value.trim().toLowerCase().replace(/\s*!important$/, '')
   if (NEUTRAL_NAMES.has(v)) return true
@@ -28,7 +28,7 @@ export function isNeutralColor(value: string): boolean {
   return rgb ? Math.max(...rgb) - Math.min(...rgb) <= 20 : false
 }
 
-/** Bersihkan satu atribut `style`. Mengembalikan string kosong bila tak ada yang tersisa. */
+/** Clean a single `style` attribute. Returns an empty string when nothing is left. */
 export function cleanStyle(style: string): string {
   const kept: string[] = []
   for (const decl of style.split(';')) {
@@ -39,16 +39,16 @@ export function cleanStyle(style: string): string {
     if (!prop || !value) continue
     if (prop.startsWith('mso-') || prop === 'font-family' || prop === 'font' || prop === 'background' || prop === 'background-color') continue
     if (prop === 'color' && isNeutralColor(value)) continue
-    if (prop === 'font-size' && !/^\d+(\.\d+)?px$/i.test(value)) continue // pt, em, keyword (medium) dari sumber
+    if (prop === 'font-size' && !/^\d+(\.\d+)?px$/i.test(value)) continue // pt, em, keyword (medium) from the source
     kept.push(`${prop}: ${value}`)
   }
   return kept.join('; ')
 }
 
-/** Apakah HTML berasal dari editor ini sendiri (salin–tempel antar/dalam Doc) — formatnya pilihan user, jangan diubah. */
+/** Whether the HTML comes from this editor itself (copy–paste between/within Docs) — its formatting is the user's choice, leave it alone. */
 export const isInternalHtml = (html: string) => html.includes('data-pm-slice')
 
-/** Untuk `editorProps.transformPastedHTML`. */
+/** For `editorProps.transformPastedHTML`. */
 export function cleanPastedHtml(html: string): string {
   if (isInternalHtml(html) || typeof DOMParser === 'undefined') return html
   const doc = new DOMParser().parseFromString(html, 'text/html')
@@ -61,7 +61,7 @@ export function cleanPastedHtml(html: string): string {
     }
     el.removeAttribute('bgcolor')
     if (el.tagName === 'FONT') {
-      // <font color face size> versi lama: buang face/size, warna netral juga dibuang
+      // legacy <font color face size>: drop face/size, neutral colors are dropped too
       el.removeAttribute('face'); el.removeAttribute('size')
       const color = el.getAttribute('color')
       if (color && isNeutralColor(color)) el.removeAttribute('color')

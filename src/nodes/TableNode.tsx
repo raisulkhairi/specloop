@@ -13,17 +13,17 @@ import { tableSql } from '../lib/erdCanvas'
 
 const PK_COLOR = '#f59e0b', FK_COLOR = '#22d3ee'
 
-/** Tabel ERD: header nama + baris kolom. Tarik dari titik di tepi baris ke baris tabel lain untuk membuat relasi FK → PK. */
+/** ERD table: name header + column rows. Drag from the dot on a row's edge to a row of another table to create an FK → PK relation. */
 function TableNodeImpl({ id, data, selected, height }: NodeProps<TableNodeT>) {
   const [picked, setPicked] = useState<string | null>(null)
   const active = selected ? data.columns.find((c) => c.id === picked) : undefined
   const st = useDocStore.getState
-  /** EditableText sudah snapshot sebelum commit → edit teks tanpa snapshot; tombol toolbar dengan snapshot */
+  /** EditableText already snapshots before commit → text edits without a snapshot; toolbar buttons with a snapshot */
   const save = (next: Partial<TableData>, snap = true) => st().updateTable(id, { ...data, ...next }, snap)
   const setCol = (colId: string, patch: Partial<Column>, snap = true) => save({ columns: data.columns.map((c) => (c.id === colId ? { ...c, ...patch } : c)) }, snap)
 
   const addColumn = () => {
-    const col: Column = { id: cid(), name: `kolom_${data.columns.length + 1}`, type: 'varchar(255)', nullable: true }
+    const col: Column = { id: cid(), name: `column_${data.columns.length + 1}`, type: 'varchar(255)', nullable: true }
     save({ columns: [...data.columns, col] })
     setPicked(col.id)
   }
@@ -35,7 +35,7 @@ function TableNodeImpl({ id, data, selected, height }: NodeProps<TableNodeT>) {
     save({ columns })
   }
   const removeColumn = () => {
-    if (data.columns.length <= 1) { toast('Tabel minimal punya satu kolom', 'error'); return }
+    if (data.columns.length <= 1) { toast('A table must have at least one column', 'error'); return }
     st().removeTableColumn(id, picked!)
     setPicked(null)
   }
@@ -43,13 +43,13 @@ function TableNodeImpl({ id, data, selected, height }: NodeProps<TableNodeT>) {
   return (
     <>
       <FloatingToolbar id={id} selected={selected} color={data.color}>
-        <IconBtn title="Tambah kolom" onClick={addColumn}><span className="flex items-center gap-1 text-xs"><Plus size={14} />Kolom</span></IconBtn>
+        <IconBtn title="Add column" onClick={addColumn}><span className="flex items-center gap-1 text-xs"><Plus size={14} />Column</span></IconBtn>
         <IconBtn
-          title="Salin sebagai SQL (CREATE TABLE)"
-          onClick={() => navigator.clipboard.writeText(tableSql(st().nodes, st().edges, [id])).then(() => toast('SQL disalin ke clipboard', 'success'), () => toast('Gagal menyalin', 'error'))}
+          title="Copy as SQL (CREATE TABLE)"
+          onClick={() => navigator.clipboard.writeText(tableSql(st().nodes, st().edges, [id])).then(() => toast('SQL copied to clipboard', 'success'), () => toast('Copy failed', 'error'))}
         ><ClipboardCopy size={14} /></IconBtn>
       </FloatingToolbar>
-      {/* tinggi mengikuti jumlah kolom; hanya lebar yang bisa diubah */}
+      {/* height follows the column count; only the width can be changed */}
       <NodeResizer isVisible={selected} minWidth={180} minHeight={height} maxHeight={height} />
       <Handle type="source" position={Position.Left} id="tbl:l" style={{ top: TABLE.HEAD / 2 }} />
       <Handle type="source" position={Position.Right} id="tbl:r" style={{ top: TABLE.HEAD / 2 }} />
@@ -65,7 +65,7 @@ function TableNodeImpl({ id, data, selected, height }: NodeProps<TableNodeT>) {
       >
         <div className="flex items-center gap-2 px-3" style={{ height: TABLE.HEAD, background: `${data.color}26`, borderBottom: `1px solid ${data.color}66` }}>
           <Table2 size={14} style={{ color: data.color }} className="shrink-0" />
-          <EditableText value={data.name} placeholder="nama_tabel" onCommit={(v) => v.trim() && save({ name: v.trim() }, false)} className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold text-ink" />
+          <EditableText value={data.name} placeholder="table_name" onCommit={(v) => v.trim() && save({ name: v.trim() }, false)} className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold text-ink" />
         </div>
         {data.columns.map((c, i) => (
           <div
@@ -88,7 +88,7 @@ function TableNodeImpl({ id, data, selected, height }: NodeProps<TableNodeT>) {
               onCommit={(v) => v.trim() && setCol(c.id, { type: v.trim() }, false)}
               className="max-w-[45%] truncate text-right font-mono text-[11px] text-muted"
             />
-            <span className="w-2 shrink-0 font-mono text-[11px] text-dim" title={c.nullable ? 'Boleh NULL' : undefined}>{c.nullable ? '?' : ''}</span>
+            <span className="w-2 shrink-0 font-mono text-[11px] text-dim" title={c.nullable ? 'Nullable' : undefined}>{c.nullable ? '?' : ''}</span>
           </div>
         ))}
       </div>
@@ -102,11 +102,11 @@ function TableNodeImpl({ id, data, selected, height }: NodeProps<TableNodeT>) {
           <Btn title="Primary key" active={!!active.pk} onClick={() => setCol(active.id, { pk: !active.pk, ...(!active.pk ? { nullable: false } : {}) })}><span className="flex items-center gap-1 px-0.5 font-mono text-[10.5px]"><KeyRound size={12} />PK</span></Btn>
           <Btn title="Foreign key" active={!!active.fk} onClick={() => setCol(active.id, { fk: !active.fk })}><span className="flex items-center gap-1 px-0.5 font-mono text-[10.5px]"><Link2 size={12} />FK</span></Btn>
           <Btn title="Unique" active={!!active.unique} onClick={() => setCol(active.id, { unique: !active.unique })}><span className="px-0.5 font-mono text-[10.5px]">UQ</span></Btn>
-          <Btn title="Boleh NULL" active={!!active.nullable} onClick={() => setCol(active.id, { nullable: !active.nullable })}><span className="px-0.5 font-mono text-[10.5px]">NULL</span></Btn>
+          <Btn title="Nullable" active={!!active.nullable} onClick={() => setCol(active.id, { nullable: !active.nullable })}><span className="px-0.5 font-mono text-[10.5px]">NULL</span></Btn>
           <div className="mx-0.5 h-5 w-px bg-line" />
-          <Btn title="Naik" onClick={() => move(-1)}><ArrowUp size={14} /></Btn>
-          <Btn title="Turun" onClick={() => move(1)}><ArrowDown size={14} /></Btn>
-          <Btn title="Hapus kolom (relasinya ikut terhapus)" danger onClick={removeColumn}><Trash2 size={14} /></Btn>
+          <Btn title="Move up" onClick={() => move(-1)}><ArrowUp size={14} /></Btn>
+          <Btn title="Move down" onClick={() => move(1)}><ArrowDown size={14} /></Btn>
+          <Btn title="Delete column (its relations are deleted too)" danger onClick={removeColumn}><Trash2 size={14} /></Btn>
         </div>,
         document.body,
       )}

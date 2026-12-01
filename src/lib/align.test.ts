@@ -24,13 +24,13 @@ describe('align', () => {
     expect(pos(arrange(ABC, ['a', 'b', 'c'], op))).toEqual(expected)
   })
 
-  it('hanya node terpilih yang bergeser', () => {
+  it('only selected nodes move', () => {
     const out = arrange([...ABC, box('x', 999, 999)], ['a', 'c'], 'top')
     expect(pos(out).x).toEqual([999, 999])
     expect(pos(out).b).toEqual([300, 50])
   })
 
-  it('kurang dari 2 node atau tidak ada perubahan → array yang sama', () => {
+  it('fewer than 2 nodes or no change → same array', () => {
     expect(arrange(ABC, ['a'], 'left')).toBe(ABC)
     const aligned = arrange(ABC, ['a', 'c'], 'top')
     expect(arrange(aligned, ['a', 'c'], 'top')).toBe(aligned)
@@ -38,19 +38,19 @@ describe('align', () => {
 })
 
 describe('distribute', () => {
-  it('horizontal: ujung tetap, celah antar tepi sama, urut titik tengah', () => {
-    const nodes = [box('a', 0, 0), box('c', 1000, 20), box('b', 200, 40)] // celah 10 dan 610 → 310/310
+  it('horizontal: ends stay put, equal gaps between edges, ordered by center', () => {
+    const nodes = [box('a', 0, 0), box('c', 1000, 20), box('b', 200, 40)] // gaps 10 and 610 → 310/310
     const out = pos(arrange(nodes, ['a', 'b', 'c'], 'distribute-h'))
     expect(out).toEqual({ a: [0, 0], b: [500, 40], c: [1000, 20] })
   })
 
-  it('vertikal dengan tinggi berbeda', () => {
+  it('vertical with different heights', () => {
     const nodes = [box('a', 0, 0), box('b', 0, 100, 'decision'), box('c', 0, 600)]
-    // total 672 - (72+110+72) = 418 → celah 209
+    // total 672 - (72+110+72) = 418 → gap 209
     expect(pos(arrange(nodes, ['a', 'b', 'c'], 'distribute-v'))).toEqual({ a: [0, 0], b: [0, 281], c: [0, 600] })
   })
 
-  it('butuh minimal 3 node', () => {
+  it('needs at least 3 nodes', () => {
     expect(arrange(ABC, ['a', 'b'], 'distribute-h')).toBe(ABC)
   })
 })
@@ -58,19 +58,19 @@ describe('distribute', () => {
 describe('frame', () => {
   const nodes = () => [frame('F', 500, 500, 300, 200, ['m']), box('m', 520, 560), box('a', 0, 0)]
 
-  it('frame membawa anggotanya', () => {
+  it('a frame carries its members', () => {
     const out = pos(arrange(nodes(), ['F', 'a'], 'top'))
     expect(out.F).toEqual([500, 0])
     expect(out.m).toEqual([520, 60])
   })
 
-  it('anggota yang frame-nya ikut dipilih tidak disejajarkan sendiri', () => {
+  it('members whose frame is also selected are not aligned on their own', () => {
     expect(arrangeTargets(nodes(), ['F', 'm', 'a']).map((n) => n.id)).toEqual(['F', 'a'])
     expect(pos(arrange(nodes(), ['F', 'm', 'a'], 'left')).m).toEqual([20, 560])
   })
 
-  it('node yang keluar dari frame karena di-align dilepas dari keanggotaan', () => {
-    const out = arrange(nodes(), ['m', 'a'], 'left') // m pindah ke x=0, keluar dari F
+  it('a node that leaves its frame due to alignment is removed from membership', () => {
+    const out = arrange(nodes(), ['m', 'a'], 'left') // m moves to x=0, leaving F
     expect(members(out, 'F')).toEqual([])
   })
 })

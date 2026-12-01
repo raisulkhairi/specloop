@@ -12,27 +12,27 @@ import { MentionChip } from '../components/Mention'
 import { decodeMentions, parseMentions, type Mention } from '../lib/mentions'
 import { toast } from '../components/Toast'
 
-/** jeda sebelum kartu ditutup setelah kursor keluar (supaya bisa berpindah dari pin ke kartu) */
+/** delay before the card closes after the cursor leaves (so you can move from pin to card) */
 const CLOSE_DELAY = 180
-/** tinggi maksimum kotak balasan (±6 baris); lebih dari itu isinya digulir */
+/** max height of the reply box (±6 rows); beyond that its content scrolls */
 const INPUT_MAX_H = 120
 
 /**
- * Komentar di kanvas, seperti pin komentar di Figma:
- * - bawaan: pin (+ jumlah pesan, ✓ bila selesai) — node seukuran pin
- * - hover pin → kartu thread muncul di sampingnya; klik (terpilih) → kartu tetap terbuka
- * - garis putus-putus menunjuk ke node yang dikomentari
+ * Comment on the canvas, like comment pins in Figma:
+ * - default: pin (+ message count, ✓ when resolved) — node is pin-sized
+ * - hover pin → thread card appears beside it; click (selected) → card stays open
+ * - dashed line points to the commented node
  */
 function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
   const [draft, setDraft] = useState('')
   const [hover, setHover] = useState(false)
-  const [focused, setFocused] = useState(false) // kotak balasan sedang dipakai → kartu jangan tertutup
+  const [focused, setFocused] = useState(false) // reply box in use → keep the card open
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  // tempel link elemen → @Label, disimpan sebagai @[Label](id)
+  // paste element link → @Label, saved as @[Label](id)
   const refs = useElementRefs({ value: draft, setValue: setDraft, inputRef })
-  // scroll di atas komentar: gulir daftar pesan bila masih bisa, selain itu kanvas yang bergeser (bukan `nowheel`)
+  // scrolling over a comment: scroll the message list while possible, otherwise pan the canvas (not `nowheel`)
   const rootRef = useRef<HTMLDivElement>(null)
   useWheelScroll(rootRef)
   const { fitView } = useReactFlow()
@@ -42,17 +42,17 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
   const [, tick] = useState(0)
 
   const open = hover || selected || focused
-  // waktu relatif ("5 mnt") diperbarui tiap menit
+  // relative time ("5 min") refreshed every minute
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 60_000); return () => clearInterval(t) }, [])
-  // kartu dibuka / pesan baru → gulir ke pesan terbaru
+  // card opened / new message → scroll to the latest message
   useEffect(() => { if (open) listRef.current?.scrollTo({ top: listRef.current.scrollHeight }) }, [open, data.thread.length])
   useEffect(() => () => clearTimeout(closeTimer.current), [])
-  // kotak balasan membesar mengikuti isi sampai INPUT_MAX_H, lalu bisa digulir
+  // reply box grows with its content up to INPUT_MAX_H, then scrolls
   useLayoutEffect(() => {
     const el = inputRef.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight + 2, INPUT_MAX_H)}px` // +2 = border atas & bawah
+    el.style.height = `${Math.min(el.scrollHeight + 2, INPUT_MAX_H)}px` // +2 = top & bottom border
     el.style.overflowY = el.scrollHeight + 2 > INPUT_MAX_H ? 'auto' : 'hidden'
   }, [draft, open])
 
@@ -64,7 +64,7 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
     st.snapshot()
     st.updateNodeData(id, next)
   }
-  // edit memakai kotak input yang sama dengan balasan; draf balasan disimpan dulu lalu dikembalikan
+  // editing uses the same input box as replies; the reply draft is stashed and restored afterwards
   const [editingMsg, setEditingMsg] = useState<string | null>(null)
   const stash = useRef<{ draft: string; refs: Mention[] } | null>(null)
   const startEdit = (m: CommentMsg) => {
@@ -89,18 +89,18 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
     if (next !== data) save(next)
     endEdit()
   }
-  /** hapus pesan sendiri; pesan terakhir → komentarnya ikut dihapus (semua bisa di-undo) */
+  /** delete own message; last message → the comment is deleted too (all undoable) */
   const deleteMsg = (msgId: string) => {
     if (editingMsg === msgId) endEdit()
     const next = removeMessage(data, msgId)
-    if (next) { save(next); toast('Pesan dihapus — Ctrl+Z untuk membatalkan', 'info'); return }
+    if (next) { save(next); toast('Message deleted — Ctrl+Z to undo', 'info'); return }
     const st = useDocStore.getState()
     st.snapshot()
     st.setGraph(st.nodes.filter((n) => n.id !== id), st.edges)
-    toast('Komentar dihapus — Ctrl+Z untuk membatalkan', 'info')
+    toast('Comment deleted — Ctrl+Z to undo', 'info')
   }
   const reply = () => {
-    // @Label yang masih utuh → @[Label](id)
+    // intact @Label → @[Label](id)
     const text = refs.encode(draft).trim()
     if (!text) return
     save(addReply(data, text))
@@ -109,7 +109,7 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
   }
   const resolved = data.resolved
 
-  // garis penunjuk ke target (koordinat relatif pin)
+  // pointer line to the target (coordinates relative to the pin)
   const line = self && target && self.measured.width && target.measured.width
     ? pointerLine(
       { x: self.internals.positionAbsolute.x, y: self.internals.positionAbsolute.y, w: self.measured.width, h: self.measured.height ?? 0 },
@@ -121,8 +121,8 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
     <>
       <FloatingToolbar id={id} selected={selected} embed={false}>
         {resolved
-          ? <IconBtn title="Buka kembali" onClick={() => save({ ...data, resolved: false })}><span className="flex items-center gap-1 text-xs"><RotateCcw size={13} />Buka lagi</span></IconBtn>
-          : <IconBtn title="Tandai selesai" onClick={() => save({ ...data, resolved: true })} className="text-ok"><span className="flex items-center gap-1 text-xs"><Check size={13} />Selesai</span></IconBtn>}
+          ? <IconBtn title="Reopen" onClick={() => save({ ...data, resolved: false })}><span className="flex items-center gap-1 text-xs"><RotateCcw size={13} />Reopen</span></IconBtn>
+          : <IconBtn title="Mark as resolved" onClick={() => save({ ...data, resolved: true })} className="text-ok"><span className="flex items-center gap-1 text-xs"><Check size={13} />Resolve</span></IconBtn>}
       </FloatingToolbar>
       {line && (
         <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1" style={{ zIndex: -1 }}>
@@ -134,7 +134,7 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
         <Pin count={data.thread.length} resolved={resolved} active={open} />
 
         {open && (
-          // kartu mengambang di kanan pin; padding kiri = jembatan hover dari pin ke kartu
+          // card floats to the right of the pin; left padding = hover bridge from pin to card
           <div className="absolute left-full top-0 w-[300px] pl-2" onFocus={() => setFocused(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setFocused(false) }}>
             <div
               className="w-full overflow-hidden rounded-xl border bg-[#141823] shadow-2xl shadow-black/60"
@@ -142,35 +142,35 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
             >
               <div className="flex items-center gap-2 border-b border-line bg-violet/10 px-3 py-2">
                 <MessageSquare size={14} className="shrink-0 text-violet-soft" />
-                <span className="text-[12.5px] font-semibold text-ink">Komentar</span>
-                {resolved && <span className="rounded bg-ok/15 px-1.5 font-mono text-[10px] text-ok">selesai</span>}
+                <span className="text-[12.5px] font-semibold text-ink">Comment</span>
+                {resolved && <span className="rounded bg-ok/15 px-1.5 font-mono text-[10px] text-ok">resolved</span>}
                 {data.target && (
                   <button
-                    title={targetNode ? 'Tampilkan elemen yang dikomentari' : 'Elemen yang dikomentari sudah dihapus'}
+                    title={targetNode ? 'Show the commented element' : 'The commented element has been deleted'}
                     disabled={!targetNode}
                     onClick={() => targetNode && fitView({ nodes: [{ id: targetNode.id }, { id }], padding: 0.3, duration: 400 })}
                     className="nodrag ml-auto flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted hover:bg-card-hi hover:text-ink disabled:cursor-default disabled:line-through disabled:opacity-60"
                   >
                     <MapPin size={11} className="shrink-0" />
-                    <span className="truncate">{targetNode ? nodeLabel(targetNode).replace(/\s+/g, ' ') : 'dihapus'}</span>
+                    <span className="truncate">{targetNode ? nodeLabel(targetNode).replace(/\s+/g, ' ') : 'deleted'}</span>
                   </button>
                 )}
               </div>
 
               <div ref={listRef} className="scroll-comment max-h-[280px] space-y-3 overflow-y-auto py-2.5 pl-3 pr-1.5">
-                {data.thread.length === 0 && <div className="text-[12px] text-dim">Belum ada pesan. Tulis komentar di bawah.</div>}
+                {data.thread.length === 0 && <div className="text-[12px] text-dim">No messages yet. Write a comment below.</div>}
                 {data.thread.map((m) => (
                   <div key={m.id} className={`group/msg -mx-1.5 flex gap-2 rounded-lg px-1.5 transition-colors ${editingMsg === m.id ? 'bg-violet/15 ring-1 ring-violet/40' : ''}`}>
                     <Avatar size={24} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-[12px] font-semibold text-ink">Kamu</span>
+                        <span className="text-[12px] font-semibold text-ink">You</span>
                         <span className="font-mono text-[10px] text-dim">{timeLabel(m.at)}</span>
-                        {m.editedAt && <span className="font-mono text-[10px] text-dim" title={`Diedit ${timeLabel(m.editedAt)}`}>(diedit)</span>}
+                        {m.editedAt && <span className="font-mono text-[10px] text-dim" title={`Edited ${timeLabel(m.editedAt)}`}>(edited)</span>}
                         {editingMsg !== m.id && (
                           <span className="ml-auto flex gap-0.5 opacity-0 transition group-hover/msg:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-                            <button title="Edit pesan" aria-label="Edit pesan" onClick={() => startEdit(m)} className="nodrag rounded p-1 text-dim hover:bg-card-hi hover:text-ink"><Pencil size={11} /></button>
-                            <button title="Hapus pesan" aria-label="Hapus pesan" onClick={() => deleteMsg(m.id)} className="nodrag rounded p-1 text-dim hover:bg-bad/15 hover:text-bad"><Trash2 size={11} /></button>
+                            <button title="Edit message" aria-label="Edit message" onClick={() => startEdit(m)} className="nodrag rounded p-1 text-dim hover:bg-card-hi hover:text-ink"><Pencil size={11} /></button>
+                            <button title="Delete message" aria-label="Delete message" onClick={() => deleteMsg(m.id)} className="nodrag rounded p-1 text-dim hover:bg-bad/15 hover:text-bad"><Trash2 size={11} /></button>
                           </span>
                         )}
                       </div>
@@ -186,9 +186,9 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
                 {editingMsg && (
                   <div className="mb-1.5 flex items-center gap-1.5 px-0.5 text-[11px] text-violet-soft">
                     <Pencil size={11} />
-                    <span className="whitespace-nowrap font-medium">Mengedit pesan</span>
+                    <span className="whitespace-nowrap font-medium">Editing message</span>
                     <span className="min-w-0 truncate font-mono text-[10px] text-dim">Enter · Esc</span>
-                    <button title="Batal mengedit (Esc)" aria-label="Batal mengedit" onClick={endEdit} className="nodrag ml-auto rounded p-0.5 text-dim hover:bg-card-hi hover:text-ink"><X size={12} /></button>
+                    <button title="Cancel editing (Esc)" aria-label="Cancel editing" onClick={endEdit} className="nodrag ml-auto rounded p-0.5 text-dim hover:bg-card-hi hover:text-ink"><X size={12} /></button>
                   </div>
                 )}
                 <textarea
@@ -202,22 +202,22 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
                     if (e.key === 'Escape') { if (editingMsg) { e.preventDefault(); endEdit() } else (e.target as HTMLTextAreaElement).blur() }
                   }}
                   rows={1}
-                  placeholder={data.thread.length ? 'Balas… (tempel link elemen untuk merujuknya)' : 'Tulis komentar…'}
+                  placeholder={data.thread.length ? 'Reply… (paste an element link to reference it)' : 'Write a comment…'}
                   className={`scroll-comment nodrag block w-full resize-none rounded-lg border bg-bg py-1.5 pl-2.5 pr-1 text-[12.5px] leading-[1.5] text-ink outline-none placeholder:text-dim focus:border-violet/70 ${editingMsg ? 'border-violet/60' : 'border-line'}`}
                 />
                 {editingMsg ? (
                   <div className="mt-1.5 flex items-center justify-end gap-1.5">
-                    <button onClick={endEdit} className="nodrag rounded-md border border-line px-2 py-1 text-[11.5px] text-muted hover:bg-card-hi hover:text-ink">Batal</button>
-                    <button onClick={saveEdit} disabled={!draft.trim()} title="Simpan perubahan (Enter)" className="nodrag flex items-center gap-1 rounded-md bg-violet px-2 py-1 text-[11.5px] font-semibold text-white hover:bg-[#6d28d9] disabled:opacity-40"><Check size={12} />Simpan</button>
+                    <button onClick={endEdit} className="nodrag rounded-md border border-line px-2 py-1 text-[11.5px] text-muted hover:bg-card-hi hover:text-ink">Cancel</button>
+                    <button onClick={saveEdit} disabled={!draft.trim()} title="Save changes (Enter)" className="nodrag flex items-center gap-1 rounded-md bg-violet px-2 py-1 text-[11.5px] font-semibold text-white hover:bg-[#6d28d9] disabled:opacity-40"><Check size={12} />Save</button>
                   </div>
                 ) : draft.trim() && (
                   <div className="mt-1.5 flex items-center justify-end gap-1.5">
                     <button
                       onClick={reply}
-                      title="Simpan balasan (Enter)"
+                      title="Save reply (Enter)"
                       className="nodrag flex items-center gap-1 rounded-md bg-violet px-2 py-1 text-[11.5px] font-semibold text-white hover:bg-[#6d28d9]"
                     >
-                      <CornerDownLeft size={12} />Balas
+                      <CornerDownLeft size={12} />Reply
                     </button>
                   </div>
                 )}
@@ -238,11 +238,11 @@ function Avatar({ size }: { size: number }) {
   )
 }
 
-/** Pin komentar: gelembung bersudut kiri-bawah berisi avatar. */
+/** Comment pin: bubble with a bottom-left corner containing an avatar. */
 function Pin({ count, resolved, active }: { count: number; resolved: boolean; active: boolean }) {
   return (
     <div
-      title={`Komentar${count > 1 ? ` · ${count} pesan` : ''}${resolved ? ' · selesai' : ''} — arahkan kursor untuk membaca`}
+      title={`Comment${count > 1 ? ` · ${count} messages` : ''}${resolved ? ' · resolved' : ''} — hover to read`}
       className={`relative grid h-9 w-9 cursor-pointer place-items-center rounded-full rounded-bl-[4px] border-2 shadow-lg shadow-black/50 transition ${active ? 'scale-110' : ''}`}
       style={{
         background: '#1c2130',

@@ -1,18 +1,19 @@
 /**
- * Bentrok edit: file yang terbuka diubah dari luar (mis. oleh Claude) saat developer punya edit yang belum
- * tersimpan. Versi disk yang ditampilkan, tetapi edit developer disimpan di sini (dan di clipboard) sampai
- * developer memutuskan: pakai edit sendiri (menimpa disk; versi disk tetap ada di .history), salin, atau abaikan.
+ * Edit conflict: the open file was changed externally (e.g. by Claude) while the developer had unsaved
+ * edits. The disk version is shown, but the developer's edits are kept here (and in the clipboard) until
+ * the developer decides: keep their own edits (overwriting disk; the disk version stays in .history), copy, or dismiss.
  */
 import { create } from 'zustand'
 import { readFile, writeFile } from '../lib/api'
 import { copyText } from '../lib/sync'
 import { useDocStore } from './useDocStore'
 
-export type Conflict = { path: string; kind: 'canvas' | 'doc'; mine: string }
+/** reason: 'external' = the file changed on disk; 'unsaved' = the file was closed while its edits could not be saved (server unreachable) */
+export type Conflict = { path: string; kind: 'canvas' | 'doc'; mine: string; reason?: 'external' | 'unsaved' }
 
 type State = {
   current: Conflict | null
-  /** naik setiap kali edit developer dipakai ulang → Doc yang terbuka memuat ulang filenya */
+  /** bumped whenever the developer's edits are restored → the open Doc reloads its file */
   restored: { path: string; n: number } | null
 }
 
@@ -25,7 +26,7 @@ export async function reportConflict(c: Conflict): Promise<void> {
 
 export const dismissConflict = () => useConflict.setState({ current: null })
 
-/** Isi disk sekarang (null = file sudah tidak ada). */
+/** Current disk content (null = the file no longer exists). */
 export async function diskText(path: string): Promise<{ content: string | null; version: string | null }> {
   try { return await readFile(path) } catch (err) {
     if ((err as { status?: number }).status === 404) return { content: null, version: null }
@@ -33,7 +34,7 @@ export async function diskText(path: string): Promise<{ content: string | null; 
   }
 }
 
-/** Tulis edit developer di atas versi disk terbaru. false = disk berubah lagi di tengah jalan (coba lagi). */
+/** Write the developer's edits over the latest disk version. false = disk changed again midway (try again). */
 export async function keepMine(): Promise<boolean> {
   const c = useConflict.getState().current
   if (!c) return false

@@ -1,6 +1,6 @@
 import { Handle, Position } from '@xyflow/react'
 
-/** 4 handle di setiap sisi; ConnectionMode.Loose membuat semuanya bisa jadi source/target. */
+/** 4 handles, one per side; ConnectionMode.Loose lets each of them be a source/target. */
 export function Handles() {
   return (
     <>

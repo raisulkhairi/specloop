@@ -26,13 +26,13 @@ describe('parseTree', () => {
   it('computes last-child and guide lines', () => {
     const rows = parseTree('r\n  a\n    a1\n  b\n    b1')
     expect(rows.map((r) => r.last)).toEqual([true, false, true, true, true])
-    expect(rows[2].guides).toEqual([true]) // a1: garis dari a (masih ada b)
-    expect(rows[4].guides).toEqual([false]) // b1: b anak terakhir
+    expect(rows[2].guides).toEqual([true]) // a1: line from a (b still follows)
+    expect(rows[4].guides).toEqual([false]) // b1: b is the last child
   })
 
   it('round-trips to tree text', () => {
-    const src = 'r/\n  a/\n    a1.ts\n  b.md  # catatan'
-    expect(asciiTree(parseTree(src))).toBe('r/\n├── a/\n│   └── a1.ts\n└── b.md  # catatan')
+    const src = 'r/\n  a/\n    a1.ts\n  b.md  # note'
+    expect(asciiTree(parseTree(src))).toBe('r/\n├── a/\n│   └── a1.ts\n└── b.md  # note')
     expect(simple(asciiTree(parseTree(src)))).toEqual(simple(src))
   })
 })

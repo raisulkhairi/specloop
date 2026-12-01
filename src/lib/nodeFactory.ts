@@ -25,14 +25,14 @@ export type NewNodeSpec =
   | { kind: 'sticky'; text?: string; color?: string }
   | { kind: 'image'; imageId: string; name?: string; width: number; height: number }
   | { kind: 'arrow'; style?: Partial<EdgeStyle> }
-  /** sequence diagram dari teks Mermaid (`source`) atau data jadi */
+  /** sequence diagram from Mermaid text (`source`) or ready-made data */
   | { kind: 'sequence'; source?: string; data?: SequenceData; color?: string }
   | { kind: 'frame'; title?: string; color?: string; members?: string[]; width?: number; height?: number }
   | { kind: 'table'; name?: string; color?: string; columns?: Column[]; width?: number }
   | { kind: 'tree'; title?: string; source?: string; color?: string; width?: number }
   | { kind: 'api'; data?: Partial<ApiData>; width?: number }
   | { kind: 'swimlane'; title?: string; color?: string; orientation?: 'horizontal' | 'vertical'; lanes?: string[] }
-  /** komentar: `text` = pesan pertama; tinggi mengikuti isi (diukur React Flow) */
+  /** comment: `text` = first message; height follows the content (measured by React Flow) */
   | { kind: 'comment'; target?: string; text?: string }
 
 export const IMAGE_MAX_SIDE = 480
@@ -48,7 +48,7 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
     case 'code': {
       const code = spec.code ?? 'function hello(name) {\n  return `Hello, ${name}!`\n}\n'
       return {
-        // lebar awal pas dengan baris terpanjang (dibatasi); setelah itu bebas di-resize, baris panjang dibungkus
+        // initial width fits the longest line (capped); after that it can be resized freely, long lines wrap
         id, type: 'code', position, width: initialCodeWidth(code), height: CODE_SIZE.height,
         data: {
           title: spec.title ?? 'snippet',
@@ -59,11 +59,11 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
       }
     }
     case 'text':
-      return { id, type: 'text', position, data: { text: spec.text ?? 'Judul', color: spec.color ?? '#dfe2f1', fontSize: spec.fontSize ?? 24 } }
+      return { id, type: 'text', position, data: { text: spec.text ?? 'Title', color: spec.color ?? '#dfe2f1', fontSize: spec.fontSize ?? 24 } }
     case 'sticky':
-      return { id, type: 'sticky', position, width: 180, height: 160, data: { text: spec.text ?? 'Catatan…', color: spec.color ?? '#fde68a' } }
+      return { id, type: 'sticky', position, width: 180, height: 160, data: { text: spec.text ?? 'Note…', color: spec.color ?? '#fde68a' } }
     case 'arrow': {
-      // garis siku/lengkung dibuat diagonal supaya bentuknya terlihat
+      // elbow/curved lines are made diagonal so their shape is visible
       const style = { ...DEFAULT_EDGE_STYLE, ...spec.style }
       const dx = 180, dy = style.line === 'straight' ? 0 : 90
       return {
@@ -74,7 +74,7 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
     case 'frame':
       return {
         id, type: 'frame', position, width: spec.width ?? FRAME_SIZE.width, height: spec.height ?? FRAME_SIZE.height,
-        data: { title: spec.title ?? 'Grup', color: spec.color ?? FRAME_COLOR, members: spec.members ?? [] },
+        data: { title: spec.title ?? 'Group', color: spec.color ?? FRAME_COLOR, members: spec.members ?? [] },
       }
     case 'table': {
       const columns = spec.columns ?? [
@@ -86,7 +86,7 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
       return { id, type: 'table', position, ...tableSize(data, spec.width), data }
     }
     case 'tree': {
-      const data = { title: spec.title ?? 'Struktur folder', source: spec.source ?? DEFAULT_TREE_SOURCE, color: spec.color ?? DEFAULT_TREE_COLOR }
+      const data = { title: spec.title ?? 'Folder structure', source: spec.source ?? DEFAULT_TREE_SOURCE, color: spec.color ?? DEFAULT_TREE_COLOR }
       return { id, type: 'tree', position, ...treeSize(data.source, spec.width), data }
     }
     case 'api': {
@@ -95,7 +95,7 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
     }
     case 'swimlane': {
       const orientation = spec.orientation ?? 'horizontal'
-      const labels = spec.lanes?.length ? spec.lanes : ['Pelanggan', 'Sistem', 'Admin']
+      const labels = spec.lanes?.length ? spec.lanes : ['Customer', 'System', 'Admin']
       const lane = orientation === 'horizontal' ? LANE_SIZE.horizontal : LANE_SIZE.vertical
       const lanes = labels.map((label, i) => ({ id: `${id}_l${i + 1}`, label, size: lane, members: [] as string[] }))
       return {
@@ -103,7 +103,7 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
         ...(orientation === 'horizontal'
           ? { width: 960, height: POOL_TITLE_H + lane * lanes.length }
           : { width: lane * lanes.length, height: 640 }),
-        data: { title: spec.title ?? 'Proses', color: spec.color ?? '#3b82f6', orientation, lanes },
+        data: { title: spec.title ?? 'Process', color: spec.color ?? '#3b82f6', orientation, lanes },
       }
     }
     case 'sequence': {
@@ -112,7 +112,7 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
     }
     case 'comment':
       return {
-        // tanpa width/height: node seukuran pin (diukur React Flow); kartu thread mengambang di luar node
+        // no width/height: the node is pin-sized (measured by React Flow); the thread card floats outside the node
         id, type: 'comment', position,
         data: { ...(spec.target ? { target: spec.target } : {}), resolved: false, thread: spec.text?.trim() ? [commentMsg(spec.text)] : [] },
       }
@@ -136,6 +136,6 @@ export const nodeSize = (n: AppNode) => ({
 export function sequenceFromSpec(spec: { source?: string; data?: SequenceData; color?: string }): SequenceData {
   if (spec.data) return structuredClone(spec.data)
   const r = parseSequence(spec.source ?? DEFAULT_SEQUENCE_SOURCE, { color: spec.color ?? DEFAULT_SEQ_COLOR })
-  if (!r.ok) throw new Error(`Baris ${r.line}: ${r.error}`)
+  if (!r.ok) throw new Error(`Line ${r.line}: ${r.error}`)
   return r.data
 }

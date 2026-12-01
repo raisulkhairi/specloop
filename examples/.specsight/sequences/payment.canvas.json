@@ -1,0 +1,321 @@
+{
+  "specsight": 1,
+  "name": "Payment sequences",
+  "nodes": [
+    {
+      "id": "seq_pay",
+      "type": "sequence",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "title": "Pay for an order",
+        "autonumber": true,
+        "participants": [
+          {
+            "id": "User",
+            "label": "User",
+            "kind": "actor"
+          },
+          {
+            "id": "Web",
+            "label": "Web app",
+            "kind": "participant"
+          },
+          {
+            "id": "API",
+            "label": "API",
+            "kind": "participant"
+          },
+          {
+            "id": "DB",
+            "label": "DB",
+            "kind": "database"
+          },
+          {
+            "id": "Queue",
+            "label": "Queue",
+            "kind": "queue"
+          },
+          {
+            "id": "PG",
+            "label": "Payment gateway",
+            "kind": "participant"
+          }
+        ],
+        "messages": [
+          {
+            "id": "meqm27y",
+            "from": "User",
+            "to": "Web",
+            "label": "Click \"Pay\"",
+            "kind": "sync"
+          },
+          {
+            "id": "mwxmc73",
+            "from": "Web",
+            "to": "API",
+            "label": "POST /api/v1/orders",
+            "kind": "sync"
+          },
+          {
+            "id": "m7cdnbj",
+            "from": "API",
+            "to": "DB",
+            "label": "Reserve stock (15 min)",
+            "kind": "sync"
+          },
+          {
+            "id": "moanw8s",
+            "from": "DB",
+            "to": "API",
+            "label": "ok",
+            "kind": "reply"
+          },
+          {
+            "id": "mody3y4",
+            "from": "API",
+            "to": "PG",
+            "label": "Create virtual account",
+            "kind": "sync"
+          },
+          {
+            "id": "m6d22gd",
+            "from": "PG",
+            "to": "API",
+            "label": "va_number, expiresAt",
+            "kind": "reply"
+          },
+          {
+            "id": "m1c4kio",
+            "from": "API",
+            "to": "Web",
+            "label": "201 + payment instructions",
+            "kind": "reply"
+          },
+          {
+            "id": "mizf6x5",
+            "from": "Web",
+            "to": "User",
+            "label": "Show VA number",
+            "kind": "reply"
+          },
+          {
+            "id": "njvxkb7",
+            "from": "User",
+            "to": "PG",
+            "label": "User pays from their banking app",
+            "kind": "note",
+            "placement": "over"
+          },
+          {
+            "id": "mz7wriw",
+            "from": "PG",
+            "to": "API",
+            "label": "POST /payments/webhook",
+            "kind": "async"
+          },
+          {
+            "id": "nipl361",
+            "from": "API",
+            "to": "API",
+            "label": "Verify X-Signature",
+            "kind": "note",
+            "placement": "right"
+          },
+          {
+            "id": "me085a8",
+            "from": "API",
+            "to": "DB",
+            "label": "status = paid",
+            "kind": "sync"
+          },
+          {
+            "id": "m8j2cjj",
+            "from": "API",
+            "to": "Queue",
+            "label": "order.paid",
+            "kind": "async"
+          },
+          {
+            "id": "msob9e9",
+            "from": "API",
+            "to": "PG",
+            "label": "204",
+            "kind": "reply"
+          },
+          {
+            "id": "masoc3x",
+            "from": "API",
+            "to": "DB",
+            "label": "status = expired, release stock",
+            "kind": "sync"
+          },
+          {
+            "id": "mlxww1a",
+            "from": "API",
+            "to": "PG",
+            "label": "204",
+            "kind": "reply"
+          }
+        ],
+        "fragments": [
+          {
+            "id": "fnzq7ws",
+            "kind": "alt",
+            "label": "settlement",
+            "start": 11,
+            "end": 15,
+            "elses": [
+              {
+                "at": 14,
+                "label": "expired"
+              }
+            ]
+          }
+        ],
+        "boxes": [
+          {
+            "id": "blg6p0m",
+            "color": "#7c3aed",
+            "label": "Backend",
+            "participants": [
+              "API",
+              "DB",
+              "Queue"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "seq_fulfil",
+      "type": "sequence",
+      "position": {
+        "x": 0,
+        "y": 1112
+      },
+      "data": {
+        "title": "Fulfil a paid order",
+        "participants": [
+          {
+            "id": "Queue",
+            "label": "Queue",
+            "kind": "participant"
+          },
+          {
+            "id": "Worker",
+            "label": "Worker",
+            "kind": "participant"
+          },
+          {
+            "id": "Warehouse",
+            "label": "Warehouse",
+            "kind": "participant"
+          },
+          {
+            "id": "Email",
+            "label": "Email",
+            "kind": "participant"
+          },
+          {
+            "id": "Courier",
+            "label": "Courier",
+            "kind": "participant"
+          },
+          {
+            "id": "Analytics",
+            "label": "Analytics",
+            "kind": "participant"
+          }
+        ],
+        "messages": [
+          {
+            "id": "mquesey",
+            "from": "Queue",
+            "to": "Worker",
+            "label": "order.paid",
+            "kind": "async",
+            "creates": "Worker"
+          },
+          {
+            "id": "m77c9jm",
+            "from": "Worker",
+            "to": "Warehouse",
+            "label": "Create pick ticket",
+            "kind": "sync"
+          },
+          {
+            "id": "mzhid2y",
+            "from": "Warehouse",
+            "to": "Worker",
+            "label": "ticket id",
+            "kind": "reply"
+          },
+          {
+            "id": "msxrwjr",
+            "from": "Worker",
+            "to": "Email",
+            "label": "Send receipt",
+            "kind": "async"
+          },
+          {
+            "id": "mvt857c",
+            "from": "Worker",
+            "to": "Courier",
+            "label": "Book pickup",
+            "kind": "sync"
+          },
+          {
+            "id": "mqfe48h",
+            "from": "Worker",
+            "to": "Analytics",
+            "label": "Track purchase",
+            "kind": "sync"
+          },
+          {
+            "id": "mwnz0y4",
+            "from": "Worker",
+            "to": "Queue",
+            "label": "ack",
+            "kind": "reply",
+            "destroys": "Worker"
+          }
+        ],
+        "fragments": [
+          {
+            "id": "fpnrw40",
+            "kind": "loop",
+            "label": "each item",
+            "start": 1,
+            "end": 2,
+            "elses": []
+          },
+          {
+            "id": "fkxqhm7",
+            "kind": "opt",
+            "label": "customer opted in",
+            "start": 3,
+            "end": 3,
+            "elses": []
+          },
+          {
+            "id": "fuaa3tn",
+            "kind": "par",
+            "label": "",
+            "start": 4,
+            "end": 5,
+            "elses": [
+              {
+                "at": 5,
+                "label": ""
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

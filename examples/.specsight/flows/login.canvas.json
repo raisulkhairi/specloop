@@ -2,19 +2,140 @@
   "specsight": 1,
   "name": "Login",
   "nodes": [
-    { "id": "start", "type": "shape", "data": { "shape": "terminal", "label": "Start" } },
-    { "id": "input", "type": "shape", "data": { "shape": "io", "label": "Input email & password" } },
-    { "id": "valid", "type": "shape", "data": { "shape": "decision", "label": "Valid?" } },
-    { "id": "login_api", "type": "shape", "data": { "shape": "process", "label": "POST /api/login" } },
-    { "id": "error", "type": "shape", "data": { "shape": "display", "label": "Tampilkan error", "color": "#ef4444" } },
-    { "id": "dashboard", "type": "shape", "data": { "shape": "terminal", "label": "Dashboard", "color": "#10b981" } }
+    {
+      "id": "start",
+      "type": "shape",
+      "position": {
+        "x": 148,
+        "y": 0
+      },
+      "data": {
+        "shape": "terminal",
+        "label": "Start"
+      }
+    },
+    {
+      "id": "input",
+      "type": "shape",
+      "position": {
+        "x": 128,
+        "y": 126
+      },
+      "data": {
+        "shape": "io",
+        "label": "Input email & password"
+      }
+    },
+    {
+      "id": "valid",
+      "type": "shape",
+      "position": {
+        "x": 260,
+        "y": 266
+      },
+      "data": {
+        "shape": "decision",
+        "label": "Valid?"
+      }
+    },
+    {
+      "id": "login_api",
+      "type": "shape",
+      "position": {
+        "x": 260,
+        "y": 446
+      },
+      "data": {
+        "shape": "process",
+        "label": "POST /api/v1/auth/login"
+      }
+    },
+    {
+      "id": "error",
+      "type": "shape",
+      "position": {
+        "x": 0,
+        "y": 447
+      },
+      "data": {
+        "shape": "display",
+        "label": "Show error",
+        "color": "#ef4444"
+      }
+    },
+    {
+      "id": "accepted",
+      "type": "shape",
+      "position": {
+        "x": 260,
+        "y": 586
+      },
+      "data": {
+        "shape": "decision",
+        "label": "200 OK?"
+      }
+    },
+    {
+      "id": "dashboard",
+      "type": "shape",
+      "position": {
+        "x": 275,
+        "y": 766
+      },
+      "data": {
+        "shape": "terminal",
+        "label": "Dashboard",
+        "color": "#10b981"
+      }
+    }
   ],
   "edges": [
-    { "id": "e1", "source": "start", "target": "input" },
-    { "id": "e2", "source": "input", "target": "valid" },
-    { "id": "e3", "source": "valid", "target": "login_api", "label": "Ya" },
-    { "id": "e4", "source": "valid", "target": "error", "label": "Tidak" },
-    { "id": "e5", "source": "error", "target": "input", "data": { "dashed": true } },
-    { "id": "e6", "source": "login_api", "target": "dashboard" }
+    {
+      "id": "e1",
+      "source": "start",
+      "target": "input"
+    },
+    {
+      "id": "e2",
+      "source": "input",
+      "target": "valid"
+    },
+    {
+      "id": "e3",
+      "source": "valid",
+      "target": "login_api",
+      "label": "Yes"
+    },
+    {
+      "id": "e4",
+      "source": "valid",
+      "target": "error",
+      "label": "No"
+    },
+    {
+      "id": "e5",
+      "source": "error",
+      "target": "input",
+      "data": {
+        "dashed": true
+      }
+    },
+    {
+      "id": "e6",
+      "source": "login_api",
+      "target": "accepted"
+    },
+    {
+      "id": "e7",
+      "source": "accepted",
+      "target": "dashboard",
+      "label": "Yes"
+    },
+    {
+      "id": "e8",
+      "source": "accepted",
+      "target": "error",
+      "label": "No: 401 / 429"
+    }
   ]
 }

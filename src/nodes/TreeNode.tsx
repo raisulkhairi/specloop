@@ -13,10 +13,10 @@ const ICON: Record<FileKind, typeof File> = {
   folder: Folder, code: FileCode2, style: FileCode2, data: FileJson, doc: FileText, image: FileImage, config: FileCog, file: File,
 }
 const LINE = '#3a4152'
-/** pusat ikon untuk baris di kedalaman `d` (garis konektor anak berada di sini) */
+/** icon center for a row at depth `d` (the child connector line sits here) */
 const cx = (d: number) => TREE.PAD_X + d * TREE.INDENT + 7
 
-/** Garis pohon (├ └ │) untuk semua baris dalam satu path SVG. */
+/** Tree lines (├ └ │) for all rows in a single SVG path. */
 function guidePath(rows: TreeRow[]) {
   const R = TREE.ROW
   let d = ''
@@ -27,13 +27,13 @@ function guidePath(rows: TreeRow[]) {
       const x = cx(r.depth - 1)
       d += `M${x} ${top}V${r.last ? mid : top + R}M${x} ${mid}H${TREE.PAD_X + r.depth * TREE.INDENT - 3}`
     }
-    // sambungan dari ikon folder ke anak pertamanya
+    // connector from the folder icon to its first child
     if ((rows[i + 1]?.depth ?? -1) > r.depth) d += `M${cx(r.depth)} ${mid + 8}V${top + R}`
   })
   return d
 }
 
-/** Struktur folder: pohon folder/file. Double-click isi untuk mengedit sebagai teks berindentasi. */
+/** Folder structure: a folder/file tree. Double-click the content to edit it as indented text. */
 function TreeNodeImpl({ id, data, selected, height }: NodeProps<TreeNodeT>) {
   const [editing, setEditing] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -41,10 +41,10 @@ function TreeNodeImpl({ id, data, selected, height }: NodeProps<TreeNodeT>) {
   const st = useDocStore.getState
 
   useEffect(() => { if (editing) ref.current?.focus() }, [editing])
-  // node tidak lagi terpilih (klik di kanvas) → keluar dari mode edit
+  // node no longer selected (click on the canvas) → leave edit mode
   if (editing && !selected) setEditing(false)
 
-  const copy = () => navigator.clipboard.writeText(asciiTree(rows)).then(() => toast('Struktur folder disalin sebagai teks', 'success'), () => toast('Gagal menyalin', 'error'))
+  const copy = () => navigator.clipboard.writeText(asciiTree(rows)).then(() => toast('Folder structure copied as text', 'success'), () => toast('Copy failed', 'error'))
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     e.stopPropagation()
@@ -52,7 +52,7 @@ function TreeNodeImpl({ id, data, selected, height }: NodeProps<TreeNodeT>) {
     if (e.key === 'Tab') {
       e.preventDefault()
       const ta = e.currentTarget
-      // indentasi 2 spasi pada baris kursor; execCommand menjaga undo bawaan textarea
+      // 2-space indent on the cursor line; execCommand keeps the textarea's native undo
       const v = ta.value, a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1
       if (e.shiftKey) {
         const n = v.slice(a, a + 2).match(/^ {1,2}/)?.[0].length ?? 0
@@ -69,7 +69,7 @@ function TreeNodeImpl({ id, data, selected, height }: NodeProps<TreeNodeT>) {
       }
     }
     if (e.key === 'Enter' && !e.shiftKey) {
-      // baris baru mewarisi indentasi baris sebelumnya
+      // a new line inherits the previous line's indentation
       e.preventDefault()
       const ta = e.currentTarget, v = ta.value
       const a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1
@@ -80,10 +80,10 @@ function TreeNodeImpl({ id, data, selected, height }: NodeProps<TreeNodeT>) {
   return (
     <>
       <FloatingToolbar id={id} selected={selected} color={data.color}>
-        <IconBtn title="Edit sebagai teks (double-click isi)" onClick={() => setEditing((v) => !v)}><span className="flex items-center gap-1 text-xs"><Pencil size={13} />{editing ? 'Selesai' : 'Edit'}</span></IconBtn>
-        <IconBtn title="Salin sebagai teks (gaya perintah tree)" onClick={copy}><ClipboardCopy size={14} /></IconBtn>
+        <IconBtn title="Edit as text (double-click the content)" onClick={() => setEditing((v) => !v)}><span className="flex items-center gap-1 text-xs"><Pencil size={13} />{editing ? 'Done' : 'Edit'}</span></IconBtn>
+        <IconBtn title="Copy as text (tree command style)" onClick={copy}><ClipboardCopy size={14} /></IconBtn>
       </FloatingToolbar>
-      {/* tinggi mengikuti jumlah baris; hanya lebar yang bisa diubah */}
+      {/* height follows the row count; only the width can be changed */}
       <NodeResizer isVisible={selected} minWidth={TREE.MIN_WIDTH} minHeight={height} maxHeight={height} />
       <Handles />
       <div
@@ -92,15 +92,15 @@ function TreeNodeImpl({ id, data, selected, height }: NodeProps<TreeNodeT>) {
       >
         <div className="flex shrink-0 items-center gap-2 border-b px-3" style={{ height: TREE.HEAD, background: `${data.color}1f`, borderColor: `${data.color}55` }}>
           <FolderTree size={14} style={{ color: data.color }} className="shrink-0" />
-          <EditableText value={data.title} placeholder="Judul" onCommit={(v) => st().updateTree(id, { title: v.trim() }, false)} className="min-w-0 flex-1 truncate !text-left text-[13px] font-semibold text-ink" />
-          <span className="shrink-0 font-mono text-[10px] text-dim">{rows.filter((r) => r.folder).length} folder · {rows.filter((r) => !r.folder).length} file</span>
+          <EditableText value={data.title} placeholder="Title" onCommit={(v) => st().updateTree(id, { title: v.trim() }, false)} className="min-w-0 flex-1 truncate !text-left text-[13px] font-semibold text-ink" />
+          <span className="shrink-0 font-mono text-[10px] text-dim">{rows.filter((r) => r.folder).length} folders · {rows.filter((r) => !r.folder).length} files</span>
         </div>
         {editing ? (
           <textarea
             ref={ref}
             value={data.source}
             spellCheck={false}
-            aria-label="Struktur folder (teks berindentasi)"
+            aria-label="Folder structure (indented text)"
             placeholder={'src/\n  main.ts'}
             onFocus={() => st().snapshot()}
             onChange={(e) => st().updateTree(id, { source: e.target.value }, false)}
@@ -111,7 +111,7 @@ function TreeNodeImpl({ id, data, selected, height }: NodeProps<TreeNodeT>) {
           />
         ) : (
           <div className="relative min-h-0 flex-1" style={{ paddingTop: TREE.PAD_Y }} onDoubleClick={() => setEditing(true)}>
-            {rows.length === 0 && <div className="px-3 font-mono text-[12px] leading-6 text-dim">Double-click untuk menulis struktur…</div>}
+            {rows.length === 0 && <div className="px-3 font-mono text-[12px] leading-6 text-dim">Double-click to write the structure…</div>}
             <svg className="pointer-events-none absolute left-0" style={{ top: TREE.PAD_Y }} width="100%" height={rows.length * TREE.ROW} aria-hidden>
               <path d={guidePath(rows)} fill="none" stroke={LINE} strokeWidth={1} />
             </svg>

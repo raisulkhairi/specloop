@@ -1,21 +1,21 @@
 /**
- * Pantau `.specsight/` dan laporkan perubahan dari luar (Claude, editor lain, git) sebagai FileEvent.
- * Tulisan server sendiri dikenali dari hash di `store.known` dan diabaikan. Sebelum perubahan dari luar
- * dilaporkan, isi lama dicadangkan ke `.history/`.
+ * Watch `.specsight/` and report external changes (Claude, other editors, git) as FileEvents.
+ * The server's own writes are recognized by the hash in `store.known` and ignored. Before an external change
+ * is reported, the old content is backed up to `.history/`.
  *
- * Satu `fs.watch` per folder, bukan `recursive: true`: di Linux watcher recursive kehilangan file yang
- * diganti lewat rename (cara penulisan atomik yang dipakai server dan banyak editor).
+ * One `fs.watch` per folder, not `recursive: true`: on Linux a recursive watcher loses files that are
+ * replaced via rename (the atomic write method used by the server and many editors).
  */
 import { watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { kindOf, type FileEvent } from '../shared/fileApi.ts'
-import { HISTORY_DIR, TMP_MARK, type FileStore } from './files.ts'
+import { ASSETS_DIR, HISTORY_DIR, TMP_MARK, type FileStore } from './files.ts'
 
 const DEBOUNCE_MS = 150
 
 export async function watchDir(store: FileStore, onEvent: (e: FileEvent) => void): Promise<() => void> {
-  // isi awal semua file dicatat supaya perubahan pertama dari luar pun punya cadangan
+  // record the initial content of all files so even the first external change has a backup
   for (const e of await store.tree()) {
     if (e.kind === 'folder') continue
     const text = await store.readText(e.path)
@@ -56,7 +56,7 @@ export async function watchDir(store: FileStore, onEvent: (e: FileEvent) => void
 
   const ignored = (rel: string) => {
     const segs = rel.split('/')
-    return segs[0] === HISTORY_DIR || segs[0] === 'assets' || rel.includes(TMP_MARK) || segs.some((x) => x.startsWith('.'))
+    return segs[0] === HISTORY_DIR || segs[0] === ASSETS_DIR || rel.includes(TMP_MARK) || segs.some((x) => x.startsWith('.'))
   }
   const schedule = (rel: string) => {
     clearTimeout(timers.get(rel))
@@ -71,7 +71,7 @@ export async function watchDir(store: FileStore, onEvent: (e: FileEvent) => void
     try { w = watch(abs, (_type, name) => { if (name) { const rel = dirRel ? `${dirRel}/${name}` : name.toString(); if (!ignored(rel)) schedule(rel) } }) } catch { return }
     w.on('error', () => { w.close(); watchers.delete(dirRel) })
     watchers.set(dirRel, w)
-    // isi yang dibuat sebelum watcher folder baru terpasang
+    // content created before the new folder's watcher was attached
     for (const e of await readdir(abs, { withFileTypes: true }).catch(() => [])) {
       const rel = dirRel ? `${dirRel}/${e.name}` : e.name
       if (ignored(rel)) continue

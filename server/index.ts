@@ -1,6 +1,6 @@
 /**
- * Server Specsight untuk satu project: `npm start -- --dir <project>/.specsight [--port 8787]`.
- * Menyajikan UI (dist/) dan API file; hanya listen di 127.0.0.1.
+ * Specsight server for one project: `npm start -- --dir <project>/.specsight [--port 8787]`.
+ * Serves the UI (dist/) and the file API; only listens on 127.0.0.1.
  */
 import express from 'express'
 import { createServer } from 'node:http'
@@ -26,12 +26,12 @@ if (existsSync(DIST)) {
   app.use(express.static(DIST))
   app.use((req, res, next) => (req.method === 'GET' && !req.path.startsWith('/api/') ? res.sendFile(join(DIST, 'index.html')) : next()))
 } else {
-  console.warn('Folder dist/ belum ada — hanya API yang berjalan. Jalankan `npm run build` dulu, atau `npm run dev` untuk pengembangan.')
+  console.warn('The dist/ folder does not exist yet — only the API is running. Run `npm run build` first, or `npm run dev` for development.')
 }
 
 const { server, port: actual } = await listenFree(createServer(app), port)
 await writeRuntime(dir, actual)
-if (actual !== port) console.warn(`Port ${port} sudah terpakai, memakai ${actual}.`)
+if (actual !== port) console.warn(`Port ${port} is already in use, using ${actual}.`)
 console.log(`Specsight → http://localhost:${actual}  (${dir})`)
 
 let stopping = false

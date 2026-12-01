@@ -1,6 +1,6 @@
 /**
- * Elemen "API Contract": satu endpoint HTTP — method, URL, header, query, body request, dan response per status.
- * Data murni + tata letak (tinggi tiap bagian) dipakai bersama oleh node kanvas dan export SVG.
+ * "API Contract" element: one HTTP endpoint — method, URL, headers, query, request body, and responses per status.
+ * Pure data + layout (height of each section) shared by the canvas node and the SVG export.
  */
 import type { ApiData, ApiResponse, HttpMethod } from '../types'
 
@@ -20,7 +20,7 @@ const STATUS_TEXT: Record<number, string> = {
 }
 export const statusText = (s: number) => STATUS_TEXT[s] ?? ''
 
-/** Status yang ditawarkan sebagai tombol cepat di editor. */
+/** Statuses offered as quick buttons in the editor. */
 export const QUICK_STATUSES = [200, 201, 204, 400, 401, 403, 404, 422, 500] as const
 
 let seq = 0
@@ -34,20 +34,20 @@ export function defaultResponseBody(status: number): string {
 export const makeResponse = (status: number, body = defaultResponseBody(status), description = statusText(status)): ApiResponse => ({ id: rid(), status, description, body })
 
 export const DEFAULT_API: Omit<ApiData, 'color'> = {
-  title: 'Buat user baru',
+  title: 'Create new user',
   method: 'POST',
   url: '/api/v1/users',
   description: '',
   headers: 'Authorization: Bearer <token>\nContent-Type: application/json',
   query: '',
-  body: JSON.stringify({ name: 'Budi', email: 'budi@mail.com', role: 'member' }, null, 2),
+  body: JSON.stringify({ name: 'Jane', email: 'jane@mail.com', role: 'member' }, null, 2),
   responses: [
-    { id: 'ok', status: 201, description: 'Created', body: JSON.stringify({ data: { id: 'usr_123', name: 'Budi', email: 'budi@mail.com', createdAt: '2026-01-01T00:00:00Z' } }, null, 2) },
-    { id: 'bad', status: 400, description: 'Bad Request', body: JSON.stringify({ error: { code: 'VALIDATION_ERROR', message: 'email wajib diisi' } }, null, 2) },
+    { id: 'ok', status: 201, description: 'Created', body: JSON.stringify({ data: { id: 'usr_123', name: 'Jane', email: 'jane@mail.com', createdAt: '2026-01-01T00:00:00Z' } }, null, 2) },
+    { id: 'bad', status: 400, description: 'Bad Request', body: JSON.stringify({ error: { code: 'VALIDATION_ERROR', message: 'email is required' } }, null, 2) },
   ],
 }
 
-// ---------------------------------------------------------------- baris "Key: value  # catatan"
+// ---------------------------------------------------------------- "Key: value  # note" lines
 
 export type KV = { key: string; value: string; note?: string }
 export function parseKV(text: string): KV[] {
@@ -60,7 +60,7 @@ export function parseKV(text: string): KV[] {
   })
 }
 
-// ---------------------------------------------------------------- highlight JSON (sinkron, juga untuk teks bebas)
+// ---------------------------------------------------------------- JSON highlight (synchronous, also for free text)
 
 export type Tok = { text: string; color: string }
 export const CODE_COLORS = { fg: '#a9b1d6', key: '#7aa2f7', string: '#9ece6a', number: '#ff9e64', literal: '#bb9af7', punct: '#787c99', comment: '#565f89' }
@@ -84,14 +84,14 @@ export function highlightLine(line: string): Tok[] {
   return out
 }
 
-/** Rapikan JSON (2 spasi); teks yang bukan JSON dikembalikan apa adanya. */
+/** Pretty-print JSON (2 spaces); non-JSON text is returned as is. */
 export function prettyJson(text: string): string {
   if (!text.trim()) return text
   try { return JSON.stringify(JSON.parse(text), null, 2) } catch { return text }
 }
 export const isValidJson = (text: string) => { if (!text.trim()) return true; try { JSON.parse(text); return true } catch { return false } }
 
-// ---------------------------------------------------------------- tata letak
+// ---------------------------------------------------------------- layout
 
 export const API = {
   TITLE: 34, URL: 40, SECTION: 26, ROW: 19, RESP: 28, PAD_X: 12, GAP: 6, BOTTOM: 10, WIDTH: 440, MIN_WIDTH: 300,
@@ -106,7 +106,7 @@ export type Block =
   | { kind: 'text'; y: number; lines: string[] }
   | { kind: 'response'; y: number; res: ApiResponse }
 
-/** Susunan blok dari atas ke bawah (y relatif node) + tinggi total. */
+/** Block arrangement from top to bottom (y relative to the node) + total height. */
 export function apiLayout(d: Pick<ApiData, 'description' | 'headers' | 'query' | 'body' | 'responses'>) {
   const blocks: Block[] = []
   let y = API.TITLE + API.URL
@@ -129,14 +129,14 @@ export function apiLayout(d: Pick<ApiData, 'description' | 'headers' | 'query' |
   return { blocks, height: y + API.BOTTOM }
 }
 
-/** y (relatif node) tengah baris status response `resId`; undefined bila tidak ada. */
+/** y (relative to the node) of the middle of response `resId`'s status row; undefined if absent. */
 export function responseRow(d: Pick<ApiData, 'description' | 'headers' | 'query' | 'body' | 'responses'>, resId: string | undefined): number | undefined {
   if (!resId) return undefined
   const b = apiLayout(d).blocks.find((x) => x.kind === 'response' && x.res.id === resId)
   return b ? b.y + API.RESP / 2 : undefined
 }
 
-/** id handle titik sambung per response: `res:<id>:l` / `res:<id>:r`. */
+/** connection handle id per response: `res:<id>:l` / `res:<id>:r`. */
 export const responseHandleId = (resId: string, side: 'l' | 'r') => `res:${resId}:${side}`
 export const responseFromHandle = (h?: string | null) => h?.match(/^res:(.+):[lr]$/)?.[1]
 
@@ -144,7 +144,7 @@ export function apiSize(d: ApiData, w: number = API.WIDTH) {
   return { width: Math.max(API.MIN_WIDTH, w), height: apiLayout(d).height }
 }
 
-/** Segmen URL: parameter path (`{id}` atau `:id`) disorot. */
+/** URL segments: path parameters (`{id}` or `:id`) are highlighted. */
 export function urlParts(url: string): { text: string; param: boolean }[] {
   const out: { text: string; param: boolean }[] = []
   let last = 0
@@ -157,7 +157,7 @@ export function urlParts(url: string): { text: string; param: boolean }[] {
   return out
 }
 
-// ---------------------------------------------------------------- salin sebagai
+// ---------------------------------------------------------------- copy as
 
 const BASE = 'https://api.example.com'
 export function toCurl(d: ApiData): string {
@@ -174,7 +174,7 @@ export function toMarkdown(d: ApiData): string {
   if (d.description.trim()) out.push(d.description.trim(), '')
   const table = (title: string, rows: KV[]) => {
     if (!rows.length) return
-    out.push(`**${title}**`, '', '| Nama | Nilai | Keterangan |', '| --- | --- | --- |', ...rows.map((r) => `| \`${r.key}\` | ${r.value ? `\`${r.value}\`` : ''} | ${r.note ?? ''} |`), '')
+    out.push(`**${title}**`, '', '| Name | Value | Description |', '| --- | --- | --- |', ...rows.map((r) => `| \`${r.key}\` | ${r.value ? `\`${r.value}\`` : ''} | ${r.note ?? ''} |`), '')
   }
   table('Headers', parseKV(d.headers))
   table('Query params', parseKV(d.query))

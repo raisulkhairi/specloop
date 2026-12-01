@@ -1,0 +1,69 @@
+{
+  "specsight": 1,
+  "name": "Checkout mockup",
+  "nodes": [
+    {
+      "id": "title",
+      "type": "text",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "text": "Checkout screen",
+        "fontSize": 28
+      }
+    },
+    {
+      "id": "mockup",
+      "type": "image",
+      "position": {
+        "x": 0,
+        "y": 60
+      },
+      "width": 720,
+      "height": 384,
+      "data": {
+        "imageId": "img_checkout01.png",
+        "name": "checkout-mockup.png"
+      }
+    },
+    {
+      "id": "note_address",
+      "type": "sticky",
+      "position": {
+        "x": 760,
+        "y": 60
+      },
+      "data": {
+        "text": "Saved addresses come from GET /api/v1/addresses. Guests see an empty address form instead.",
+        "color": "#fde68a"
+      }
+    },
+    {
+      "id": "note_stock",
+      "type": "sticky",
+      "position": {
+        "x": 760,
+        "y": 260
+      },
+      "data": {
+        "text": "The badge counts down from the order's expires_at. At 0, show \"Reservation expired\" and send the customer back to the cart.",
+        "color": "#bbf7d0"
+      }
+    },
+    {
+      "id": "q_courier",
+      "type": "comment",
+      "position": {
+        "x": 420,
+        "y": 380
+      },
+      "data": {
+        "target": "mockup",
+        "text": "Should Express be hidden when the address is outside Java?"
+      }
+    }
+  ],
+  "edges": []
+}

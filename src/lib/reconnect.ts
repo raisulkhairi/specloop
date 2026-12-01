@@ -1,6 +1,6 @@
 /**
- * Memindahkan ujung panah yang sudah tersambung ke elemen lain (seret titik di ujung panah terpilih).
- * Murni (tanpa React/store) supaya bisa diuji.
+ * Moves an already-connected arrow end to another element (drag the handle at the end of the selected arrow).
+ * Pure (no React/store) so it can be tested.
  */
 import { Position } from '@xyflow/react'
 import type { AppEdge, AppNode } from '../types'
@@ -8,16 +8,16 @@ import { nodeSize } from './nodeFactory'
 import { isContainer } from './frames'
 
 export type End = 'source' | 'target'
-/** titik sambung khusus yang dikenai saat dilepas: kolom tabel ERD atau response API contract */
+/** specific connection point hit on drop: an ERD table column or an API contract response */
 export type Port = { column?: string; response?: string }
 
-/** Elemen yang bisa menjadi ujung panah (punya titik sambung). Swimlane = wadah lajur, bukan tujuan panah. */
+/** Elements that can be an arrow end (have connection points). Swimlane = lane container, not an arrow target. */
 export const connectable = (n: AppNode) => n.type !== 'arrow' && n.type !== 'comment' && n.type !== 'swimlane'
 
 /**
- * Elemen di titik `p` (koordinat kanvas) yang bisa disambung panah. Elemen biasa didahulukan daripada frame
- * supaya melepas di dalam frame menyambung ke elemennya. Swimlane, panah bebas & komentar diabaikan
- * (melepas di area kosong lajur = batal, bukan menyambung ke pool).
+ * Element at point `p` (canvas coordinates) that an arrow can connect to. Regular elements take priority over frames
+ * so dropping inside a frame connects to its element. Swimlanes, free arrows & comments are ignored
+ * (dropping on an empty lane area = cancel, not a connection to the pool).
  */
 export function nodeAtPoint(nodes: AppNode[], p: { x: number; y: number }, exclude: string[] = []): AppNode | null {
   const hit = (n: AppNode) => {
@@ -25,7 +25,7 @@ export function nodeAtPoint(nodes: AppNode[], p: { x: number; y: number }, exclu
     return p.x >= n.position.x && p.x <= n.position.x + width && p.y >= n.position.y && p.y <= n.position.y + height
   }
   const candidates = nodes.filter((n) => connectable(n) && !exclude.includes(n.id) && hit(n))
-  // node terakhir = paling atas; elemen biasa sebelum container
+  // last node = topmost; regular elements before containers
   return [...candidates].reverse().sort((a, b) => Number(isContainer(a)) - Number(isContainer(b)))[0] ?? null
 }
 
@@ -38,19 +38,19 @@ export function portFromHandle(handleId: string | null | undefined): Port {
 }
 
 /**
- * Pindahkan ujung `end` panah `edgeId` ke node `nodeId`. Mengembalikan daftar edge baru,
- * atau alasan penolakan (ke ujung lainnya sendiri, relasi ERD ke bukan tabel, node tidak ada, tidak berubah).
+ * Move the `end` of arrow `edgeId` to node `nodeId`. Returns the new edge list,
+ * or a rejection reason (onto its own other end, ERD relation to a non-table, missing node, unchanged).
  */
 export function reconnectEdge(
   edges: AppEdge[], nodes: AppNode[], edgeId: string, end: End, nodeId: string, port: Port = {},
 ): { edges: AppEdge[] } | { error: string } {
   const e = edges.find((x) => x.id === edgeId)
   const n = nodes.find((x) => x.id === nodeId)
-  if (!e || !n) return { error: 'Elemen tidak ditemukan' }
-  if (!connectable(n)) return { error: 'Elemen ini tidak bisa disambung panah' }
+  if (!e || !n) return { error: 'Element not found' }
+  if (!connectable(n)) return { error: 'This element cannot be connected with an arrow' }
   const other = end === 'source' ? e.target : e.source
-  if (nodeId === other) return { error: 'Panah tidak bisa menyambung ke elemen yang sama di kedua ujungnya' }
-  if (e.data?.relation && n.type !== 'table') return { error: 'Relasi ERD hanya bisa disambungkan ke tabel' }
+  if (nodeId === other) return { error: 'An arrow cannot connect to the same element at both ends' }
+  if (e.data?.relation && n.type !== 'table') return { error: 'ERD relations can only be connected to tables' }
 
   const colKey = end === 'source' ? 'sourceColumn' : 'targetColumn'
   const resKey = end === 'source' ? 'sourceResponse' : 'targetResponse'
@@ -58,13 +58,13 @@ export function reconnectEdge(
   const response = n.type === 'api' ? port.response : undefined
   const data = { ...e.data }
   delete data[colKey]; delete data[resKey]
-  delete data.waypoints // titik belok manual dibuat untuk sambungan lama
+  delete data.waypoints // manual bend points were made for the old connection
   if (column) data[colKey] = column
   if (response) data[resKey] = response
 
   const same = e[end] === nodeId && e.data?.[colKey] === data[colKey] && e.data?.[resKey] === data[resKey]
   if (same) return { error: '' }
-  // handle id lama tidak berlaku lagi untuk node baru
+  // the old handle id no longer applies to the new node
   const handleKey = end === 'source' ? 'sourceHandle' : 'targetHandle'
   const next: AppEdge = { ...e, [end]: nodeId, [handleKey]: null, data }
   return { edges: edges.map((x) => (x.id === edgeId ? next : x)) }
@@ -72,13 +72,13 @@ export function reconnectEdge(
 
 type Pt = { x: number; y: number }
 /**
- * Titik tempel pratinjau di sisi `box` yang menghadap titik `from` (seperti panah floating),
- * beserta arah sisinya untuk menggambar garis siku / lengkung yang benar.
+ * Preview attach point on the side of `box` facing point `from` (like a floating arrow),
+ * plus that side's direction for drawing the correct elbow / curved line.
  */
 export function sidePoint(box: { x: number; y: number; width: number; height: number }, from: Pt): Pt & { pos: Position } {
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2
   const dx = from.x - cx, dy = from.y - cy
-  // dinormalisasi dengan ukuran kotak supaya kotak lebar tidak selalu memilih sisi atas/bawah
+  // normalized by box size so wide boxes don't always pick the top/bottom side
   if (Math.abs(dx) / Math.max(1, box.width) >= Math.abs(dy) / Math.max(1, box.height)) {
     return dx >= 0 ? { x: box.x + box.width, y: cy, pos: Position.Right } : { x: box.x, y: cy, pos: Position.Left }
   }

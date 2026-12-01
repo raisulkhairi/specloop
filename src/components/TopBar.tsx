@@ -16,19 +16,19 @@ import { serializeCanvas } from '../lib/canvasFile'
 import { parentOf, renamedPath, uniqueChildPath, validName } from '../lib/pathTree'
 import { displayName } from '../../shared/fileApi'
 
-/** Desain dari file JSON export → file kanvas baru di folder `dir`. */
+/** Design from an exported JSON file → new canvas file in folder `dir`. */
 async function importAsFile(file: File, dir: string): Promise<string> {
   const data = await readJsonFile(file)
   const path = uniqueChildPath(useFiles.getState().tree, dir, validName(data.name) ?? 'Import', 'canvas')
   const r = await writeFile(path, serializeCanvas(data), null)
-  if (!r.ok) throw new Error(`"${path}" sudah ada`)
+  if (!r.ok) throw new Error(`"${path}" already exists`)
   await useFiles.getState().refreshTree()
   return path
 }
 
 type Props = { tool: 'select' | 'hand'; setTool: (t: 'select' | 'hand') => void; onImported: (path: string) => void }
 
-/** Ada edit yang belum tersimpan (diperiksa setelah perubahan reda, supaya drag tidak menyerialisasi setiap frame). */
+/** There are unsaved edits (checked once changes settle, so dragging does not serialize every frame). */
 function useDirty() {
   const nodes = useDocStore((s) => s.nodes)
   const edges = useDocStore((s) => s.edges)
@@ -68,15 +68,15 @@ export function TopBar({ tool, setTool, onImported }: Props) {
   if (!doc) return null
   const st = useDocStore.getState
   const opts = { selectedOnly: onlySelected && selectedCount > 0 }
-  /** jalankan export dengan indikator sibuk & pesan error yang jelas */
+  /** run an export with a busy indicator & a clear error message */
   const run = async (label: string, fn: () => Promise<unknown>) => {
     if (busy) return
     setBusy(label)
     try {
       const r = await fn()
-      if (r === false) toast('Tidak ada yang bisa diekspor.', 'error')
+      if (r === false) toast('Nothing to export.', 'error')
     } catch (err) {
-      toast(`Export ${label} gagal: ${(err as Error).message}`, 'error')
+      toast(`Export ${label} failed: ${(err as Error).message}`, 'error')
     } finally {
       setBusy(null)
     }
@@ -105,7 +105,7 @@ export function TopBar({ tool, setTool, onImported }: Props) {
           </button>
         )}
         <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 py-0.5 font-mono text-[10.5px] text-muted 2xl:flex">
-          <span className={`h-1.5 w-1.5 rounded-full ${dirty ? 'bg-amber-400' : 'bg-ok'}`} /> {dirty ? 'Menyimpan…' : 'Tersimpan ke file'}
+          <span className={`h-1.5 w-1.5 rounded-full ${dirty ? 'bg-amber-400' : 'bg-ok'}`} /> {dirty ? 'Saving…' : 'Saved to file'}
         </span>
       </div>
 
@@ -128,12 +128,12 @@ export function TopBar({ tool, setTool, onImported }: Props) {
               <Item onClick={() => zoomIn({ duration: 200 })}>Zoom in</Item>
               <Item onClick={() => zoomOut({ duration: 200 })}>Zoom out</Item>
               <Item onClick={() => zoomTo(1, { duration: 200 })}>100%</Item>
-              <Item onClick={() => fitView({ padding: 0.2, duration: 300 })}>Fit ke layar</Item>
+              <Item onClick={() => fitView({ padding: 0.2, duration: 300 })}>Fit to screen</Item>
             </Menu>
           )}
         </div>
         <Btn
-          title="Rapikan otomatis (auto layout)"
+          title="Tidy up automatically (auto layout)"
           onClick={() => {
             st().snapshot()
             st().setGraph(autoLayout(st().nodes, st().edges, 'TB'), st().edges)
@@ -153,16 +153,16 @@ export function TopBar({ tool, setTool, onImported }: Props) {
           const f = e.target.files?.[0]
           e.target.value = ''
           if (!f) return
-          try { onImported(await importAsFile(f, parentOf(doc.id))) } catch (err) { void alertDialog({ title: 'Import gagal', message: (err as Error).message, tone: 'error' }) }
+          try { onImported(await importAsFile(f, parentOf(doc.id))) } catch (err) { void alertDialog({ title: 'Import failed', message: (err as Error).message, tone: 'error' }) }
         }}
       />
       <button
-        onClick={() => { if (!usePresentation.getState().start()) toast('Belum ada alur untuk dipresentasikan — sambungkan node dengan panah atau tambahkan sequence diagram.', 'error') }}
+        onClick={() => { if (!usePresentation.getState().start()) toast('No flow to present yet — connect nodes with arrows or add a sequence diagram.', 'error') }}
         className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 font-mono text-[12.5px] hover:bg-card"
-        title="Mode presentasi: telusuri alur langkah demi langkah (mulai dari node terpilih bila ada)"
-        aria-label="Presentasi"
+        title="Presentation mode: walk through the flow step by step (starts from the selected node if any)"
+        aria-label="Presentation"
       >
-        <Presentation size={14} /> <span className="hidden 2xl:inline">Presentasi</span>
+        <Presentation size={14} /> <span className="hidden 2xl:inline">Presentation</span>
       </button>
       <div className="relative">
         <button
@@ -174,8 +174,8 @@ export function TopBar({ tool, setTool, onImported }: Props) {
         </button>
         {menu === 'import' && (
           <Menu right>
-            <Item onClick={() => fileRef.current?.click()}><FileJson size={14} /> File JSON (desain baru)</Item>
-            <Item onClick={() => setMermaid(true)}><GitBranch size={14} /> Mermaid / SQL ke kanvas ini…</Item>
+            <Item onClick={() => fileRef.current?.click()}><FileJson size={14} /> JSON file (new design)</Item>
+            <Item onClick={() => setMermaid(true)}><GitBranch size={14} /> Mermaid / SQL into this canvas…</Item>
           </Menu>
         )}
       </div>
@@ -192,15 +192,15 @@ export function TopBar({ tool, setTool, onImported }: Props) {
             {selectedCount > 0 && (
               <label onClick={(e) => e.stopPropagation()} className="mb-1 flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] text-muted hover:bg-card-hi hover:text-ink">
                 <input type="checkbox" checked={onlySelected} onChange={(e) => setOnlySelected(e.target.checked)} className="accent-violet-500" />
-                Hanya yang dipilih ({selectedCount})
+                Selected only ({selectedCount})
               </label>
             )}
-            <Item onClick={() => run('PNG', () => exportPng(st().nodes, st().edges, doc.name, opts))}><ImageDown size={14} /> PNG (gambar)</Item>
-            <Item onClick={() => run('SVG', () => exportSvg(doc.name, st().nodes, st().edges, opts))}><FileImage size={14} /> SVG (vektor, bisa diedit)</Item>
-            <Item onClick={() => run('PDF', () => exportPdf(doc.name, st().nodes, st().edges, opts))}><FileText size={14} /> PDF (vektor)</Item>
+            <Item onClick={() => run('PNG', () => exportPng(st().nodes, st().edges, doc.name, opts))}><ImageDown size={14} /> PNG (image)</Item>
+            <Item onClick={() => run('SVG', () => exportSvg(doc.name, st().nodes, st().edges, opts))}><FileImage size={14} /> SVG (vector, editable)</Item>
+            <Item onClick={() => run('PDF', () => exportPdf(doc.name, st().nodes, st().edges, opts))}><FileText size={14} /> PDF (vector)</Item>
             {hasTables && <Item onClick={() => run('SQL', async () => exportSql(doc.name, st().nodes, st().edges, opts))}><Database size={14} /> SQL (CREATE TABLE)</Item>}
             <div className="my-1 h-px bg-line" />
-            <Item onClick={() => exportJson(doc.name, st().nodes, st().edges)}><FileJson size={14} /> JSON (bisa di-import)</Item>
+            <Item onClick={() => exportJson(doc.name, st().nodes, st().edges)}><FileJson size={14} /> JSON (importable)</Item>
           </Menu>
         )}
       </div>

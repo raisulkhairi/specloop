@@ -1,0 +1,158 @@
+{
+  "specsight": 1,
+  "name": "Auth API",
+  "nodes": [
+    {
+      "id": "api_login",
+      "type": "api",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "data": {
+        "title": "Login",
+        "method": "POST",
+        "url": "/api/v1/auth/login",
+        "description": "Exchange email & password for an access token and a refresh token.",
+        "headers": "Content-Type: application/json",
+        "query": "",
+        "body": "{\n  \"email\": \"jane@example.com\",\n  \"password\": \"correct-horse-42\"\n}",
+        "responses": [
+          {
+            "status": 200,
+            "description": "OK",
+            "body": "{\n  \"accessToken\": \"eyJhbGciOi...\",\n  \"expiresIn\": 900,\n  \"refreshToken\": \"rt_5b1c...\"\n}"
+          },
+          {
+            "status": 400,
+            "description": "Invalid body",
+            "body": "{\n  \"error\": \"VALIDATION_ERROR\",\n  \"fields\": {\n    \"password\": \"must be at least 8 characters\"\n  }\n}"
+          },
+          {
+            "status": 401,
+            "description": "Wrong email or password",
+            "body": "{\n  \"error\": \"INVALID_CREDENTIALS\"\n}"
+          },
+          {
+            "status": 429,
+            "description": "Too many attempts",
+            "body": "{\n  \"error\": \"TOO_MANY_ATTEMPTS\",\n  \"retryAfter\": 600\n}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "api_refresh",
+      "type": "api",
+      "position": {
+        "x": 560,
+        "y": 60
+      },
+      "data": {
+        "title": "Refresh token",
+        "method": "POST",
+        "url": "/api/v1/auth/refresh",
+        "description": "Swap a refresh token for a new access token. The old refresh token is revoked (rotation).",
+        "headers": "Content-Type: application/json",
+        "query": "",
+        "body": "{\n  \"refreshToken\": \"rt_5b1c...\"\n}",
+        "responses": [
+          {
+            "status": 200,
+            "description": "OK",
+            "body": "{\n  \"accessToken\": \"eyJhbGciOi...\",\n  \"expiresIn\": 900,\n  \"refreshToken\": \"rt_9e07...\"\n}"
+          },
+          {
+            "status": 401,
+            "description": "Expired or revoked",
+            "body": "{\n  \"error\": \"INVALID_REFRESH_TOKEN\"\n}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "api_logout",
+      "type": "api",
+      "position": {
+        "x": 1060,
+        "y": 60
+      },
+      "data": {
+        "title": "Logout",
+        "method": "POST",
+        "url": "/api/v1/auth/logout",
+        "description": "Revoke the refresh token for this device.",
+        "headers": "Authorization: Bearer <token>\nContent-Type: application/json",
+        "query": "",
+        "body": "{\n  \"refreshToken\": \"rt_9e07...\"\n}",
+        "responses": [
+          {
+            "status": 204,
+            "description": "No Content",
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "api_me",
+      "type": "api",
+      "position": {
+        "x": 1560,
+        "y": 60
+      },
+      "data": {
+        "title": "Current user",
+        "method": "GET",
+        "url": "/api/v1/me",
+        "description": "The signed-in user. Used on app start to decide between dashboard and login.",
+        "headers": "Authorization: Bearer <token>",
+        "query": "",
+        "body": "",
+        "responses": [
+          {
+            "status": 200,
+            "description": "OK",
+            "body": "{\n  \"id\": \"usr_31\",\n  \"email\": \"jane@example.com\",\n  \"name\": \"Jane Doe\"\n}"
+          },
+          {
+            "status": 401,
+            "description": "Unauthorized",
+            "body": "{\n  \"error\": \"UNAUTHORIZED\"\n}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "frame_auth",
+      "type": "frame",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "title": "Auth API",
+        "members": [
+          "api_login",
+          "api_refresh",
+          "api_logout"
+        ]
+      }
+    },
+    {
+      "id": "frame_users",
+      "type": "frame",
+      "position": {
+        "x": 1520,
+        "y": 0
+      },
+      "data": {
+        "title": "Users API",
+        "members": [
+          "api_me"
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

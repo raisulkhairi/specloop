@@ -25,8 +25,8 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
 })
 
 /**
- * Tinggi sticky note mengikuti isi: bila teks (mis. hasil paste panjang) melebihi kotak, node dipanjangkan.
- * Hanya bertambah — tinggi yang diatur user lewat resize tetap dipakai selama teks muat.
+ * Sticky note height follows its content: when the text (e.g. a long paste) overflows the box, the node grows.
+ * It only grows — a height the user set by resizing is kept as long as the text fits.
  */
 function useAutoGrow(id: string, deps: unknown[]) {
   const box = useRef<HTMLDivElement>(null)
@@ -46,7 +46,7 @@ function useAutoGrow(id: string, deps: unknown[]) {
 }
 
 export const StickyNode = memo(function StickyNode({ id, data, selected, width }: NodeProps<StickyNodeT>) {
-  // onInput: ketik / paste saat mengedit (textarea) → langsung menyesuaikan tinggi
+  // onInput: typing / pasting while editing (textarea) → adjust the height immediately
   const { box, fit } = useAutoGrow(id, [data.text, width])
   return (
     <>

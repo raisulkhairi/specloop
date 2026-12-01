@@ -11,7 +11,7 @@ import { PresentationBar } from '../components/PresentationBar'
 import { placeUnpositioned } from '../lib/layout'
 import { TEMPLATES, type TemplateId } from '../templates'
 
-/** Node tanpa posisi di file ditata sekali setelah React Flow mengukurnya; hasilnya tersimpan lewat autosave. */
+/** Nodes without a position in the file are laid out once after React Flow measures them; the result is saved via autosave. */
 function AutoLayout() {
   const initialized = useNodesInitialized()
   const pending = useDocStore((s) => s.needsLayout.length > 0)
@@ -36,9 +36,9 @@ function Warnings() {
       <div className="flex items-center gap-2 px-3 py-2">
         <AlertTriangle size={15} className="shrink-0 text-amber-300" />
         <button onClick={() => setOpen(!open)} className="flex flex-1 items-center gap-1 text-left">
-          {warnings.length} perbaikan otomatis saat membuka file <ChevronDown size={14} className={open ? 'rotate-180' : ''} />
+          {warnings.length} automatic fix(es) when opening the file <ChevronDown size={14} className={open ? 'rotate-180' : ''} />
         </button>
-        <button onClick={() => setHidden(true)} className="rounded px-1.5 text-muted hover:bg-card-hi hover:text-ink" aria-label="Tutup">×</button>
+        <button onClick={() => setHidden(true)} className="rounded px-1.5 text-muted hover:bg-card-hi hover:text-ink" aria-label="Close">×</button>
       </div>
       {open && <ul className="max-h-48 list-disc overflow-y-auto border-t border-line py-2 pl-8 pr-3 text-muted scroll-thin">{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
     </div>
@@ -53,16 +53,16 @@ function StatusPanel() {
   if (status === 'invalid' && invalid) return (
     <div className="grid h-full place-items-center p-6">
       <div className="max-w-lg rounded-xl border border-bad/40 bg-bad/5 p-5">
-        <p className="flex items-center gap-2 font-semibold text-bad"><FileWarning size={17} /> File tidak valid</p>
-        <p className="mt-2 font-mono text-[12.5px] text-ink/85">{path}: baris {invalid.line}, kolom {invalid.column}</p>
+        <p className="flex items-center gap-2 font-semibold text-bad"><FileWarning size={17} /> Invalid file</p>
+        <p className="mt-2 font-mono text-[12.5px] text-ink/85">{path}: line {invalid.line}, column {invalid.column}</p>
         <p className="mt-1 font-mono text-[12.5px] text-muted">{invalid.error}</p>
-        <p className="mt-3 text-[13px] text-muted">Perbaiki filenya; tampilan diperbarui otomatis. File ini tidak akan ditimpa.</p>
+        <p className="mt-3 text-[13px] text-muted">Fix the file; the view updates automatically. This file will not be overwritten.</p>
       </div>
     </div>
   )
   return (
     <div className="grid h-full place-items-center p-6 text-center">
-      <div><p className="text-lg font-semibold text-ink/80">File tidak ditemukan</p><p className="mt-1 text-sm text-muted">{path} sudah dihapus atau dipindah dari luar Specsight.</p></div>
+      <div><p className="text-lg font-semibold text-ink/80">File not found</p><p className="mt-1 text-sm text-muted">{path} was deleted or moved outside Specsight.</p></div>
     </div>
   )
 }
@@ -76,8 +76,8 @@ function EmptyCanvas() {
   return (
     <div className="pointer-events-none absolute inset-0 grid place-items-center">
       <div className="text-center">
-        <p className="text-lg font-semibold text-ink/80">Kanvas masih kosong</p>
-        <p className="mt-1 text-sm text-muted">Drag elemen dari kiri, paste gambar (Ctrl+V), atau paste teks Mermaid / SQL</p>
+        <p className="text-lg font-semibold text-ink/80">The canvas is empty</p>
+        <p className="mt-1 text-sm text-muted">Drag elements from the left, paste an image (Ctrl+V), or paste Mermaid / SQL text</p>
         <div className="pointer-events-auto mt-4 flex flex-wrap justify-center gap-2">
           {(Object.keys(TEMPLATES) as TemplateId[]).filter((t) => t !== 'blank').map((t) => (
             <button key={t} onClick={() => use(t)} title={TEMPLATES[t].desc} className="rounded-lg border border-line bg-card/60 px-3 py-1.5 text-[12.5px] hover:bg-card">{TEMPLATES[t].title}</button>
@@ -95,11 +95,11 @@ function EditorInner({ onOpen }: { onOpen: (path: string) => void }) {
   const status = useDocStore((s) => s.status)
   const presenting = usePresentation((s) => s.active)
 
-  // presentasi berakhir bila editor ditutup
+  // the presentation ends when the editor closes
   useEffect(() => () => usePresentation.getState().stop(), [])
   useEffect(() => registerFlush(() => useDocStore.getState().saveCurrent()), [])
 
-  // autosave (debounce) ke file
+  // autosave (debounced) to the file
   useEffect(() => {
     const t = setTimeout(() => void useDocStore.getState().saveCurrent(), 400)
     return () => clearTimeout(t)
