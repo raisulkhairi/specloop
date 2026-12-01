@@ -21,19 +21,19 @@ const insideBand = (p: SwimlaneNodeT, n: AppNode, lane: number) => {
   return n.position.x >= b.x1 && n.position.y >= b.y1 && n.position.x + s.width <= b.x2 && n.position.y + s.height <= b.y2
 }
 
-describe('geometri lajur', () => {
-  it('horizontal: lajur bertumpuk di bawah bar judul, lajur terakhir mengisi sisa', () => {
+describe('lane geometry', () => {
+  it('horizontal: lanes stack below the title bar, last lane fills the rest', () => {
     const p = { ...pool(), height: POOL_TITLE_H + 170 * 2 + 300 }
     expect(laneBands(p).map((b) => [b.y1, b.y2])).toEqual([[36, 206], [206, 376], [376, 676]])
     expect(laneBands(p)[0].x2).toBe(960)
   })
 
-  it('vertikal: lajur berjajar sepanjang tinggi pool', () => {
+  it('vertical: lanes line up along the pool height', () => {
     const p = pool('vertical')
     expect(laneBands(p).map((b) => [b.x1, b.x2, b.y1])).toEqual([[0, 260, 0], [260, 520, 0], [520, 780, 0]])
   })
 
-  it('laneAt: lajur pada titik, bar judul → lajur pertama, di luar pool → null', () => {
+  it('laneAt: lane at a point, title bar → first lane, outside the pool → null', () => {
     const p = pool('horizontal', [[], [], []], 100, 100)
     expect(laneAt(p, { x: 300, y: 100 + 36 + 200 })?.label).toBe('L2')
     expect(laneAt(p, { x: 300, y: 110 })?.label).toBe('L1')
@@ -41,36 +41,36 @@ describe('geometri lajur', () => {
   })
 })
 
-describe('operasi lajur', () => {
+describe('lane operations', () => {
   const nodes = (): AppNode[] => [pool('horizontal', [['a'], ['b'], ['c']]), box('a', 100, 60), box('b', 100, 230), box('c', 100, 400)]
 
-  it('resizeLane: lajur sesudahnya & isinya bergeser, pool memanjang', () => {
+  it('resizeLane: later lanes & their contents shift, pool grows', () => {
     const out = resizeLane(nodes(), 'P', 0, 250) // +80
     expect(at(out, 'P').height).toBe(36 + 250 + 170 + 170)
     expect([at(out, 'a').position.y, at(out, 'b').position.y, at(out, 'c').position.y]).toEqual([60, 310, 480])
-    expect(resizeLane(nodes(), 'P', 0, 10)).not.toBe(nodes()) // minimal LANE_MIN
+    expect(resizeLane(nodes(), 'P', 0, 10)).not.toBe(nodes()) // at least LANE_MIN
     expect((at(resizeLane(nodes(), 'P', 0, 10), 'P') as SwimlaneNodeT).data.lanes[0].size).toBe(80)
   })
 
-  it('addLane menambah lajur kosong di akhir', () => {
-    const out = addLane(nodes(), 'P', 'Baru', 'P_x')
-    expect((at(out, 'P') as SwimlaneNodeT).data.lanes.map((l) => l.label)).toEqual(['L1', 'L2', 'L3', 'Baru'])
+  it('addLane appends an empty lane at the end', () => {
+    const out = addLane(nodes(), 'P', 'New', 'P_x')
+    expect((at(out, 'P') as SwimlaneNodeT).data.lanes.map((l) => l.label)).toEqual(['L1', 'L2', 'L3', 'New'])
     expect(at(out, 'P').height).toBe(36 + 170 * 4)
   })
 
-  it('removeLane: isi lajur sesudahnya naik, isi lajur terhapus keluar dari pool', () => {
+  it('removeLane: later lane contents move up, deleted lane contents leave the pool', () => {
     const out = removeLane(nodes(), 'P', 1)
     expect(lanes(out)).toEqual([['a'], ['c']])
     expect(at(out, 'c').position.y).toBe(230)
     expect(at(out, 'P').height).toBe(36 + 170 * 2)
-    // b tidak lagi anggota; setelah drop ulang ia masuk lajur tempat ia berada
+    // b is no longer a member; after a re-drop it joins the lane it sits in
     expect(lanes(reassignDropped(out, ['b']))).toEqual([['a'], ['c', 'b']])
-    expect(removeLane([pool('horizontal', [['a']]), box('a')], 'P', 0)).toHaveLength(2) // lajur terakhir tidak bisa dihapus
+    expect(removeLane([pool('horizontal', [['a']]), box('a')], 'P', 0)).toHaveLength(2) // the last lane cannot be deleted
   })
 })
 
-describe('keanggotaan', () => {
-  it('pool adalah container: parentMap, descendants, remap setelah paste', () => {
+describe('membership', () => {
+  it('pool is a container: parentMap, descendants, remap after paste', () => {
     const nodes = [pool('horizontal', [['a'], ['b'], []]), box('a'), box('b')]
     expect([...parentMap(nodes)]).toEqual([['a', 'P'], ['b', 'P']])
     expect([...descendants('P', nodes)]).toEqual(['a', 'b'])
@@ -78,8 +78,8 @@ describe('keanggotaan', () => {
     expect(re.data.lanes.map((l) => [l.id, l.members])).toEqual([['P2_l1', ['a2']], ['P2_l2', []], ['P2_l3', []]])
   })
 
-  it('drop: masuk lajur sesuai pita, pindah lajur, keluar pool', () => {
-    let nodes: AppNode[] = [pool(), box('a', 300, 250)] // pusat y=286 → lajur 2
+  it('drop: joins the lane by band, moves lanes, leaves the pool', () => {
+    let nodes: AppNode[] = [pool(), box('a', 300, 250)] // center y=286 → lane 2
     nodes = reassignDropped(nodes, ['a'])
     expect(lanes(nodes)).toEqual([[], ['a'], []])
     nodes = nodes.map((n) => (n.id === 'a' ? { ...n, position: { x: 300, y: 420 } } : n))
@@ -96,7 +96,7 @@ describe('layoutPool', () => {
     edges: [e('a', 'b'), e('a', 'b2'), e('b', 'c'), e('b2', 'c'), e('c', 'd')],
   })
 
-  it('setiap node berada di pitanya, alur maju searah lajur, tidak ada yang bertumpuk', () => {
+  it('every node sits in its band, flow advances along the lanes, nothing overlaps', () => {
     const { nodes, edges } = chain()
     const L = layoutPool(nodes[0] as SwimlaneNodeT, nodes, edges)
     const placed = nodes.map((n) => (L.positions.has(n.id) ? { ...n, position: L.positions.get(n.id)! } : n))
@@ -110,12 +110,12 @@ describe('layoutPool', () => {
     expect(x('a')).toBeLessThan(x('b'))
     expect(x('b')).toBeLessThan(x('c'))
     expect(x('c')).toBeLessThan(x('d'))
-    // b & b2 satu peringkat di lajur yang sama → ditumpuk, lajur 2 lebih tebal
+    // b & b2 share a rank in the same lane → stacked, lane 2 is thicker
     expect(at(placed, 'b').position.y).not.toBe(at(placed, 'b2').position.y)
     expect(L.sizes[1]).toBeGreaterThan(L.sizes[2])
   })
 
-  it('vertikal: alur atas → bawah, lajur sebagai kolom', () => {
+  it('vertical: flow top → bottom, lanes as columns', () => {
     const { nodes, edges } = chain()
     const L = layoutPool(nodes[0] as SwimlaneNodeT, nodes, edges, 'vertical')
     const y = (id: string) => L.positions.get(id)!.y
@@ -126,8 +126,8 @@ describe('layoutPool', () => {
   })
 })
 
-describe('autoLayout dengan swimlane', () => {
-  it('pool jadi blok kaku: anggota tetap di lajurnya, node luar tidak menimpa pool', () => {
+describe('autoLayout with swimlanes', () => {
+  it('pool becomes a rigid block: members stay in their lanes, outside nodes do not overlap the pool', () => {
     const nodes: AppNode[] = [pool('horizontal', [['a'], ['b'], []], 500, 500), box('a', 600, 560), box('b', 600, 730), box('out'), box('loose', 9000, 9000)]
     const out = autoLayout(nodes, [e('out', 'a'), e('a', 'b')])
     const P = at(out, 'P') as SwimlaneNodeT
@@ -136,15 +136,15 @@ describe('autoLayout dengan swimlane', () => {
     const o = at(out, 'out'), s = nodeSize(P)
     const overlap = o.position.x < P.position.x + s.width && P.position.x < o.position.x + 190 && o.position.y < P.position.y + s.height && P.position.y < o.position.y + 72
     expect(overlap).toBe(false)
-    expect(center(o).y).toBeLessThan(P.position.y) // out → a: di atas pool (TB)
+    expect(center(o).y).toBeLessThan(P.position.y) // out → a: above the pool (TB)
   })
 })
 
 describe('export', () => {
-  it('swimlane dirender sebagai SVG vektor dengan judul lajur', () => {
+  it('swimlane is rendered as vector SVG with lane titles', () => {
     const nodes: AppNode[] = [pool('horizontal', [['a'], [], []]), box('a', 100, 60)]
     const s = buildSvg({ nodes, edges: [] })!.svg
-    for (const t of ['Proses', 'L1', 'L2', 'L3', '3 lajur']) expect(s).toContain(`>${t}<`)
+    for (const t of ['Process', 'L1', 'L2', 'L3', '3 lanes']) expect(s).toContain(`>${t}<`)
     expect(s).toMatch(/transform="rotate\(-90 /)
     expect(s).not.toMatch(/#[0-9a-fA-F]{8}\b|foreignObject/)
   })

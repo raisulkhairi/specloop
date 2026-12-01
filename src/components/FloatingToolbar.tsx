@@ -15,12 +15,12 @@ type Props = {
   shape?: ShapeKind
   fontSize?: number
   children?: React.ReactNode
-  /** tombol "Salin kode embed" (default tampil; komentar tidak bisa di-embed) */
+  /** "Copy embed code" button (shown by default; comments cannot be embedded) */
   embed?: boolean
 }
 
 
-/** Toolbar kontekstual di atas node terpilih — pengganti panel properti. */
+/** Context toolbar above the selected node — replaces a properties panel. */
 export function FloatingToolbar({ id, selected, color, palette = 'main', shape, fontSize, children, embed = true }: Props) {
   const multi = useDocStore((s) => s.nodes.filter((n) => n.selected).length > 1)
   const set = (patch: Record<string, unknown>) => {
@@ -29,7 +29,7 @@ export function FloatingToolbar({ id, selected, color, palette = 'main', shape, 
     st.updateNodeData(id, patch)
   }
   const colors = palette === 'sticky' ? STICKY_COLORS : COLORS
-  /** Ganti shape; jika ukuran node masih default shape lama, pakai ukuran default shape baru. */
+  /** Change the shape; if the node size is still the old shape's default, use the new shape's default size. */
   const changeShape = (k: ShapeKind) => {
     const st = useDocStore.getState()
     st.snapshot()
@@ -65,7 +65,7 @@ export function FloatingToolbar({ id, selected, color, palette = 'main', shape, 
               onChange={(e) => changeShape(e.target.value as ShapeKind)}
               className="rounded-md bg-card-hi px-1.5 py-0.5 text-xs text-ink outline-none"
             >
-              {/* hanya bentuk dasar; bentuk lanjutan milik node ini (dokumen lama/import) tetap tampil agar nilainya valid */}
+              {/* basic shapes only; this node's own advanced shape (old document/import) is still listed so the value stays valid */}
               {SHAPE_KINDS.filter((k) => SHAPES[k].group === 'basic' || k === shape).map((k) => <option key={k} value={k}>{SHAPES[k].label}</option>)}
             </select>
           </>
@@ -80,18 +80,18 @@ export function FloatingToolbar({ id, selected, color, palette = 'main', shape, 
         )}
         {children}
         <Sep />
-        <IconBtn title="Salin link elemen — tempel di komentar untuk merujuk elemen ini" onClick={() => copyElementLinks([id])}><Link2 size={14} /></IconBtn>
+        <IconBtn title="Copy element link — paste it in a comment to reference this element" onClick={() => copyElementLinks([id])}><Link2 size={14} /></IconBtn>
         {embed && <IconBtn
-          title="Salin kode embed — tempel di Doc (mis. PRD); tampilan di Doc ikut berubah saat elemen ini diedit"
+          title="Copy embed code — paste it in a Doc (e.g. a PRD); the Doc view updates when this element is edited"
           onClick={() => {
             const doc = useDocStore.getState().currentId
             if (!doc) return
-            navigator.clipboard.writeText(embedSnippet({ doc, node: id })).then(() => toast('Kode embed disalin — tempel di Doc', 'success'), () => toast('Gagal menyalin', 'error'))
+            navigator.clipboard.writeText(embedSnippet({ doc, node: id })).then(() => toast('Embed code copied — paste it in a Doc', 'success'), () => toast('Copy failed', 'error'))
           }}
         ><Blocks size={14} /></IconBtn>}
-        <IconBtn title="Duplikat" onClick={() => useDocStore.getState().duplicateNode(id)}><Copy size={14} /></IconBtn>
-        <IconBtn title="Bawa ke depan" onClick={() => useDocStore.getState().bringToFront(id)}><ArrowUpToLine size={14} /></IconBtn>
-        <IconBtn title="Hapus" danger onClick={() => useDocStore.getState().deleteSelected()}><Trash2 size={14} /></IconBtn>
+        <IconBtn title="Duplicate" onClick={() => useDocStore.getState().duplicateNode(id)}><Copy size={14} /></IconBtn>
+        <IconBtn title="Bring to front" onClick={() => useDocStore.getState().bringToFront(id)}><ArrowUpToLine size={14} /></IconBtn>
+        <IconBtn title="Delete" danger onClick={() => useDocStore.getState().deleteSelected()}><Trash2 size={14} /></IconBtn>
       </div>
     </NodeToolbar>
   )

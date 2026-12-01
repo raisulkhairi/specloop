@@ -1,8 +1,8 @@
 /**
- * Elemen "Struktur Folder": pohon folder/file yang ditulis sebagai teks berindentasi.
- * Menerima indentasi spasi/tab, keluaran perintah `tree` (├── └── │), gaya ASCII (|-- `--),
- * dan daftar markdown (- item). Nama berakhiran `/` atau yang punya anak = folder.
- * Komentar setelah `#` atau `//` ditampilkan redup di sampingnya.
+ * "Folder structure" element: a folder/file tree written as indented text.
+ * Accepts space/tab indentation, `tree` command output (├── └── │), ASCII style (|-- `--),
+ * and markdown lists (- item). Names ending in `/` or that have children = folder.
+ * Comments after `#` or `//` are shown dimmed next to the name.
  */
 
 export type TreeRow = {
@@ -10,9 +10,9 @@ export type TreeRow = {
   depth: number
   folder: boolean
   comment?: string
-  /** anak terakhir dari induknya → konektor └ */
+  /** last child of its parent → └ connector */
   last: boolean
-  /** guides[j] = garis vertikal di kolom j (j < depth - 1) masih berlanjut */
+  /** guides[j] = the vertical line in column j (j < depth - 1) continues */
   guides: boolean[]
 }
 
@@ -31,7 +31,7 @@ export const DEFAULT_TREE_SOURCE = [
   '  README.md',
 ].join('\n')
 
-// awalan gambar pohon: spasi/tab, garis vertikal, dan cabang (├── └── |-- `-- +--)
+// tree drawing prefix: spaces/tabs, vertical lines, and branches (├── └── |-- `-- +--)
 const PREFIX = /^(?:[ \t│┃]|[├└┣┗╰|`+][─━-]*\s?)*/
 const BULLET = /^[-*+]\s+/
 const COMMENT = /\s+(?:#|\/\/)\s?(.*)$/
@@ -55,20 +55,20 @@ export function parseTree(source: string): TreeRow[] {
     let name = rest.trim()
     const slash = name.length > 1 && name.endsWith('/')
     if (slash) name = name.slice(0, -1)
-    // kedalaman relatif: indentasi berapa pun (2, 4, tab) dihitung dari tumpukan leluhur
+    // relative depth: any indentation (2, 4, tab) is computed from the ancestor stack
     while (stack.length && stack[stack.length - 1] >= w) stack.pop()
     raw.push({ name, depth: stack.length, folder: slash, comment })
     stack.push(w)
   }
 
   const rows: TreeRow[] = raw.map((r, i) => ({ ...r, folder: r.folder || (raw[i + 1]?.depth ?? -1) > r.depth, last: true, guides: [] }))
-  // anak terakhir: tidak ada saudara sebelum keluar dari induk
+  // last child: no sibling before leaving the parent
   for (let i = 0; i < rows.length; i++) {
     for (let k = i + 1; k < rows.length && rows[k].depth >= rows[i].depth; k++) {
       if (rows[k].depth === rows[i].depth) { rows[i].last = false; break }
     }
   }
-  // garis vertikal leluhur: kolom j lanjut bila leluhur di kedalaman j+1 bukan anak terakhir
+  // ancestor vertical lines: column j continues if the ancestor at depth j+1 is not a last child
   const chain: TreeRow[] = []
   for (const r of rows) {
     chain.length = r.depth
@@ -78,13 +78,13 @@ export function parseTree(source: string): TreeRow[] {
   return rows
 }
 
-/** Ukuran node: tinggi mengikuti jumlah baris (juga baris teks saat diedit), lebar bisa diubah. */
+/** Node size: height follows the row count (also text lines while editing), width is resizable. */
 export function treeSize(source: string, w: number = TREE.WIDTH) {
   const lines = Math.max(parseTree(source).length, source.trimEnd().split('\n').length, 1)
   return { width: Math.max(TREE.MIN_WIDTH, w), height: TREE.HEAD + TREE.PAD_Y * 2 + lines * TREE.ROW }
 }
 
-/** Teks gaya perintah `tree` (untuk disalin ke README, dsb.). */
+/** Text in `tree` command style (for copying into a README, etc.). */
 export function asciiTree(rows: TreeRow[]): string {
   return rows.map((r) => {
     const lead = r.guides.map((g) => (g ? '│   ' : '    ')).join('') + (r.depth > 0 ? (r.last ? '└── ' : '├── ') : '')
@@ -92,7 +92,7 @@ export function asciiTree(rows: TreeRow[]): string {
   }).join('\n')
 }
 
-/** Teks tempelan yang tampak seperti keluaran `tree`. */
+/** Pasted text that looks like `tree` output. */
 export const looksLikeTree = (text: string) => (text.match(/^[\s│|]*[├└|`+][─-]{2}/gm)?.length ?? 0) >= 2
 
 export type FileKind = 'folder' | 'code' | 'style' | 'data' | 'doc' | 'image' | 'config' | 'file'

@@ -1,0 +1,172 @@
+{
+  "specsight": 1,
+  "name": "Orders API",
+  "nodes": [
+    {
+      "id": "api_create_order",
+      "type": "api",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "data": {
+        "title": "Create order",
+        "url": "/api/v1/orders",
+        "description": "Create an order from the current cart and reserve stock for 15 minutes.",
+        "headers": "Authorization: Bearer <token>\nContent-Type: application/json\nIdempotency-Key: <uuid>  # prevents duplicate orders on retry",
+        "body": "{\n  \"addressId\": \"adr_81\",\n  \"courier\": \"jne-reg\",\n  \"items\": [\n    {\n      \"productId\": \"prd_12\",\n      \"qty\": 2\n    },\n    {\n      \"productId\": \"prd_40\",\n      \"qty\": 1\n    }\n  ]\n}",
+        "responses": [
+          {
+            "id": "api_create_order_r1",
+            "status": 201,
+            "description": "Created",
+            "body": "{\n  \"id\": \"ord_9f2\",\n  \"status\": \"pending_payment\",\n  \"total\": \"349000.00\",\n  \"expiresAt\": \"2026-11-30T10:15:00Z\"\n}"
+          },
+          {
+            "id": "api_create_order_r2",
+            "status": 400,
+            "description": "Invalid body",
+            "body": "{\n  \"error\": \"VALIDATION_ERROR\",\n  \"fields\": {\n    \"items[0].qty\": \"must be >= 1\"\n  }\n}"
+          },
+          {
+            "id": "api_create_order_r3",
+            "status": 401,
+            "description": "Unauthorized",
+            "body": "{\n  \"error\": \"UNAUTHORIZED\"\n}"
+          },
+          {
+            "id": "api_create_order_r4",
+            "status": 409,
+            "description": "Out of stock",
+            "body": "{\n  \"error\": \"OUT_OF_STOCK\",\n  \"productIds\": [\n    \"prd_40\"\n  ]\n}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "api_get_order",
+      "type": "api",
+      "position": {
+        "x": 560,
+        "y": 60
+      },
+      "data": {
+        "title": "Get order",
+        "method": "GET",
+        "url": "/api/v1/orders/{id}",
+        "description": "Order detail with items and payment status.",
+        "headers": "Authorization: Bearer <token>",
+        "query": "include: items,payment  # optional, comma separated",
+        "body": "",
+        "responses": [
+          {
+            "id": "api_get_order_r1",
+            "status": 200,
+            "description": "OK",
+            "body": "{\n  \"id\": \"ord_9f2\",\n  \"status\": \"paid\",\n  \"items\": [\n    {\n      \"productId\": \"prd_12\",\n      \"qty\": 2,\n      \"price\": \"99000.00\"\n    }\n  ],\n  \"payment\": {\n    \"method\": \"va_bca\",\n    \"paidAt\": \"2026-11-30T10:03:12Z\"\n  }\n}"
+          },
+          {
+            "id": "api_get_order_r2",
+            "status": 404,
+            "description": "Not Found",
+            "body": "{\n  \"error\": \"NOT_FOUND\"\n}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "api_payment_webhook",
+      "type": "api",
+      "position": {
+        "x": 1660,
+        "y": 60
+      },
+      "data": {
+        "title": "Payment webhook",
+        "url": "/api/v1/payments/webhook",
+        "description": "Called by the payment gateway when a payment settles or expires.",
+        "headers": "X-Signature: <hmac-sha256>  # verified with the gateway secret",
+        "body": "{\n  \"orderId\": \"ord_9f2\",\n  \"status\": \"settlement\",\n  \"amount\": \"349000.00\",\n  \"transactionId\": \"trx_77a\"\n}",
+        "responses": [
+          {
+            "id": "api_payment_webhook_r1",
+            "status": 204,
+            "description": "No Content",
+            "body": ""
+          },
+          {
+            "id": "api_payment_webhook_r2",
+            "status": 401,
+            "description": "Bad signature",
+            "body": "{\n  \"error\": \"INVALID_SIGNATURE\"\n}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "api_cancel_order",
+      "type": "api",
+      "position": {
+        "x": 1060,
+        "y": 60
+      },
+      "data": {
+        "title": "Cancel order",
+        "method": "DELETE",
+        "url": "/api/v1/orders/{id}",
+        "description": "Cancel an unpaid order and release reserved stock.",
+        "headers": "Authorization: Bearer <token>",
+        "body": "",
+        "responses": [
+          {
+            "id": "api_cancel_order_r1",
+            "status": 204,
+            "description": "No Content",
+            "body": ""
+          },
+          {
+            "id": "api_cancel_order_r2",
+            "status": 409,
+            "description": "Already paid",
+            "body": "{\n  \"error\": \"ORDER_ALREADY_PAID\"\n}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "frame_orders",
+      "type": "frame",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "width": 1540,
+      "height": 1177,
+      "data": {
+        "title": "Orders API",
+        "members": [
+          "api_create_order",
+          "api_get_order",
+          "api_cancel_order"
+        ]
+      }
+    },
+    {
+      "id": "frame_payments",
+      "type": "frame",
+      "position": {
+        "x": 1620,
+        "y": 0
+      },
+      "width": 520,
+      "height": 577,
+      "data": {
+        "title": "Payments API",
+        "members": [
+          "api_payment_webhook"
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

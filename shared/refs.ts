@@ -1,7 +1,7 @@
 /**
- * Referensi antar file di `.specsight/`: embed (`doc: <path>` di blok ```embed) dan link `#/f/<path>`.
- * Path = path relatif terhadap `.specsight/` dengan pemisah `/`; di link setiap segmen di-encode.
- * Murni, dipakai browser (URL) dan server (rewrite saat rename/pindah).
+ * Cross-file references in `.specsight/`: embeds (`doc: <path>` in ```embed blocks) and `#/f/<path>` links.
+ * Path = path relative to `.specsight/` with `/` separators; in links each segment is encoded.
+ * Pure, used by the browser (URLs) and the server (rewrites on rename/move).
  */
 
 const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
@@ -14,17 +14,17 @@ export function hashToFilePath(hash: string): string | null {
   return m ? decodePath(m[1]) : null
 }
 
-/** Pemisah akhir path di dalam link: spasi, query, tanda kutip, kurung, dsb. */
+/** What ends a path inside a link: whitespace, query, quotes, brackets, etc. */
 export const LINK_PATH = String.raw`[^\s?#)"'\]<>\\]+`
 
-/** `path` sama dengan `from`, atau berada di bawah folder `from` → path barunya; selain itu null. */
+/** `path` equals `from`, or is under the `from` folder → its new path; otherwise null. */
 function moved(path: string, from: string, to: string): string | null {
   if (path === from) return to
   if (path.startsWith(from + '/')) return to + path.slice(from.length)
   return null
 }
 
-/** Ganti semua referensi ke `from` (file, atau folder beserta isinya) dengan `to`. */
+/** Replace all references to `from` (a file, or a folder with its contents) with `to`. */
 export function rewriteRefs(text: string, from: string, to: string): string {
   return text
     .replace(/^([ \t]*doc[ \t]*[:=][ \t]*)(.+?)([ \t]*)$/gm, (all, head: string, path: string, tail: string) => {

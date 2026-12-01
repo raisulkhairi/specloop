@@ -1,14 +1,14 @@
 /**
- * Format Doc `*.md`: Markdown GFM + potongan HTML kecil untuk format yang tidak ada di Markdown.
+ * Doc format `*.md`: GFM Markdown + small HTML snippets for formatting Markdown doesn't have.
  *
- *   warna      <span style="color:#ef4444">…</span>        (digabung dengan ukuran: color dulu, lalu font-size)
- *   ukuran     <span style="font-size:18px">…</span>
- *   sorotan    <mark style="background:#fde68a">…</mark>   (tanpa warna: <mark>…</mark>)
- *   garis      <u>…</u>
- *   perataan   <p align="center">…</p>, <h2 align="right">…</h2>  (isinya inline Markdown)
+ *   color      <span style="color:#ef4444">…</span>        (combined with size: color first, then font-size)
+ *   size       <span style="font-size:18px">…</span>
+ *   highlight  <mark style="background:#fde68a">…</mark>   (no color: <mark>…</mark>)
+ *   underline  <u>…</u>
+ *   alignment  <p align="center">…</p>, <h2 align="right">…</h2>  (content is inline Markdown)
  *
- * `markdownToHtml` → HTML yang dibaca editor Tiptap; `htmlToMarkdown` ← `editor.getHTML()`.
- * `detectUnsupported` menandai isi yang tidak bisa direpresentasikan editor (akan hilang bila disimpan).
+ * `markdownToHtml` → HTML read by the Tiptap editor; `htmlToMarkdown` ← `editor.getHTML()`.
+ * `detectUnsupported` flags content the editor can't represent (it would be lost on save).
  */
 import { Marked, marked as markedDefault, type Token, type Tokens } from 'marked'
 import TurndownService from 'turndown'
@@ -17,7 +17,7 @@ import { relativizeElementLinks } from './elementLink'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** HTML untuk satu embed kanvas; dibaca oleh node `canvasEmbed` di editor. */
+/** HTML for one canvas embed; read by the `canvasEmbed` node in the editor. */
 export function embedHtml(ref: EmbedRef): string {
   return `<div data-canvas-embed="" data-doc="${esc(ref.doc)}"${ref.node ? ` data-node="${esc(ref.node)}"` : ''}></div>`
 }
@@ -34,9 +34,9 @@ marked.use({
         const ref = parseEmbed(token.text)
         if (ref) return embedHtml(ref)
       }
-      return false // pakai renderer bawaan
+      return false // use the default renderer
     },
-    // checkbox ditulis lewat atribut data-checked pada taskItem
+    // checkbox is written via the data-checked attribute on taskItem
     checkbox() { return '' },
     list(token: Tokens.List) {
       if (!token.items.some((i) => i.task)) return false
@@ -53,13 +53,13 @@ marked.use({
 
 export function markdownToHtml(md: string): string {
   if (!md.trim()) return ''
-  // editor membaca warna sorotan dari data-color
+  // the editor reads the highlight color from data-color
   return marked.parse(md, { async: false }).replace(/<mark style="background:\s*(#[0-9a-f]{3,8})">/gi, '<mark data-color="$1" style="background-color:$1">')
 }
 
 // ---------------------------------------------------------------- HTML → markdown
 
-/** `rgb(239, 68, 68)` / `#EF4444` → `#ef4444`; selain itu apa adanya. */
+/** `rgb(239, 68, 68)` / `#EF4444` → `#ef4444`; anything else as is. */
 function hexColor(v: string): string {
   const rgb = v.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i)
   if (rgb) return '#' + rgb.slice(1, 4).map((n) => Number(n).toString(16).padStart(2, '0')).join('')
@@ -76,7 +76,7 @@ function styleOf(el: HTMLElement): Record<string, string> {
 }
 
 const indent = (text: string, n: number) => text.replace(/\n(?=.)/g, '\n' + ' '.repeat(n))
-/** isi item daftar dibuat rapat: paragraf di dalam item tidak dipisah baris kosong */
+/** list item content is kept tight: paragraphs inside an item aren't separated by blank lines */
 const tight = (content: string) => content.replace(/^\n+/, '').replace(/\n+$/, '').replace(/\n{2,}/g, '\n')
 
 function embedMarkdown(el: HTMLElement): string {
@@ -88,7 +88,7 @@ function embedMarkdown(el: HTMLElement): string {
 
 const td = new TurndownService({
   headingStyle: 'atx', bulletListMarker: '-', codeBlockStyle: 'fenced', emDelimiter: '*', strongDelimiter: '**', hr: '---',
-  // div embed kanvas tidak berisi apa-apa → turndown menganggapnya kosong dan tidak memanggil rule biasa
+  // the canvas embed div has no content → turndown treats it as blank and doesn't call the normal rules
   blankReplacement: (_c, n) => {
     const el = n as HTMLElement
     if (el.nodeName === 'DIV' && el.hasAttribute('data-canvas-embed')) return embedMarkdown(el)
@@ -109,7 +109,7 @@ td.addRule('listItem', {
   },
 })
 
-// didaftarkan setelah listItem: rule yang ditambahkan belakangan diperiksa lebih dulu
+// registered after listItem: rules added later are checked first
 td.addRule('taskItem', {
   filter: (n) => n.nodeName === 'LI' && (n as HTMLElement).getAttribute('data-type') === 'taskItem',
   replacement: (content, n) => {
@@ -173,14 +173,14 @@ td.addRule('link', {
   replacement: (c, n) => `[${c}](${relativizeElementLinks((n as HTMLElement).getAttribute('href')!)})`,
 })
 
-// subscript/superscript tidak ada di Markdown: biarkan sebagai HTML
+// subscript/superscript don't exist in Markdown: keep them as HTML
 td.keep(['sub', 'sup'])
 
 export function htmlToMarkdown(html: string): string {
   return td.turndown(html).trim()
 }
 
-// ---------------------------------------------------------------- konten tak didukung
+// ---------------------------------------------------------------- unsupported content
 
 export type Unsupported = { kind: string; line: number; snippet: string }
 
@@ -195,7 +195,7 @@ const ALLOWED_TAG = [
 function isAllowedHtml(t: Tokens.HTML | Tokens.Tag): boolean {
   const text = t.text.trim()
   if ('block' in t && t.block) return ALIGN_BLOCK.test(text)
-  // tag penutup tidak dilaporkan sendiri: tag pembukanya sudah dilaporkan
+  // closing tags aren't reported separately: their opening tag is already reported
   return text.startsWith('</') || ALLOWED_TAG.some((re) => re.test(text))
 }
 
@@ -211,9 +211,9 @@ export function detectUnsupported(md: string): Unsupported[] {
   const walk = (tokens: Token[]) => {
     for (const t of tokens) {
       if (t.type === 'code' || t.type === 'codespan') { const at = md.indexOf(t.raw, cursor); if (at >= 0) cursor = at + t.raw.length; continue }
-      if (t.type === 'image') report('gambar', t.raw)
+      if (t.type === 'image') report('image', t.raw)
       else if (t.type === 'html' && !isAllowedHtml(t as Tokens.HTML)) report('html', t.raw)
-      else if (t.type === 'def') report('referensi link', t.raw)
+      else if (t.type === 'def') report('link reference', t.raw)
       else if (t.type === 'text' && /\[\^[^\]\s]+\]/.test(t.raw)) report('footnote', t.raw.match(/\[\^[^\]\s]+\]/)![0])
       if ('tokens' in t && t.tokens) walk(t.tokens)
       else if ('items' in t && Array.isArray(t.items)) walk(t.items as Token[])
@@ -232,9 +232,9 @@ export function detectUnsupported(md: string): Unsupported[] {
 }
 
 /**
- * Teks yang perlu ditulis ke file Doc, atau null bila tidak ada edit nyata.
- * `baseline` = Markdown hasil konversi isi editor tepat setelah file dimuat: transaksi editor yang tidak
- * mengubah isi (mis. klik yang merapikan tabel) tidak boleh menulis ulang file tulisan Claude.
+ * Text to write to the Doc file, or null when there is no real edit.
+ * `baseline` = Markdown converted from the editor content right after the file loaded: editor transactions that don't
+ * change content (e.g. a click that normalizes a table) must not rewrite a file Claude wrote.
  */
 export function docWriteText(current: string, baseline: string): string | null {
   if (current === baseline) return null

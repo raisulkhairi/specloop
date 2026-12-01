@@ -1,7 +1,7 @@
 import type { Extension } from '@uiw/react-codemirror'
 import type { Lang } from '../types'
 
-/** Paket bahasa CodeMirror dimuat saat dibutuhkan saja (chunk terpisah per bahasa). Dipakai editor & export. */
+/** CodeMirror language packages are loaded only when needed (a separate chunk per language). Used by the editor & export. */
 const LOADERS: Record<Lang, () => Promise<Extension>> = {
   javascript: () => import('@codemirror/lang-javascript').then((m) => m.javascript({ jsx: true })),
   typescript: () => import('@codemirror/lang-javascript').then((m) => m.javascript({ typescript: true, jsx: true })),

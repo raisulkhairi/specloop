@@ -10,39 +10,39 @@ afterEach(async () => { await rm(join(dir, '..'), { recursive: true, force: true
 
 const canvas = (comments: { id: string; target?: string; text: string; resolved?: boolean }[]) => JSON.stringify({
   nodes: [
-    { id: 'valid', type: 'shape', data: { shape: 'process', label: 'Validasi email' } },
+    { id: 'valid', type: 'shape', data: { shape: 'process', label: 'Validate email' } },
     ...comments.map((c) => ({ id: c.id, type: 'comment', data: { target: c.target, resolved: !!c.resolved, thread: [{ id: 'm1', text: c.text, at: 0 }] } })),
   ],
   edges: [],
 }, null, 2)
 
 describe('collectFeedback', () => {
-  it('mengumpulkan komentar terbuka per file kanvas', async () => {
-    await writeFile(join(dir, 'flows/login.canvas.json'), canvas([{ id: 'c1', target: 'valid', text: 'Tambah cek domain' }, { id: 'c2', text: 'beres', resolved: true }]))
+  it('collects open comments per canvas file', async () => {
+    await writeFile(join(dir, 'flows/login.canvas.json'), canvas([{ id: 'c1', target: 'valid', text: 'Add domain check' }, { id: 'c2', text: 'done', resolved: true }]))
     const r = await collectFeedback(dir)
-    expect(r.comments).toEqual([{ path: 'flows/login.canvas.json', items: [expect.objectContaining({ id: 'c1', targetLabel: 'Validasi email' })] }])
-    expect(formatFeedback(r)).toContain('"Validasi email"')
-    expect(formatFeedback(r)).toContain('Tambah cek domain')
+    expect(r.comments).toEqual([{ path: 'flows/login.canvas.json', items: [expect.objectContaining({ id: 'c1', targetLabel: 'Validate email' })] }])
+    expect(formatFeedback(r)).toContain('"Validate email"')
+    expect(formatFeedback(r)).toContain('Add domain check')
   })
-  it('perubahan sejak markSeen: diubah, baru, dihapus — dengan diff', async () => {
-    await writeFile(join(dir, 'prd.md'), '# PRD\n\nsatu\n')
-    await writeFile(join(dir, 'lama.md'), 'x\n')
+  it('changes since markSeen: changed, added, removed — with diff', async () => {
+    await writeFile(join(dir, 'prd.md'), '# PRD\n\none\n')
+    await writeFile(join(dir, 'old.md'), 'x\n')
     expect((await collectFeedback(dir)).firstRun).toBe(true)
     await markSeen(dir)
     expect((await collectFeedback(dir)).changes).toEqual([])
-    await writeFile(join(dir, 'prd.md'), '# PRD\n\ndua\n')
-    await writeFile(join(dir, 'baru.md'), 'hai\n')
-    await rm(join(dir, 'lama.md'))
+    await writeFile(join(dir, 'prd.md'), '# PRD\n\ntwo\n')
+    await writeFile(join(dir, 'new.md'), 'hi\n')
+    await rm(join(dir, 'old.md'))
     const r = await collectFeedback(dir)
     expect(r.firstRun).toBe(false)
     expect(r.changes).toEqual([
-      { path: 'baru.md', status: 'added', diff: expect.stringContaining('+ hai') },
-      { path: 'prd.md', status: 'changed', diff: expect.stringContaining('- satu\n+ dua') },
-      { path: 'lama.md', status: 'removed', diff: '' },
+      { path: 'new.md', status: 'added', diff: expect.stringContaining('+ hi') },
+      { path: 'prd.md', status: 'changed', diff: expect.stringContaining('- one\n+ two') },
+      { path: 'old.md', status: 'removed', diff: '' },
     ])
   })
-  it('tidak ada apa-apa → pesan singkat', async () => {
+  it('nothing to report → short message', async () => {
     await markSeen(dir)
-    expect(formatFeedback(await collectFeedback(dir))).toContain('Tidak ada komentar terbuka')
+    expect(formatFeedback(await collectFeedback(dir))).toContain('No open comments')
   })
 })

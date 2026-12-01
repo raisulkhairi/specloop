@@ -12,18 +12,18 @@ import { usePresentedMessage } from '../store/usePresentation'
 const LINE = '#9aa3b8'
 const FILL = '#171b26'
 
-/** Sequence diagram UML: participant + lifeline, pesan berurutan, activation bar, fragment (loop/alt/opt/par). */
+/** UML sequence diagram: participants + lifelines, ordered messages, activation bars, fragments (loop/alt/opt/par). */
 function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
   const L = useMemo(() => layoutSequence(data), [data])
   const nums = useMemo(() => messageNumbers(data), [data])
-  // presentasi: pesan sesudah langkah aktif disamarkan, langkah aktif disorot
+  // presentation: messages after the active step are faded, the active step is highlighted
   const presMsg = usePresentedMessage(id)
   const fade = (i: number) => (presMsg !== null && i > presMsg ? 0.15 : 1)
   const boxes = data.boxes ?? []
   const [picked, setActive] = useState<SeqActive>(null)
-  // pilihan pesan/participant hanya berlaku selama node terpilih; indeks di luar jangkauan diabaikan
+  // the message/participant selection only applies while the node is selected; out-of-range indices are ignored
   const active = selected && picked && (picked.t === 'part' ? data.participants.some((p) => p.id === picked.id) : picked.i < data.messages.length) ? picked : null
-  // EditableText sudah mengambil snapshot sebelum commit → jangan snapshot lagi
+  // EditableText already took a snapshot before commit → do not snapshot again
   const edit = (next: SequenceData) => useDocStore.getState().updateSequence(id, next, false)
   const { HEAD_H, ACT_W, PAD } = SEQ
   const solid = `sq-${id}-solid`, open = `sq-${id}-open`
@@ -46,7 +46,7 @@ function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
             </marker>
           </defs>
 
-          {/* box pengelompok participant */}
+          {/* participant grouping box */}
           {boxes.map((b, k) => {
             const r = L.boxes[k]
             const c = b.color && b.color !== 'transparent' ? b.color : '#8b93a7'
@@ -83,7 +83,7 @@ function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
             <rect key={k} x={L.cols[a.col].x - ACT_W / 2 + (a.depth * ACT_W) / 2} y={a.y1} width={ACT_W} height={Math.max(6, a.y2 - a.y1)} rx={2} fill="#262c3d" stroke={data.color} strokeWidth={1.3} />
           ))}
 
-          {/* pesan */}
+          {/* messages */}
           {data.messages.map((m, i) => {
             const r = L.rows[i]
             const on = (active?.t === 'msg' && active.i === i) || presMsg === i
@@ -116,7 +116,7 @@ function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
             )
           })}
 
-          {/* header participant atas & bawah */}
+          {/* top & bottom participant headers */}
           {L.heads.map(({ col, y }) => {
             const p = data.participants[col], c = L.cols[col]
             return <Head key={p.id} p={p} x={c.x - c.w / 2} y={y} w={c.w} color={data.color} on={active?.t === 'part' && active.id === p.id} />
@@ -127,10 +127,10 @@ function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
           })}
         </svg>
 
-        {/* label HTML (bisa diedit dengan double-click) */}
+        {/* HTML labels (editable with double-click) */}
         {data.title ? (
           <div className="absolute" style={{ left: PAD, top: PAD - 4, right: PAD }}>
-            <EditableText value={data.title} placeholder="Judul diagram" onCommit={(v) => edit({ ...data, title: v.trim() })} className="text-left text-[15px] font-semibold text-ink" />
+            <EditableText value={data.title} placeholder="Diagram title" onCommit={(v) => edit({ ...data, title: v.trim() })} className="text-left text-[15px] font-semibold text-ink" />
           </div>
         ) : null}
 
@@ -160,7 +160,7 @@ function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
 
         {boxes.map((b, k) => (
           <div key={b.id} className="absolute font-mono text-[11px] font-semibold text-ink/70" style={{ left: L.boxes[k].x1 + 8, top: L.boxes[k].y1 + 4, width: L.boxes[k].x2 - L.boxes[k].x1 - 16 }}>
-            <EditableText value={b.label} placeholder="grup" onCommit={(v) => edit({ ...data, boxes: boxes.map((x) => (x.id === b.id ? { ...x, label: v.trim() } : x)) })} className="truncate text-left" />
+            <EditableText value={b.label} placeholder="group" onCommit={(v) => edit({ ...data, boxes: boxes.map((x) => (x.id === b.id ? { ...x, label: v.trim() } : x)) })} className="truncate text-left" />
           </div>
         ))}
 
@@ -175,7 +175,7 @@ function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
                 style={{ opacity: fade(i), left: r.note.x1, top: r.note.y1, width: r.note.x2 - r.note.x1, height: r.note.y2 - r.note.y1 }}
                 onClick={() => setActive({ t: 'msg', i })}
               >
-                <EditableText value={m.label} placeholder="catatan" onCommit={setLabel} className="w-full text-center" />
+                <EditableText value={m.label} placeholder="note" onCommit={setLabel} className="w-full text-center" />
               </div>
             )
           }
@@ -194,7 +194,7 @@ function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
                 )}
                 <EditableText
                   value={m.label}
-                  placeholder="pesan"
+                  placeholder="message"
                   onCommit={setLabel}
                   className="min-w-6 whitespace-nowrap"
                 />
@@ -208,7 +208,7 @@ function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
           const tabW = f.kind.length * 7.5 + 18
           const label = (v: string, onCommit: (v: string) => void, x: number, y: number, key: string) => (
             <div key={key} className="absolute font-mono text-[11px] text-ink/75" style={{ left: x, top: y }}>
-              <EditableText value={v ? `[${v}]` : ''} placeholder="[kondisi]" onCommit={(t) => onCommit(t.trim().replace(/^\[|\]$/g, '').trim())} className="whitespace-nowrap text-left" />
+              <EditableText value={v ? `[${v}]` : ''} placeholder="[condition]" onCommit={(t) => onCommit(t.trim().replace(/^\[|\]$/g, '').trim())} className="whitespace-nowrap text-left" />
             </div>
           )
           const setF = (patch: Partial<typeof f>) => edit({ ...data, fragments: data.fragments.map((x) => (x.id === f.id ? { ...x, ...patch } : x)) })
@@ -225,7 +225,7 @@ function SequenceNodeImpl({ id, data, selected }: NodeProps<SequenceNodeT>) {
 }
 export const SequenceNode = memo(SequenceNodeImpl)
 
-/** Bentuk header participant di koordinat diagram. */
+/** Participant header shape in diagram coordinates. */
 function Head({ p, x, y, w, color, on }: { p: Participant; x: number; y: number; w: number; color: string; on: boolean }) {
   const h = SEQ.HEAD_H
   const stroke = on ? '#a78bfa' : color

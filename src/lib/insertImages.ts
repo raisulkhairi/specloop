@@ -6,7 +6,7 @@ import type { AppNode } from '../types'
 
 export const imageFiles = (list: FileList | File[] | null | undefined) => Array.from(list ?? []).filter((f) => f.type.startsWith('image/'))
 
-/** Buat node dari gambar yang sudah tersimpan; pusatnya di `center`, bertingkat jika lebih dari satu. */
+/** Create nodes from saved images; centered at `center`, cascaded if there is more than one. */
 export function placeImageNodes(metas: ImageMeta[], center: { x: number; y: number }, select = true): AppNode[] {
   const nodes = metas.map((m, i) => {
     const n = makeNode({ kind: 'image', imageId: m.id, name: m.name, width: m.width, height: m.height }, { x: 0, y: 0 })
@@ -20,7 +20,7 @@ export function placeImageNodes(metas: ImageMeta[], center: { x: number; y: numb
   return nodes
 }
 
-/** Simpan file gambar ke assets/ lalu tambahkan ke kanvas (satu langkah undo). */
+/** Save image files to assets/ then add them to the canvas (one undo step). */
 export async function addImagesToCanvas(files: (File | Blob)[], center: { x: number; y: number }): Promise<AppNode[]> {
   const metas: ImageMeta[] = []
   for (const f of files) {
@@ -31,16 +31,16 @@ export async function addImagesToCanvas(files: (File | Blob)[], center: { x: num
     }
   }
   const nodes = placeImageNodes(metas, center)
-  if (nodes.length) toast(nodes.length > 1 ? `${nodes.length} gambar ditambahkan ke kanvas` : 'Gambar ditempel ke kanvas', 'success')
+  if (nodes.length) toast(nodes.length > 1 ? `${nodes.length} images added to the canvas` : 'Image pasted onto the canvas', 'success')
   return nodes
 }
 
-/** Ambil gambar dari URL (mis. hasil copy "image address"). Gagal jika server tidak mengizinkan CORS. */
+/** Fetch an image from a URL (e.g. from "copy image address"). Fails if the server does not allow CORS. */
 export async function fetchImageUrl(url: string): Promise<File> {
   const res = await fetch(url, { mode: 'cors' })
-  if (!res.ok) throw new Error(`Gagal mengambil gambar (${res.status})`)
+  if (!res.ok) throw new Error(`Failed to fetch image (${res.status})`)
   const blob = await res.blob()
-  if (!blob.type.startsWith('image/')) throw new Error('URL tersebut bukan gambar')
+  if (!blob.type.startsWith('image/')) throw new Error('That URL is not an image')
   const name = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'image')
   return new File([blob], name, { type: blob.type })
 }

@@ -1,4 +1,4 @@
-/** Ikon kecil sequence diagram untuk tile sidebar. */
+/** Small sequence diagram icon for the sidebar tile. */
 export function SequencePreview({ cols }: { cols: number }) {
   const w = 58, gap = w / cols
   const xs = Array.from({ length: cols }, (_, i) => gap * (i + 0.5))

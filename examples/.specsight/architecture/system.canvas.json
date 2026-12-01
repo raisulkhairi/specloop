@@ -1,0 +1,275 @@
+{
+  "specsight": 1,
+  "name": "System architecture",
+  "nodes": [
+    {
+      "id": "web",
+      "type": "shape",
+      "position": {
+        "x": 968,
+        "y": 48
+      },
+      "data": {
+        "shape": "process",
+        "label": "Web app (React)"
+      }
+    },
+    {
+      "id": "mobile",
+      "type": "shape",
+      "position": {
+        "x": 1218,
+        "y": 48
+      },
+      "data": {
+        "shape": "process",
+        "label": "Mobile app"
+      }
+    },
+    {
+      "id": "gateway",
+      "type": "shape",
+      "position": {
+        "x": 1093,
+        "y": 260
+      },
+      "data": {
+        "shape": "process",
+        "label": "API Gateway"
+      }
+    },
+    {
+      "id": "orders_svc",
+      "type": "shape",
+      "position": {
+        "x": 968,
+        "y": 402
+      },
+      "data": {
+        "shape": "process",
+        "label": "Orders service"
+      }
+    },
+    {
+      "id": "payments_svc",
+      "type": "shape",
+      "position": {
+        "x": 1218,
+        "y": 402
+      },
+      "data": {
+        "shape": "process",
+        "label": "Payments service"
+      }
+    },
+    {
+      "id": "worker",
+      "type": "shape",
+      "position": {
+        "x": 1093,
+        "y": 788
+      },
+      "data": {
+        "shape": "process",
+        "label": "Fulfilment worker"
+      }
+    },
+    {
+      "id": "pg_db",
+      "type": "shape",
+      "position": {
+        "x": 28,
+        "y": 579
+      },
+      "data": {
+        "shape": "database",
+        "label": "PostgreSQL"
+      }
+    },
+    {
+      "id": "redis",
+      "type": "shape",
+      "position": {
+        "x": 228,
+        "y": 579
+      },
+      "data": {
+        "shape": "database",
+        "label": "Redis (stock locks)"
+      }
+    },
+    {
+      "id": "mq",
+      "type": "shape",
+      "position": {
+        "x": 428,
+        "y": 595
+      },
+      "data": {
+        "shape": "process",
+        "label": "Message queue",
+        "color": "#06b6d4"
+      }
+    },
+    {
+      "id": "payment_gw",
+      "type": "shape",
+      "position": {
+        "x": 698,
+        "y": 595
+      },
+      "data": {
+        "shape": "process",
+        "label": "Payment gateway",
+        "color": "#06b6d4"
+      }
+    },
+    {
+      "id": "fr_clients",
+      "type": "frame",
+      "position": {
+        "x": 940,
+        "y": 0
+      },
+      "width": 496,
+      "height": 148,
+      "data": {
+        "title": "Clients",
+        "members": [
+          "web",
+          "mobile"
+        ]
+      }
+    },
+    {
+      "id": "fr_backend",
+      "type": "frame",
+      "position": {
+        "x": 940,
+        "y": 212
+      },
+      "width": 496,
+      "height": 676,
+      "data": {
+        "title": "Backend",
+        "members": [
+          "gateway",
+          "orders_svc",
+          "payments_svc",
+          "worker"
+        ]
+      }
+    },
+    {
+      "id": "fr_data",
+      "type": "frame",
+      "position": {
+        "x": 0,
+        "y": 531
+      },
+      "width": 646,
+      "height": 180,
+      "data": {
+        "title": "Data",
+        "members": [
+          "pg_db",
+          "redis",
+          "mq"
+        ]
+      }
+    },
+    {
+      "id": "repo",
+      "type": "tree",
+      "position": {
+        "x": 1516,
+        "y": 0
+      },
+      "data": {
+        "title": "Repository",
+        "source": "shop/\n  apps/\n    web/  # React + Vite\n    api/\n      src/\n        orders/\n          routes.ts  # POST /orders, GET /orders/:id\n          service.ts\n        payments/\n          webhook.ts  # signature check\n        worker.ts\n  packages/\n    db/  # migrations + schema\n  package.json"
+      }
+    },
+    {
+      "id": "code_sig",
+      "type": "code",
+      "position": {
+        "x": 1516,
+        "y": 430
+      },
+      "data": {
+        "title": "payments/webhook.ts",
+        "code": "export function verifySignature(body: string, signature: string) {\n  const expected = createHmac('sha256', env.PG_SECRET).update(body).digest('hex')\n  return timingSafeEqual(Buffer.from(expected), Buffer.from(signature))\n}\n",
+        "language": "typescript"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "a1",
+      "source": "web",
+      "target": "gateway"
+    },
+    {
+      "id": "a2",
+      "source": "mobile",
+      "target": "gateway"
+    },
+    {
+      "id": "a3",
+      "source": "gateway",
+      "target": "orders_svc"
+    },
+    {
+      "id": "a4",
+      "source": "gateway",
+      "target": "payments_svc"
+    },
+    {
+      "id": "a5",
+      "source": "orders_svc",
+      "target": "pg_db"
+    },
+    {
+      "id": "a6",
+      "source": "orders_svc",
+      "target": "redis"
+    },
+    {
+      "id": "a7",
+      "source": "payments_svc",
+      "target": "payment_gw",
+      "data": {
+        "color": "#06b6d4"
+      }
+    },
+    {
+      "id": "a8",
+      "source": "payment_gw",
+      "target": "payments_svc",
+      "label": "webhook",
+      "data": {
+        "color": "#06b6d4",
+        "dashed": true
+      }
+    },
+    {
+      "id": "a9",
+      "source": "payments_svc",
+      "target": "mq",
+      "data": {
+        "dashed": true,
+        "animated": true
+      }
+    },
+    {
+      "id": "a10",
+      "source": "mq",
+      "target": "worker",
+      "data": {
+        "dashed": true,
+        "animated": true
+      }
+    }
+  ]
+}

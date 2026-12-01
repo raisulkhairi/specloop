@@ -1,0 +1,335 @@
+{
+  "specsight": 1,
+  "name": "Returns & refunds",
+  "nodes": [
+    {
+      "id": "title",
+      "type": "text",
+      "position": {
+        "x": 820,
+        "y": 0
+      },
+      "data": {
+        "text": "Returns & refunds",
+        "fontSize": 28
+      }
+    },
+    {
+      "id": "start",
+      "type": "shape",
+      "position": {
+        "x": 320,
+        "y": 0
+      },
+      "data": {
+        "shape": "terminal",
+        "label": "Return requested"
+      }
+    },
+    {
+      "id": "form",
+      "type": "shape",
+      "position": {
+        "x": 305,
+        "y": 112
+      },
+      "data": {
+        "shape": "manual_input",
+        "label": "Customer fills return form"
+      }
+    },
+    {
+      "id": "note_policy",
+      "type": "shape",
+      "position": {
+        "x": 580,
+        "y": 138
+      },
+      "data": {
+        "shape": "annotation",
+        "label": "Policy: 14 days from delivery, unused items only"
+      }
+    },
+    {
+      "id": "window",
+      "type": "shape",
+      "position": {
+        "x": 315,
+        "y": 248
+      },
+      "data": {
+        "shape": "decision",
+        "label": "Within 14 days?"
+      }
+    },
+    {
+      "id": "label",
+      "type": "shape",
+      "position": {
+        "x": 305,
+        "y": 414
+      },
+      "data": {
+        "shape": "document",
+        "label": "Return shipping label (PDF)"
+      }
+    },
+    {
+      "id": "wait",
+      "type": "shape",
+      "position": {
+        "x": 315,
+        "y": 554
+      },
+      "data": {
+        "shape": "delay",
+        "label": "Wait for package (max 7 days)"
+      }
+    },
+    {
+      "id": "inspect",
+      "type": "shape",
+      "position": {
+        "x": 305,
+        "y": 680
+      },
+      "data": {
+        "shape": "manual_op",
+        "label": "Warehouse inspects item"
+      }
+    },
+    {
+      "id": "sellable",
+      "type": "shape",
+      "position": {
+        "x": 315,
+        "y": 806
+      },
+      "data": {
+        "shape": "decision",
+        "label": "Sellable condition?"
+      }
+    },
+    {
+      "id": "restock",
+      "type": "shape",
+      "position": {
+        "x": 70,
+        "y": 972
+      },
+      "data": {
+        "shape": "database",
+        "label": "Restock inventory",
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "write_off",
+      "type": "shape",
+      "position": {
+        "x": 565,
+        "y": 972
+      },
+      "data": {
+        "shape": "process",
+        "label": "Write off as damaged"
+      }
+    },
+    {
+      "id": "join",
+      "type": "shape",
+      "position": {
+        "x": 335,
+        "y": 1130
+      },
+      "data": {
+        "shape": "merge",
+        "label": "Join"
+      }
+    },
+    {
+      "id": "calc",
+      "type": "shape",
+      "position": {
+        "x": 300,
+        "y": 1282
+      },
+      "data": {
+        "shape": "preparation",
+        "label": "Calculate refund amount"
+      }
+    },
+    {
+      "id": "docs",
+      "type": "shape",
+      "position": {
+        "x": 305,
+        "y": 1408
+      },
+      "data": {
+        "shape": "multidoc",
+        "label": "Credit note + email receipt"
+      }
+    },
+    {
+      "id": "to_gateway",
+      "type": "shape",
+      "position": {
+        "x": 355,
+        "y": 1556
+      },
+      "data": {
+        "shape": "offpage",
+        "label": "Refund"
+      }
+    },
+    {
+      "id": "reject",
+      "type": "shape",
+      "position": {
+        "x": 560,
+        "y": 268
+      },
+      "data": {
+        "shape": "display",
+        "label": "Show: return window closed",
+        "color": "#ef4444"
+      }
+    },
+    {
+      "id": "goto_end",
+      "type": "shape",
+      "position": {
+        "x": 628,
+        "y": 394
+      },
+      "data": {
+        "shape": "connector",
+        "label": "A"
+      }
+    },
+    {
+      "id": "from_a",
+      "type": "shape",
+      "position": {
+        "x": 628,
+        "y": 1692
+      },
+      "data": {
+        "shape": "connector",
+        "label": "A"
+      }
+    },
+    {
+      "id": "end",
+      "type": "shape",
+      "position": {
+        "x": 320,
+        "y": 1696
+      },
+      "data": {
+        "shape": "terminal",
+        "label": "Return closed"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "start",
+      "target": "form"
+    },
+    {
+      "id": "e2",
+      "source": "form",
+      "target": "window"
+    },
+    {
+      "id": "e3",
+      "source": "window",
+      "target": "label",
+      "label": "Yes"
+    },
+    {
+      "id": "e4",
+      "source": "window",
+      "target": "reject",
+      "label": "No"
+    },
+    {
+      "id": "e5",
+      "source": "reject",
+      "target": "goto_end"
+    },
+    {
+      "id": "e6",
+      "source": "label",
+      "target": "wait"
+    },
+    {
+      "id": "e7",
+      "source": "wait",
+      "target": "inspect"
+    },
+    {
+      "id": "e8",
+      "source": "inspect",
+      "target": "sellable"
+    },
+    {
+      "id": "e9",
+      "source": "sellable",
+      "target": "restock",
+      "label": "Yes"
+    },
+    {
+      "id": "e10",
+      "source": "sellable",
+      "target": "write_off",
+      "label": "No"
+    },
+    {
+      "id": "e11",
+      "source": "restock",
+      "target": "join"
+    },
+    {
+      "id": "e12",
+      "source": "write_off",
+      "target": "join"
+    },
+    {
+      "id": "e13",
+      "source": "join",
+      "target": "calc"
+    },
+    {
+      "id": "e14",
+      "source": "calc",
+      "target": "docs"
+    },
+    {
+      "id": "e15",
+      "source": "docs",
+      "target": "to_gateway"
+    },
+    {
+      "id": "e16",
+      "source": "to_gateway",
+      "target": "end"
+    },
+    {
+      "id": "e17",
+      "source": "from_a",
+      "target": "end"
+    },
+    {
+      "id": "e_note",
+      "source": "note_policy",
+      "target": "window",
+      "data": {
+        "dashed": true
+      }
+    }
+  ]
+}

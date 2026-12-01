@@ -2,8 +2,8 @@ import { uid } from './id'
 import { assetUrl, putAsset } from './api'
 
 /**
- * Gambar disimpan sebagai file di `.specsight/assets/<id>`, dengan id = nama file berekstensi
- * (mis. `img_k3j2a1.webp`). Node gambar menyimpan id itu di `data.imageId`.
+ * Images are stored as files in `.specsight/assets/<id>`, with id = the file name including extension
+ * (e.g. `img_k3j2a1.webp`). Image nodes store that id in `data.imageId`.
  */
 export type ImageMeta = { id: string; name: string; width: number; height: number; type: string; size: number }
 
@@ -27,10 +27,10 @@ async function dimensions(b: Blob) {
   return d
 }
 
-/** Simpan gambar ke assets: perkecil jika sangat besar, encode ulang ke WebP jika file berat. */
+/** Save an image to assets: downscale if very large, re-encode to WebP if the file is heavy. */
 export async function saveImage(input: Blob, name = 'image'): Promise<ImageMeta> {
-  if (!input.type.startsWith('image/')) throw new Error(`"${name}" bukan file gambar`)
-  if (input.size > MAX_FILE_BYTES) throw new Error(`"${name}" lebih dari 20 MB`)
+  if (!input.type.startsWith('image/')) throw new Error(`"${name}" is not an image file`)
+  if (input.size > MAX_FILE_BYTES) throw new Error(`"${name}" is larger than 20 MB`)
 
   let blob = input
   let { width, height } = input.type === 'image/svg+xml' ? await svgSize(input) : { width: 0, height: 0 }
@@ -66,7 +66,7 @@ async function svgSize(b: Blob) {
   }
 }
 
-/** Simpan gambar hasil import JSON. Id lama tanpa ekstensi diberi id baru; mengembalikan id yang dipakai. */
+/** Save an image from a JSON import. Old ids without an extension get a new id; returns the id used. */
 export async function putImageWithId(id: string, blob: Blob): Promise<string> {
   const finalId = /\.[a-z0-9]+$/i.test(id) ? id : newImageId(blob.type)
   await putAsset(finalId, blob)
@@ -80,7 +80,7 @@ export async function getImageMeta(id: string): Promise<Pick<ImageMeta, 'width' 
   return { ...(await dimensions(b)), type: b.type }
 }
 
-/** URL gambar untuk <img>; null = tanpa gambar. */
+/** Image URL for <img>; null = no image. */
 export const useImageUrl = (id: string | undefined): string | null => (id ? assetUrl(id) : null)
 
 // ---------- base64 (export JSON) ----------
@@ -92,7 +92,7 @@ const blobToBase64 = (b: Blob) =>
     r.readAsDataURL(b)
   })
 
-/** File asli sebagai base64 (untuk export JSON & embed). */
+/** Original file as base64 (for JSON export & embeds). */
 export async function getImageBase64(id: string): Promise<{ media_type: string; data: string } | null> {
   const res = await fetch(assetUrl(id)).catch(() => null)
   if (!res?.ok) return null

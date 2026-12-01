@@ -6,8 +6,8 @@ import { useFiles } from './useFiles'
 const NONE: never[] = []
 
 /**
- * Node & edge terkini sebuah file kanvas (untuk embed di Doc): state editor bila file itu sedang dibuka,
- * selain itu isi file dari server (di-cache, dimuat ulang saat file berubah).
+ * Latest nodes & edges of a canvas file (for embeds in a Doc): the editor state if that file is open,
+ * otherwise the file content from the server (cached, reloaded when the file changes).
  */
 export function useCanvasSource(path: string | null): { nodes: AppNode[]; edges: AppEdge[]; exists: boolean; loading: boolean; error: string | null } {
   const live = useDocStore((s) => (path && s.currentId === path && s.status === 'ready' ? s : null))

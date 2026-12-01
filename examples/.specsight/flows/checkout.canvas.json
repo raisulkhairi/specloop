@@ -1,0 +1,274 @@
+{
+  "specsight": 1,
+  "name": "Checkout flow",
+  "nodes": [
+    {
+      "id": "title",
+      "type": "text",
+      "position": {
+        "x": 655,
+        "y": 0
+      },
+      "data": {
+        "text": "Checkout flow",
+        "fontSize": 28
+      }
+    },
+    {
+      "id": "start",
+      "type": "shape",
+      "position": {
+        "x": 268,
+        "y": 0
+      },
+      "data": {
+        "shape": "terminal",
+        "label": "Cart"
+      }
+    },
+    {
+      "id": "signed_in",
+      "type": "shape",
+      "position": {
+        "x": 263,
+        "y": 126
+      },
+      "data": {
+        "shape": "decision",
+        "label": "Signed in?"
+      }
+    },
+    {
+      "id": "login",
+      "type": "shape",
+      "position": {
+        "x": 178,
+        "y": 306
+      },
+      "data": {
+        "shape": "io",
+        "label": "Sign in / guest email"
+      }
+    },
+    {
+      "id": "address",
+      "type": "shape",
+      "position": {
+        "x": 248,
+        "y": 446
+      },
+      "data": {
+        "shape": "io",
+        "label": "Choose address & courier"
+      }
+    },
+    {
+      "id": "stock",
+      "type": "shape",
+      "position": {
+        "x": 263,
+        "y": 586
+      },
+      "data": {
+        "shape": "decision",
+        "label": "Enough stock?"
+      }
+    },
+    {
+      "id": "out",
+      "type": "shape",
+      "position": {
+        "x": 375,
+        "y": 767
+      },
+      "data": {
+        "shape": "display",
+        "label": "Show out-of-stock items",
+        "color": "#ef4444"
+      }
+    },
+    {
+      "id": "invoice",
+      "type": "shape",
+      "position": {
+        "x": 125,
+        "y": 766
+      },
+      "data": {
+        "shape": "process",
+        "label": "Create order & invoice"
+      }
+    },
+    {
+      "id": "pay",
+      "type": "shape",
+      "position": {
+        "x": 120,
+        "y": 908
+      },
+      "data": {
+        "shape": "subroutine",
+        "label": "Pay via payment gateway",
+        "color": "#06b6d4"
+      }
+    },
+    {
+      "id": "paid",
+      "type": "shape",
+      "position": {
+        "x": 245,
+        "y": 1050
+      },
+      "data": {
+        "shape": "decision",
+        "label": "Payment succeeded?"
+      }
+    },
+    {
+      "id": "retry",
+      "type": "shape",
+      "position": {
+        "x": 0,
+        "y": 1230
+      },
+      "data": {
+        "shape": "display",
+        "label": "Show payment failed, allow retry",
+        "color": "#ef4444"
+      }
+    },
+    {
+      "id": "done",
+      "type": "shape",
+      "position": {
+        "x": 248,
+        "y": 1280
+      },
+      "data": {
+        "shape": "terminal",
+        "label": "Order confirmed",
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "note_reserve",
+      "type": "sticky",
+      "position": {
+        "x": 655,
+        "y": 80
+      },
+      "data": {
+        "text": "Stock is reserved for 15 minutes after the order is created."
+      }
+    },
+    {
+      "id": "c_stock",
+      "type": "comment",
+      "position": {
+        "x": 473,
+        "y": 586
+      },
+      "data": {
+        "thread": [
+          {
+            "id": "m1",
+            "text": "Should partial orders be allowed when only some items are in stock?",
+            "at": 1796039503199
+          }
+        ],
+        "target": "stock"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "start",
+      "target": "signed_in"
+    },
+    {
+      "id": "e2",
+      "source": "signed_in",
+      "target": "address",
+      "label": "Yes",
+      "data": {
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "e3",
+      "source": "signed_in",
+      "target": "login",
+      "label": "No"
+    },
+    {
+      "id": "e4",
+      "source": "login",
+      "target": "address"
+    },
+    {
+      "id": "e5",
+      "source": "address",
+      "target": "stock"
+    },
+    {
+      "id": "e6",
+      "source": "stock",
+      "target": "invoice",
+      "label": "Yes",
+      "data": {
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "e7",
+      "source": "stock",
+      "target": "out",
+      "label": "No",
+      "data": {
+        "color": "#ef4444",
+        "dashed": true
+      }
+    },
+    {
+      "id": "e8",
+      "source": "invoice",
+      "target": "pay"
+    },
+    {
+      "id": "e9",
+      "source": "pay",
+      "target": "paid",
+      "data": {
+        "animated": true
+      }
+    },
+    {
+      "id": "e10",
+      "source": "paid",
+      "target": "done",
+      "label": "Yes",
+      "data": {
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "e11",
+      "source": "paid",
+      "target": "retry",
+      "label": "No",
+      "data": {
+        "color": "#ef4444",
+        "dashed": true
+      }
+    },
+    {
+      "id": "e12",
+      "source": "retry",
+      "target": "pay",
+      "data": {
+        "dashed": true
+      }
+    }
+  ]
+}

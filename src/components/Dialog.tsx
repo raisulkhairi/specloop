@@ -3,7 +3,7 @@ import { AlertTriangle, Info, Pencil, Trash2 } from 'lucide-react'
 
 import { pop, useDialogs, type Req } from '../lib/dialog'
 
-/** Dipasang sekali di root aplikasi; menampilkan dialog satu per satu (antrean). */
+/** Mounted once at the app root; shows dialogs one at a time (queue). */
 export function DialogHost() {
   const req = useDialogs((s) => s.queue[0])
   return req ? <DialogView key={req.id} req={req} /> : null
@@ -26,11 +26,11 @@ function DialogView({ req }: { req: Req }) {
     pop()
   }
 
-  // fokus awal + kembalikan fokus ke elemen sebelumnya saat ditutup
+  // initial focus + restore focus to the previous element on close
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null
     if (req.type === 'prompt') { inputRef.current?.focus(); inputRef.current?.select() }
-    // aksi berbahaya: fokus awal di Batal supaya Enter tidak langsung menghapus
+    // dangerous action: initial focus on Cancel so Enter does not delete right away
     else if (req.type === 'confirm' && req.danger) cancelRef.current?.focus()
     else okRef.current?.focus()
     return () => prev?.focus?.()
@@ -40,7 +40,7 @@ function DialogView({ req }: { req: Req }) {
     e.stopPropagation()
     if (e.key === 'Escape') { e.preventDefault(); finish(false) }
     if (e.key === 'Tab') {
-      // jebak fokus di dalam dialog
+      // trap focus inside the dialog
       const els = [...(boxRef.current?.querySelectorAll<HTMLElement>('input, button:not(:disabled)') ?? [])]
       const i = els.indexOf(document.activeElement as HTMLElement)
       const next = e.shiftKey ? (i <= 0 ? els.length - 1 : i - 1) : (i === els.length - 1 ? 0 : i + 1)

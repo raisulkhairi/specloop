@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 
-/** Apakah elemen (atau leluhurnya sampai `root`) masih bisa digulir ke arah delta. */
+/** Whether the element (or its ancestors up to `root`) can still scroll in the delta direction. */
 function canScroll(el: HTMLElement | null, root: HTMLElement, dx: number, dy: number): boolean {
   for (let n = el; n; n = n === root ? null : n.parentElement) {
     const s = getComputedStyle(n)
@@ -15,9 +15,9 @@ function canScroll(el: HTMLElement | null, root: HTMLElement, dx: number, dy: nu
 }
 
 /**
- * Area bergulir di dalam node (pengganti class `nowheel`, yang memblokir zoom kanvas sepenuhnya):
- * - Ctrl/⌘ + scroll dan pinch trackpad → tetap zoom kanvas
- * - scroll biasa → menggulir isi area bila masih bisa digulir; bila sudah mentok, kanvas yang bergeser
+ * Scrollable area inside a node (replaces the `nowheel` class, which blocks canvas zoom entirely):
+ * - Ctrl/⌘ + scroll and trackpad pinch → still zoom the canvas
+ * - plain scroll → scrolls the area's content while it can still scroll; once it hits the end, the canvas pans
  */
 export function useWheelScroll(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -25,7 +25,7 @@ export function useWheelScroll(ref: RefObject<HTMLElement | null>) {
     if (!root) return
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) return
-      // listener native di elemen ini berjalan sebelum d3-zoom React Flow di leluhurnya
+      // the native listener on this element runs before React Flow's d3-zoom on its ancestor
       if (canScroll(e.target as HTMLElement, root, e.deltaX, e.deltaY)) e.stopPropagation()
     }
     root.addEventListener('wheel', onWheel, { passive: true })

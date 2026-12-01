@@ -9,8 +9,8 @@ import { displayName } from '../../shared/fileApi'
 const plain = (t: string) => t.replace(/@\[([^\]]+)\]\([^)]+\)/g, '@$1')
 
 /**
- * Bagian bawah Explorer: semua komentar yang belum selesai di semua kanvas. Klik → buka kanvasnya dan
- * sorot komentarnya. Ini juga daftar yang dibaca Claude lewat `specsight.sh feedback`.
+ * Bottom part of the Explorer: all unresolved comments across all canvases. Click → open the canvas and
+ * highlight the comment. This is also the list Claude reads via `specsight.sh feedback`.
  */
 export function CommentsPanel({ onOpen }: { onOpen: (path: string) => void }) {
   const tree = useFiles((s) => s.tree)
@@ -37,16 +37,16 @@ export function CommentsPanel({ onOpen }: { onOpen: (path: string) => void }) {
   const go = (path: string, id: string) => { useFocusRequest.setState({ nodeId: id }); onOpen(path) }
 
   return (
-    <section className="flex max-h-[45%] shrink-0 flex-col border-t border-line" aria-label="Komentar terbuka">
+    <section className="flex max-h-[45%] shrink-0 flex-col border-t border-line" aria-label="Open comments">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex h-9 shrink-0 items-center gap-1.5 px-3 text-left text-[12px] font-semibold uppercase tracking-wide text-muted hover:text-ink">
         {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-        <span className="flex-1">Komentar terbuka</span>
+        <span className="flex-1">Open comments</span>
         <span className={`rounded-full px-1.5 text-[11px] ${total ? 'bg-violet/20 text-violet' : 'text-dim'}`}>{total}</span>
       </button>
       {open && (
         <div className="scroll-thin min-h-0 overflow-y-auto pb-2">
           {total === 0 ? (
-            <p className="px-4 pb-2 text-[12.5px] text-dim">Belum ada. Tambahkan komentar di kanvas, lalu minta Claude “cek komentar saya di Specsight”.</p>
+            <p className="px-4 pb-2 text-[12.5px] text-dim">None yet. Add a comment on the canvas, then ask Claude to “check my comments in Specsight”.</p>
           ) : groups.map((g) => (
             <div key={g.path} className="mt-1">
               <div className="truncate px-3 font-mono text-[11px] text-dim" title={g.path}>{displayName(g.path)}</div>
@@ -54,9 +54,9 @@ export function CommentsPanel({ onOpen }: { onOpen: (path: string) => void }) {
                 <button key={it.id} onClick={() => go(g.path, it.id)} className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-card">
                   <MessageSquare size={13} className="mt-0.5 shrink-0 text-violet" />
                   <span className="min-w-0 flex-1">
-                    {it.targetLabel && <span className="block truncate text-[11.5px] text-muted">pada {it.targetLabel}</span>}
+                    {it.targetLabel && <span className="block truncate text-[11.5px] text-muted">on {it.targetLabel}</span>}
                     <span className="line-clamp-2 text-[12.5px] text-ink/90">{plain(it.thread[0].text)}</span>
-                    {it.thread.length > 1 && <span className="text-[11px] text-dim">{it.thread.length - 1} balasan</span>}
+                    {it.thread.length > 1 && <span className="text-[11px] text-dim">{it.thread.length - 1} {it.thread.length === 2 ? 'reply' : 'replies'}</span>}
                   </span>
                 </button>
               ))}

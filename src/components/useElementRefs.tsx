@@ -5,20 +5,20 @@ import { replaceElementLinks } from '../lib/elementLink'
 import { toast } from './Toast'
 
 /**
- * Referensi elemen kanvas di sebuah textarea (balasan komentar):
- * tempel link elemen ("Salin link elemen" di toolbar) → tampil sebagai `@Label`, dicatat (label → id);
- * `encode()` mengubahnya ke `@[Label](id)` sehingga id elemennya pasti.
+ * Canvas element references in a textarea (comment replies):
+ * paste an element link ("Copy element link" in the toolbar) → shown as `@Label`, recorded (label → id);
+ * `encode()` turns it into `@[Label](id)` so the element id is unambiguous.
  */
 export function useElementRefs({ value, setValue, inputRef, initial = [] }: {
   value: string
   setValue: (v: string) => void
   inputRef: RefObject<HTMLTextAreaElement | null>
-  /** referensi yang sudah ada di teks awal (mis. saat mengedit pesan berisi `@Label`) */
+  /** references already in the initial text (e.g. when editing a message containing `@Label`) */
   initial?: Mention[]
 }) {
   const [refs, setRefs] = useState<Mention[]>(initial)
 
-  /** onPaste: true bila ada link elemen yang diubah (paste bawaan sudah dicegah) */
+  /** onPaste: true if any element link was converted (the default paste has been prevented) */
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>): boolean => {
     const pasted = e.clipboardData.getData('text/plain')
     if (!pasted.includes('?node=')) return false
@@ -27,12 +27,12 @@ export function useElementRefs({ value, setValue, inputRef, initial = [] }: {
       const n = st.nodes.find((x) => x.id === id)
       return n ? mentionLabel(n) : null
     })
-    if (r.foreign) toast('Link elemen dari file lain tidak bisa dirujuk', 'info')
+    if (r.foreign) toast('Element links from other files cannot be referenced', 'info')
     if (!r.refs.length) return false
     e.preventDefault()
     const ta = inputRef.current
     const from = ta?.selectionStart ?? value.length, to = ta?.selectionEnd ?? from
-    // spasi pemisah supaya "@Label" tidak menempel ke kata sebelum/sesudahnya
+    // separator spaces so "@Label" does not stick to the word before/after it
     const before = value.slice(0, from), after = value.slice(to)
     const ins = (before && !/\s$/.test(before) ? ' ' : '') + r.text + (!/^\s/.test(after) ? ' ' : '')
     setValue(before + ins + after)
@@ -42,10 +42,10 @@ export function useElementRefs({ value, setValue, inputRef, initial = [] }: {
     return true
   }
 
-  /** teks siap kirim: `@Label` yang masih utuh → `@[Label](id)` */
+  /** text ready to send: intact `@Label` → `@[Label](id)` */
   const encode = (text = value) => encodeMentions(text, refs)
   const reset = () => setRefs([])
-  /** ganti daftar referensi (mis. memuat pesan yang akan diedit ke kotak input) */
+  /** replace the reference list (e.g. when loading a message to edit into the input box) */
   const load = (next: Mention[]) => setRefs(next)
 
   return { onPaste, encode, reset, load }

@@ -1,0 +1,216 @@
+{
+  "specsight": 1,
+  "name": "Order fulfillment",
+  "nodes": [
+    {
+      "id": "f_order",
+      "type": "shape",
+      "position": {
+        "x": 76,
+        "y": 70
+      },
+      "data": {
+        "shape": "process",
+        "label": "Place & pay order"
+      }
+    },
+    {
+      "id": "f_track",
+      "type": "shape",
+      "position": {
+        "x": 1616,
+        "y": 71
+      },
+      "data": {
+        "shape": "io",
+        "label": "Track shipment"
+      }
+    },
+    {
+      "id": "f_receive",
+      "type": "shape",
+      "position": {
+        "x": 1886,
+        "y": 78
+      },
+      "data": {
+        "shape": "terminal",
+        "label": "Receive package",
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "f_confirm",
+      "type": "shape",
+      "position": {
+        "x": 336,
+        "y": 210
+      },
+      "data": {
+        "shape": "process",
+        "label": "Confirm payment"
+      }
+    },
+    {
+      "id": "f_notify",
+      "type": "shape",
+      "position": {
+        "x": 596,
+        "y": 210
+      },
+      "data": {
+        "shape": "process",
+        "label": "Notify warehouse"
+      }
+    },
+    {
+      "id": "f_stock",
+      "type": "shape",
+      "position": {
+        "x": 856,
+        "y": 348
+      },
+      "data": {
+        "shape": "decision",
+        "label": "Item available?"
+      }
+    },
+    {
+      "id": "f_refund",
+      "type": "shape",
+      "position": {
+        "x": 1096,
+        "y": 210
+      },
+      "data": {
+        "shape": "process",
+        "label": "Refund customer",
+        "color": "#ef4444"
+      }
+    },
+    {
+      "id": "f_pick",
+      "type": "shape",
+      "position": {
+        "x": 1096,
+        "y": 367
+      },
+      "data": {
+        "shape": "process",
+        "label": "Pick & pack"
+      }
+    },
+    {
+      "id": "f_ship",
+      "type": "shape",
+      "position": {
+        "x": 1356,
+        "y": 367
+      },
+      "data": {
+        "shape": "process",
+        "label": "Hand over to courier"
+      }
+    },
+    {
+      "id": "lanes",
+      "type": "swimlane",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "width": 2078,
+      "height": 490,
+      "data": {
+        "title": "Fulfillment",
+        "orientation": "horizontal",
+        "lanes": [
+          {
+            "id": "lanes_l1",
+            "label": "Customer",
+            "size": 170,
+            "members": [
+              "f_order",
+              "f_track",
+              "f_receive"
+            ]
+          },
+          {
+            "id": "lanes_l2",
+            "label": "System",
+            "size": 170,
+            "members": [
+              "f_confirm",
+              "f_notify",
+              "f_refund"
+            ]
+          },
+          {
+            "id": "lanes_l3",
+            "label": "Warehouse",
+            "size": 170,
+            "members": [
+              "f_stock",
+              "f_pick",
+              "f_ship"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "s1",
+      "source": "f_order",
+      "target": "f_confirm"
+    },
+    {
+      "id": "s2",
+      "source": "f_confirm",
+      "target": "f_notify"
+    },
+    {
+      "id": "s3",
+      "source": "f_notify",
+      "target": "f_stock"
+    },
+    {
+      "id": "s4",
+      "source": "f_stock",
+      "target": "f_pick",
+      "label": "Yes",
+      "data": {
+        "color": "#10b981"
+      }
+    },
+    {
+      "id": "s5",
+      "source": "f_stock",
+      "target": "f_refund",
+      "label": "No",
+      "data": {
+        "color": "#ef4444",
+        "dashed": true
+      }
+    },
+    {
+      "id": "s6",
+      "source": "f_pick",
+      "target": "f_ship"
+    },
+    {
+      "id": "s7",
+      "source": "f_ship",
+      "target": "f_track",
+      "data": {
+        "dashed": true
+      }
+    },
+    {
+      "id": "s8",
+      "source": "f_track",
+      "target": "f_receive"
+    }
+  ]
+}

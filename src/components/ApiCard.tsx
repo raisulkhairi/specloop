@@ -6,15 +6,15 @@ import { API, apiLayout, CODE_COLORS, highlightLine, METHOD_COLOR, statusColor, 
 
 type Props = {
   data: ApiData
-  /** isi judul (mis. teks yang bisa diedit di kanvas); default = teks biasa */
+  /** title content (e.g. text editable on the canvas); default = plain text */
   title?: React.ReactNode
   borderColor?: string
   onDoubleClick?: React.MouseEventHandler<HTMLDivElement>
-  /** mode presentasi: response yang sedang dilalui alur → disorot, bagian lain diredupkan */
+  /** presentation mode: the response the flow is passing through → highlighted, other parts dimmed */
   activeResponse?: string | null
 }
 
-/** Tampilan kartu API contract — dipakai node kanvas dan embed di Doc. Tinggi = apiLayout(data).height. */
+/** API contract card view — used by the canvas node and Doc embeds. Height = apiLayout(data).height. */
 export function ApiCard({ data, title, borderColor = '#2a3142', onDoubleClick, activeResponse }: Props) {
   const layout = useMemo(() => apiLayout(data), [data])
   const mc = METHOD_COLOR[data.method] ?? '#64748b'
@@ -34,7 +34,7 @@ export function ApiCard({ data, title, borderColor = '#2a3142', onDoubleClick, a
       {groupResponses(layout.blocks).map((b, i) => {
         const focus = !activeResponse ? undefined : b.kind === 'response' && b.res.id === activeResponse
         if (b.kind === 'response') return <ResponseRow key={i} res={b.res} y={b.y} body={b.body} focus={focus} />
-        // saat ada response yang disorot, blok lain (header, query, body request, judul "Responses") diredupkan
+        // while a response is highlighted, other blocks (headers, query, request body, "Responses" heading) are dimmed
         return <div key={i} className="transition-opacity duration-300" style={{ opacity: activeResponse ? 0.3 : 1 }}><BlockView b={b} /></div>
       })}
     </div>
@@ -44,7 +44,7 @@ export function ApiCard({ data, title, borderColor = '#2a3142', onDoubleClick, a
 type CodeBlock = Extract<Block, { kind: 'code' }>
 type ResponseGroup = Extract<Block, { kind: 'response' }> & { body?: CodeBlock }
 
-/** Gabungkan header response dengan blok kode body tepat di bawahnya, supaya satu response = satu area hover. */
+/** Merge a response header with the body code block right below it, so one response = one hover area. */
 function groupResponses(blocks: Block[]): (Exclude<Block, { kind: 'response' }> | ResponseGroup)[] {
   const out: (Exclude<Block, { kind: 'response' }> | ResponseGroup)[] = []
   for (const b of blocks) {
@@ -99,8 +99,8 @@ function BlockView({ b }: { b: Block }) {
   }
 }
 
-/** Header satu response + tombol salin body-nya (muncul saat hover; tidak ikut export karena SVG punya renderer sendiri). */
-/** `focus`: undefined = normal; true = response yang sedang dipresentasikan; false = response lain (diredupkan). */
+/** Header of one response + a button to copy its body (appears on hover; not exported because the SVG has its own renderer). */
+/** `focus`: undefined = normal; true = the response being presented; false = another response (dimmed). */
 function ResponseRow({ res, y, body: code, focus }: { res: ApiResponse; y: number; body?: CodeBlock; focus?: boolean }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -113,8 +113,8 @@ function ResponseRow({ res, y, body: code, focus }: { res: ApiResponse; y: numbe
   const copy = (e: React.MouseEvent) => {
     e.stopPropagation()
     navigator.clipboard.writeText(body).then(
-      () => { setCopied(true); toast(`Response ${res.status} disalin ke clipboard`, 'success') },
-      () => toast('Gagal menyalin', 'error'),
+      () => { setCopied(true); toast(`Response ${res.status} copied to clipboard`, 'success') },
+      () => toast('Copy failed', 'error'),
     )
   }
   return (
@@ -133,15 +133,15 @@ function ResponseRow({ res, y, body: code, focus }: { res: ApiResponse; y: numbe
         {body && (
           <button
             type="button"
-            title={`Salin body response ${res.status}`}
-            aria-label={`Salin body response ${res.status}`}
+            title={`Copy response ${res.status} body`}
+            aria-label={`Copy response ${res.status} body`}
             onClick={copy}
             onPointerDown={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
             className={`nodrag flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-line bg-[#0f131d] px-1.5 py-0.5 font-mono text-[10.5px] text-muted transition hover:border-line-hi hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-violet-soft ${copied ? 'opacity-100' : 'opacity-0 group-hover/res:opacity-100'}`}
           >
             {copied ? <Check size={11} className="text-[#10b981]" /> : <Copy size={11} />}
-            {copied ? 'Disalin' : 'Salin'}
+            {copied ? 'Copied' : 'Copy'}
           </button>
         )}
       </div>

@@ -21,8 +21,8 @@ import { displayName } from '../../shared/fileApi'
 import { toast } from '../components/Toast'
 
 /**
- * React Flow memanggil onNodesChange & onEdgesChange berurutan untuk satu kali Delete;
- * snapshot hanya sekali per tugas supaya satu penghapusan = satu langkah undo.
+ * React Flow calls onNodesChange & onEdgesChange in sequence for a single Delete;
+ * snapshot only once per task so one deletion = one undo step.
  */
 let snapshotTaken = false
 function snapshotOnce(snapshot: () => void) {
@@ -41,42 +41,42 @@ export const edgeDefaults = { type: 'floating' } as const
 export type CanvasStatus = 'idle' | 'loading' | 'ready' | 'invalid' | 'missing'
 
 type State = {
-  /** path file kanvas yang terbuka (relatif terhadap `.specsight/`) */
+  /** path of the open canvas file (relative to `.specsight/`) */
   currentId: string | null
-  /** nama kanvas (field `name` di file) */
+  /** canvas name (the `name` field in the file) */
   name: string
-  /** versi disk yang menjadi dasar edit; dikirim saat menyimpan (409 bila disk sudah berubah) */
+  /** disk version the edits are based on; sent when saving (409 if the disk has changed) */
   baseVersion: string | null
-  /** teks file sesuai state terakhir yang sama dengan disk; berbeda = ada edit yang belum tersimpan */
+  /** file text of the last state that matched the disk; different = there are unsaved edits */
   savedText: string
   status: CanvasStatus
   invalid: { error: string; line: number; column: number } | null
-  /** perbaikan yang dilakukan normalisasi saat file dibuka */
+  /** fixes made by normalization when the file was opened */
   warnings: string[]
-  /** node tanpa posisi di file → ditata otomatis setelah diukur */
+  /** nodes without a position in the file → auto-laid out after being measured */
   needsLayout: string[]
   nodes: AppNode[]
   edges: AppEdge[]
   past: Snap[]
   future: Snap[]
   clipboard: Snap | null
-  /** gaya panah untuk koneksi baru (dipilih dari tile "Garis & panah") */
+  /** arrow style for new connections (picked from the "Lines & arrows" tile) */
   connectorStyle: EdgeStyle
   setConnectorStyle: (s: Partial<EdgeStyle>) => void
   updateEdgeData: (id: string, patch: Partial<EdgeStyle>) => void
-  /** ubah panah bebas menjadi edge antara dua node (satu langkah undo diambil pemanggil) */
+  /** turn a free arrow into an edge between two nodes (the caller takes the undo snapshot) */
   convertArrowToEdge: (arrowId: string, source: string, target: string) => void
 
-  /** muat file kanvas dari server; membuka tanpa edit tidak menulis apa pun */
+  /** load the canvas file from the server; opening without edits writes nothing */
   openDoc: (path: string) => Promise<void>
-  /** tulis ke disk bila ada edit; 409 → versi disk menang, edit lokal disalin ke clipboard */
+  /** write to disk if there are edits; 409 → disk version wins, local edits are copied to the clipboard */
   saveCurrent: () => Promise<void>
-  /** file yang terbuka berubah di disk (event SSE) */
+  /** the open file changed on disk (SSE event) */
   applyExternal: (diskVersion: string | null) => Promise<void>
   closeDoc: () => Promise<void>
   renameCanvas: (name: string) => void
   clearLayout: () => void
-  /** ada edit yang belum tersimpan */
+  /** there are unsaved edits */
   isDirty: () => boolean
 
   snapshot: () => void
@@ -89,22 +89,22 @@ type State = {
   setGraph: (nodes: AppNode[], edges: AppEdge[]) => void
   addNodes: (nodes: AppNode[]) => void
   updateNodeData: (id: string, patch: Record<string, unknown>) => void
-  /** ganti isi sequence diagram (1 langkah undo) + sesuaikan ukuran node */
+  /** replace the sequence diagram contents (1 undo step) + adjust the node size */
   updateSequence: (id: string, data: SequenceData, snapshot?: boolean) => void
-  /** ganti isi tabel ERD; tinggi node mengikuti jumlah kolom */
+  /** replace the ERD table contents; node height follows the column count */
   updateTable: (id: string, data: TableData, snapshot?: boolean) => void
-  /** ubah data struktur folder; tinggi node ikut jumlah baris */
-  /** ubah API contract; tinggi node ikut isinya */
+  /** change folder structure data; node height follows the row count */
+  /** change the API contract; node height follows its contents */
   updateApi: (id: string, patch: Partial<ApiData>, snapshot?: boolean) => void
   updateTree: (id: string, patch: Partial<TreeData>, snapshot?: boolean) => void
-  /** hapus kolom tabel beserta relasi yang menempel padanya (1 langkah undo) */
+  /** delete a table column along with the relations attached to it (1 undo step) */
   removeTableColumn: (id: string, columnId: string) => void
   updateEdgeLabel: (id: string, label: string) => void
-  /** bungkus node terpilih dalam frame baru (Ctrl+G); mengembalikan id frame */
+  /** wrap the selected nodes in a new frame (Ctrl+G); returns the frame id */
   groupSelected: () => string | null
-  /** hapus frame tanpa menghapus isinya (Ctrl+Shift+G) */
+  /** delete frames without deleting their contents (Ctrl+Shift+G) */
   ungroupFrames: (ids: string[]) => void
-  /** align / distribute node terpilih (1 langkah undo) */
+  /** align / distribute the selected nodes (1 undo step) */
   arrangeSelected: (op: ArrangeOp) => void
   deleteSelected: () => void
   copySelected: () => void
@@ -154,13 +154,13 @@ export const useDocStore = create<State>()(
         await loadFromDisk(path, token)
       },
       saveCurrent: () => {
-        // simpan berurutan: penyimpanan berikutnya menunggu yang sedang berjalan (baseVersion-nya bergantung)
+        // save sequentially: the next save waits for the running one (its baseVersion depends on it)
         saving = saving.then(saveNow, saveNow)
         return saving
       },
       applyExternal: async (diskVersion) => {
         const path = get().currentId
-        // token diambil sebelum menunggu: bila file lain dibuka sementara itu, event ini tidak berlaku lagi
+        // token taken before waiting: if another file is opened meanwhile, this event no longer applies
         const token = openToken
         if (!path) return
         await saving
@@ -172,6 +172,9 @@ export const useDocStore = create<State>()(
       },
       closeDoc: async () => {
         await get().saveCurrent()
+        // save failed (server unreachable): keep the edits in the conflict banner instead of dropping them
+        const s = get()
+        if (s.currentId && s.isDirty()) await keepUnsaved(s.currentId, 'canvas', currentText(s))
         openToken++
         set({ currentId: null, nodes: [], edges: [], past: [], future: [], status: 'idle', baseVersion: null, savedText: '', invalid: null, warnings: [], needsLayout: [] })
       },
@@ -197,17 +200,17 @@ export const useDocStore = create<State>()(
       onNodesChange: (changes) => {
         const removed = changes.flatMap((c) => (c.type === 'remove' ? [c.id] : []))
         if (removed.length) {
-          // Delete/Backspace: hapus lewat removeNodes supaya id-nya juga keluar dari lajur/frame/komentar/edge
+          // Delete/Backspace: delete via removeNodes so the ids are also removed from lanes/frames/comments/edges
           snapshotOnce(get().snapshot)
           const rest = changes.filter((c) => c.type !== 'remove')
           set((s) => removeNodes(applyNodeChanges(rest, s.nodes), s.edges, removed))
           return
         }
-        // komentar ikut bergeser bersama elemen yang dikomentari & tidak bisa diseret jauh darinya
+        // comments move along with the commented element & cannot be dragged far from it
         set((s) => ({ nodes: followTargets(s.nodes, applyNodeChanges(changes, s.nodes)) }))
       },
       onEdgesChange: (changes) => {
-        // edge yang sudah ikut terhapus bersama node-nya tidak perlu snapshot lagi
+        // edges already deleted along with their node need no further snapshot
         const ids = new Set(get().edges.map((e) => e.id))
         if (changes.some((c) => c.type === 'remove' && ids.has(c.id))) snapshotOnce(get().snapshot)
         set((s) => ({ edges: applyEdgeChanges(changes, s.edges) }))
@@ -217,7 +220,7 @@ export const useDocStore = create<State>()(
         const nodes = get().nodes
         const src = nodes.find((n) => n.id === c.source), tgt = nodes.find((n) => n.id === c.target)
         if (src?.type === 'table' && tgt?.type === 'table') {
-          // relasi ERD: titik di baris kolom → kolom; ditarik dari PK ke kolom biasa → dibalik jadi FK → PK
+          // ERD relation: handle on a column row → column; dragged from a PK to a regular column → flipped to FK → PK
           const col = (h?: string | null) => h?.match(/^col:(.+):[lr]$/)?.[1]
           let [s, t, sc, tc] = [src, tgt, col(c.sourceHandle), col(c.targetHandle)]
           const isPk = (n: typeof src, id?: string) => !!id && n.data.columns.some((x) => x.id === id && x.pk)
@@ -228,17 +231,17 @@ export const useDocStore = create<State>()(
           }
           set((st) => ({
             edges: [...st.edges, edge],
-            // kolom sumber relasi otomatis ditandai FK
+            // the relation's source column is automatically marked FK
             nodes: sc ? st.nodes.map((n) => (n.id === s.id && n.type === 'table' ? ({ ...n, data: { ...n.data, columns: n.data.columns.map((x) => (x.id === sc && !x.pk ? { ...x, fk: true } : x)) } } as AppNode) : n)) : st.nodes,
           }))
           return
         }
-        // titik sambung per response API contract → panah menempel di baris response itu
+        // per-response handle on an API contract → the arrow attaches to that response row
         const sr = src?.type === 'api' ? responseFromHandle(c.sourceHandle) : undefined
         const tr = tgt?.type === 'api' ? responseFromHandle(c.targetHandle) : undefined
         set((s) => ({ edges: addEdge({ ...c, ...edgeDefaults, id: uid('e'), data: { ...s.connectorStyle, ...(sr ? { sourceResponse: sr } : {}), ...(tr ? { targetResponse: tr } : {}) } }, s.edges) }))
       },
-      // semua perubahan graf lewat sini → referensi ke node yang tidak ada dibersihkan
+      // all graph changes go through here → references to missing nodes are cleaned up
       setGraph: (nodes, edges) => set((s) => { const r = pruneRefs(nodes, edges); return { edges: r.edges, nodes: followTargets(s.nodes, r.nodes) } }),
       addNodes: (nodes) => {
         get().snapshot()
@@ -285,7 +288,7 @@ export const useDocStore = create<State>()(
             const data = { ...n.data, ...patch }
             return { ...n, ...apiSize(data, nodeSize(n).width), data }
           }),
-          // response dihapus → panah yang menempel padanya ikut dihapus
+          // response deleted → arrows attached to it are deleted too
           edges: patch.responses ? s.edges.filter((e) => {
             const ids = new Set(patch.responses!.map((r) => r.id))
             return !((e.source === id && e.data?.sourceResponse && !ids.has(e.data.sourceResponse)) || (e.target === id && e.data?.targetResponse && !ids.has(e.data.targetResponse)))
@@ -332,7 +335,7 @@ export const useDocStore = create<State>()(
         if (!sel.length) return
         const ids = new Set(sel.map((n) => n.id))
         set({ clipboard: clone({ nodes: sel, edges: edges.filter((e) => ids.has(e.source) && ids.has(e.target)) }) })
-        // tandai clipboard sistem supaya Ctrl+V tidak menempelkan gambar lama dari OS
+        // mark the system clipboard so Ctrl+V does not paste an old image from the OS
         navigator.clipboard?.writeText(`${CLIPBOARD_MARKER}:${Date.now()}`).catch(() => {})
       },
       paste: () => {
@@ -341,20 +344,20 @@ export const useDocStore = create<State>()(
         get().snapshot()
         const map = new Map(cb.nodes.map((n) => [n.id, uid()]))
         const nodes = remapMembers(cb.nodes.map((n) => ({ ...clone(n), id: map.get(n.id)!, position: { x: n.position.x + 40, y: n.position.y + 40 }, selected: true }) as AppNode), map)
-        // titik belok manual ikut bergeser bersama node-nya
+        // manual waypoints move along with their nodes
         const shift = (e: AppEdge): AppEdge => (e.data?.waypoints ? { ...e, data: { ...e.data, waypoints: e.data.waypoints.map((p) => ({ x: p.x + 40, y: p.y + 40 })) } } : e)
         const edges = cb.edges.map((e) => shift({ ...clone(e), id: uid('e'), source: map.get(e.source)!, target: map.get(e.target)!, selected: false }))
         set((s) => ({
           nodes: [...s.nodes.map((n) => ({ ...n, selected: false })), ...nodes],
           edges: [...s.edges, ...edges],
-          clipboard: { nodes: nodes.map((n) => ({ ...n, selected: false })), edges }, // paste berikutnya bergeser lagi
+          clipboard: { nodes: nodes.map((n) => ({ ...n, selected: false })), edges }, // the next paste shifts again
         }))
       },
       duplicateNode: (id) => {
         const n = get().nodes.find((x) => x.id === id)
         if (!n) return
         const copy = { ...clone(n), id: uid(), position: { x: n.position.x + 40, y: n.position.y + 40 } } as AppNode
-        // duplikat frame/swimlane = container kosong (anggota tetap milik yang asli)
+        // duplicating a frame/swimlane = empty container (members stay with the original)
         get().addNodes([isFrame(copy) ? { ...copy, data: { ...copy.data, members: [] } } : copy.type === 'swimlane' ? { ...copy, data: { ...copy.data, lanes: copy.data.lanes.map((l) => ({ ...l, members: [] })) } } : copy])
       },
       bringToFront: (id) => set((s) => {
@@ -364,7 +367,7 @@ export const useDocStore = create<State>()(
     }),
 )
 
-/** Muat isi disk ke editor. `keepSelection`: pertahankan node terpilih (muat ulang karena perubahan dari luar). */
+/** Load disk contents into the editor. `keepSelection`: keep selected nodes (reload due to an external change). */
 async function loadFromDisk(path: string, token: number, keepSelection = false) {
   const set = useDocStore.setState, get = useDocStore.getState
   let file: { content: string; version: string }
@@ -384,7 +387,7 @@ async function loadFromDisk(path: string, token: number, keepSelection = false) 
   }
   const c = normalizeCanvas(p.raw, displayName(path))
   const selected = keepSelection ? new Set(get().nodes.filter((n) => n.selected).map((n) => n.id)) : new Set<string>()
-  // komentar yang terlanjur jauh dari elemennya didekatkan; dihitung sebelum savedText supaya membuka file tidak menulis
+  // comments that ended up far from their element are pulled closer; computed before savedText so opening a file does not write
   const nodes = followTargets(c.nodes, c.nodes).map((n) => (selected.has(n.id) ? { ...n, selected: true } : n))
   const savedText = currentText({ name: c.name, nodes, edges: c.edges })
   set({ status: 'ready', name: c.name, nodes, edges: c.edges, baseVersion: file.version, savedText, invalid: null, warnings: c.warnings, needsLayout: c.needsLayout, past: [], future: [] })
@@ -401,7 +404,7 @@ async function saveNow() {
   try {
     r = await writeFile(path, text, s.baseVersion)
   } catch (err) {
-    // server mati / jaringan putus: edit tetap di editor (masih dirty) dan dicoba lagi pada penyimpanan berikutnya
+    // server down / network lost: edits stay in the editor (still dirty) and are retried on the next save
     toastOffline(err)
     return
   }
@@ -412,14 +415,20 @@ async function saveNow() {
 }
 
 let lastOfflineToast = 0
-/** Beri tahu sekali per 10 detik bahwa edit belum tersimpan karena server tidak bisa dihubungi. */
+/** Notify at most once per 10 seconds that edits are not saved because the server is unreachable. */
 export function toastOffline(err: unknown) {
   if (Date.now() - lastOfflineToast < 10_000) return
   lastOfflineToast = Date.now()
-  toast(`Edit belum tersimpan: server Specsight tidak bisa dihubungi (${(err as Error).message}).`, 'error')
+  toast(`Edits not saved: the Specsight server is unreachable (${(err as Error).message}).`, 'error')
 }
 
-/** Versi disk menang: edit lokal disimpan di banner bentrok (dan clipboard) supaya developer bisa memakainya lagi. */
+/** A file is closed with edits that could not be saved: keep them in the conflict banner, shown when the file is opened again. */
+export async function keepUnsaved(path: string, kind: 'canvas' | 'doc', mine: string) {
+  await reportConflict({ path, kind, mine, reason: 'unsaved' })
+  toast(`Edits to "${displayName(path)}" could not be saved. They are kept: open the file again to restore them.`, 'error')
+}
+
+/** Disk version wins: local edits are kept in the conflict banner (and clipboard) so the developer can reuse them. */
 async function discardLocal(text = currentText(useDocStore.getState())) {
   const path = useDocStore.getState().currentId
   if (path) await reportConflict({ path, kind: 'canvas', mine: text })

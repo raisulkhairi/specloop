@@ -1,8 +1,8 @@
 /**
- * Link elemen kanvas: URL yang membuka file & menyorot satu elemen, `<origin>/#/f/<path>?node=<id>`.
- * Yang disalin ke clipboard memakai origin (bisa dibuka di browser); yang disimpan di file berbentuk relatif,
- * karena port server bisa berubah. Ditempel di balasan komentar → jadi referensi elemen.
- * Murni (tanpa React/store) supaya bisa diuji.
+ * Canvas element link: URL that opens a file & highlights one element, `<origin>/#/f/<path>?node=<id>`.
+ * The one copied to the clipboard includes the origin (openable in a browser); the one saved in files is relative,
+ * because the server port can change. Pasted into a comment reply → becomes an element reference.
+ * Pure (no React/store) so it can be tested.
  */
 import { filePathToHash, hashToFilePath, LINK_PATH } from '../../shared/refs'
 
@@ -14,12 +14,12 @@ export function elementLink(base: string, ref: ElementRef): string {
 
 const NODE = String.raw`([^\s&#)"'\]<>]+)`
 const LINK_RE = new RegExp(String.raw`(?:https?:\/\/[^\s#]*)?(#\/f\/${LINK_PATH})\?node=${NODE}`, 'g')
-/** format lama (sebelum berbasis file): `http…#/p/<project>/<file>?node=<id>` */
+/** legacy format (before file-based): `http…#/p/<project>/<file>?node=<id>` */
 const LEGACY_RE = new RegExp(String.raw`https?:\/\/[^\s#]*#\/p\/[^/\s?#]+\/([^/\s?#]+)\?node=${NODE}`, 'g')
 
 const decode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 
-/** Semua link elemen di sebuah teks (urut kemunculan), beserta posisinya. */
+/** All element links in a text (in order of appearance), with their positions. */
 export function findElementLinks(text: string): (ElementRef & { start: number; end: number })[] {
   const out: (ElementRef & { start: number; end: number })[] = []
   for (const m of text.matchAll(LINK_RE)) {
@@ -30,12 +30,12 @@ export function findElementLinks(text: string): (ElementRef & { start: number; e
   return out.sort((a, b) => a.start - b.start)
 }
 
-/** Link elemen ber-origin lokal → bentuk relatif `#/f/…` untuk disimpan di file. */
+/** Element link with a local origin → relative `#/f/…` form for saving in files. */
 export function relativizeElementLinks(href: string): string {
   return href.match(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/?[^#\s]*(#\/f\/\S*)$/)?.[1] ?? href
 }
 
-/** Hash router: pisahkan `?node=` dari path. `#/f/a/b.md?node=x` → { path: '#/f/a/b.md', node: 'x' } */
+/** Hash router: split `?node=` from the path. `#/f/a/b.md?node=x` → { path: '#/f/a/b.md', node: 'x' } */
 export function splitHash(hash: string): { path: string; node: string | null } {
   const i = hash.indexOf('?')
   if (i < 0) return { path: hash, node: null }
@@ -44,8 +44,8 @@ export function splitHash(hash: string): { path: string; node: string | null } {
 }
 
 /**
- * Ganti link elemen milik file `currentDoc` dengan teks pengganti (mis. `@Label`).
- * Link ke file lain / node yang tidak ada dibiarkan. Mengembalikan teks baru + elemen yang dirujuk (urut).
+ * Replace element links belonging to file `currentDoc` with replacement text (e.g. `@Label`).
+ * Links to other files / missing nodes are left alone. Returns the new text + referenced elements (in order).
  */
 export function replaceElementLinks(
   text: string, currentDoc: string, labelOf: (nodeId: string) => string | null,

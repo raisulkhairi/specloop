@@ -36,10 +36,10 @@ body {
 .grad-text { color: var(--color-violet-soft); }
 .glow { box-shadow: none; }
 .scroll-thin { scrollbar-width: thin; scrollbar-color: #3a4152 transparent; }
-/* scrollbar thread komentar: tipis berbentuk pil tanpa tombol panah, hanya terlihat saat kursor di atas komentar,
-   ungu saat dipakai; gutter dicadangkan supaya teks tidak bergeser ketika scrollbar muncul */
+/* comment thread scrollbar: thin pill without arrow buttons, only visible while hovering the comment,
+   violet while in use; the gutter is reserved so text does not shift when the scrollbar appears */
 .scroll-comment { scrollbar-gutter: stable; }
-/* Chrome/Edge/Safari: ::-webkit-scrollbar (diabaikan bila scrollbar-color diset, jadi properti standar hanya untuk Firefox) */
+/* Chrome/Edge/Safari: ::-webkit-scrollbar (ignored when scrollbar-color is set, so the standard properties are for Firefox only) */
 .scroll-comment::-webkit-scrollbar { width: 6px; }
 .scroll-comment::-webkit-scrollbar-button { display: none; }
 .scroll-comment::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
@@ -61,23 +61,23 @@ body {
 .react-flow__edge-path { stroke: #6b7285; stroke-width: 2; }
 .react-flow__edge.selected .react-flow__edge-path { stroke: #a78bfa; }
 
-/* Panah bebas: kotak node tidak menangkap klik, hanya garisnya */
+/* Free arrows: the node box does not catch clicks, only the line does */
 .react-flow__node-arrow { pointer-events: none !important; }
 .react-flow__node-arrow .arrow-hit { pointer-events: stroke; cursor: move; }
 .react-flow__node-arrow .react-flow__handle { display: none; }
-/* swimlane bukan tujuan panah baru; handle-nya hanya agar panah lama ke pool tetap bisa dirender */
+/* a swimlane is not a target for new arrows; its handles only exist so old arrows to the pool still render */
 .react-flow__node-swimlane .react-flow__handle { opacity: 0 !important; pointer-events: none !important; }
 
-/* Animasi aliran pada garis */
+/* Flow animation on lines */
 @keyframes flow-dash { to { stroke-dashoffset: -24; } }
 .flow-animated { animation: flow-dash 0.9s linear infinite; }
-/* z-index: isi node (gambar, kartu, shape) dirender setelah handle dan menutupi separuh bagian dalamnya */
+/* z-index: node content (images, cards, shapes) renders after the handles and covers their inner half */
 .react-flow__handle {
   width: 9px; height: 9px; background: #0f131d; border: 2px solid #a78bfa;
   opacity: 0; transition: opacity .15s; z-index: 10;
 }
-/* area tangkap lebih besar dari titiknya supaya mudah ditarik — hanya ke arah DALAM node:
-   ujung panah menempel tepat di posisi handle, jadi perluasan ke luar akan menutupi panah sehingga tidak bisa diklik */
+/* hit area larger than the dot so it is easy to drag — only toward the INSIDE of the node:
+   the arrow end sits exactly at the handle position, so extending outward would cover the arrow and make it unclickable */
 .react-flow__handle::after { content: ''; position: absolute; border-radius: 6px; }
 .react-flow__handle-left::after { inset: -7px -14px -7px 0; }
 .react-flow__handle-right::after { inset: -7px 0 -7px -14px; }
@@ -124,7 +124,7 @@ body {
 .tb { border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 600; color: #dfe2f1cc; }
 .tb:hover { background: #262a35; color: #fff; }
 
-/* ---- mode presentasi: node/edge diberi kelas pres-* oleh Canvas ---- */
+/* ---- presentation mode: Canvas gives nodes/edges pres-* classes ---- */
 .presenting .react-flow__node { transition: opacity 0.35s ease, filter 0.35s ease; }
 .presenting .react-flow__node.pres-future { opacity: 0.14; }
 .presenting .react-flow__node.pres-context { opacity: 0.3; }

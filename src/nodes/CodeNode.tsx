@@ -23,7 +23,7 @@ function CodeNodeImpl({ id, data, selected }: NodeProps<CodeNodeT>) {
   return (
     <>
       <FloatingToolbar id={id} selected={selected} color={data.color} />
-      {/* lebar & tinggi bebas diatur; baris yang lebih panjang dari lebar node turun ke bawah (soft wrap) */}
+      {/* width & height are freely adjustable; lines longer than the node width wrap (soft wrap) */}
       <NodeResizer isVisible={selected} minWidth={CODE_MIN_W} minHeight={140} />
       <Handles />
       <div

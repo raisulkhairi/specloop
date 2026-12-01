@@ -5,40 +5,40 @@ import { makeNode } from './nodeFactory'
 const shape = (id: string, label: string) => makeNode({ kind: 'shape', shape: 'process', label }, { x: 0, y: 0 }, id)
 
 describe('encodeMentions', () => {
-  it('@Label yang tercatat → token pasti; teks lain tidak berubah', () => {
-    const t = encodeMentions('ubah @Validasi login jadi merah', [{ id: 'login', label: 'Validasi login' }])
-    expect(t).toBe('ubah @[Validasi login](login) jadi merah')
+  it('a recorded @Label → exact token; other text is unchanged', () => {
+    const t = encodeMentions('make @Login validation red', [{ id: 'login', label: 'Login validation' }])
+    expect(t).toBe('make @[Login validation](login) red')
   })
-  it('label sama dua kali → id dipakai berurutan; label terpanjang didahulukan', () => {
+  it('same label twice → ids used in order; longest label first', () => {
     const ms = [{ id: 'a', label: 'Login' }, { id: 'b', label: 'Login' }, { id: 'c', label: 'Login API' }]
-    expect(encodeMentions('@Login API lalu @Login dan @Login', ms)).toBe('@[Login API](c) lalu @[Login](a) dan @[Login](b)')
+    expect(encodeMentions('@Login API then @Login and @Login', ms)).toBe('@[Login API](c) then @[Login](a) and @[Login](b)')
   })
-  it('mention yang sudah diedit user jadi teks biasa', () => {
-    expect(encodeMentions('cek @Validasi', [{ id: 'login', label: 'Validasi login' }])).toBe('cek @Validasi')
+  it('a mention edited by the user becomes plain text', () => {
+    expect(encodeMentions('check @Login', [{ id: 'login', label: 'Login validation' }])).toBe('check @Login')
   })
 })
 
 describe('parseMentions', () => {
-  it('memecah teks dan token', () => {
-    expect(parseMentions('hapus @[Error](err) dan @[Done](done).')).toEqual([
-      { text: 'hapus ' }, { mention: { label: 'Error', id: 'err' } }, { text: ' dan ' }, { mention: { label: 'Done', id: 'done' } }, { text: '.' },
+  it('splits text and tokens', () => {
+    expect(parseMentions('delete @[Error](err) and @[Done](done).')).toEqual([
+      { text: 'delete ' }, { mention: { label: 'Error', id: 'err' } }, { text: ' and ' }, { mention: { label: 'Done', id: 'done' } }, { text: '.' },
     ])
-    expect(parseMentions('tanpa mention')).toEqual([{ text: 'tanpa mention' }])
+    expect(parseMentions('no mention')).toEqual([{ text: 'no mention' }])
   })
 })
 
 describe('mentionLabel', () => {
-  it('label aman untuk token', () => {
-    expect(mentionLabel(shape('x', 'Cek [stok]\ngudang'))).toBe('Cek stok gudang')
+  it('label is safe for tokens', () => {
+    expect(mentionLabel(shape('x', 'Check [stock]\nwarehouse'))).toBe('Check stock warehouse')
     expect(mentionLabel(shape('y', 'x'.repeat(60))).length).toBe(40)
   })
 })
 
-describe('decodeMentions (untuk mengedit)', () => {
-  it('token → @Label + referensi; encode lagi menghasilkan teks semula', () => {
-    const src = 'sambungkan @[Validasi login](login) ke @[Dashboard](dash)'
+describe('decodeMentions (for editing)', () => {
+  it('token → @Label + references; encoding again yields the original text', () => {
+    const src = 'connect @[Login validation](login) to @[Dashboard](dash)'
     const d = decodeMentions(src)
-    expect(d).toEqual({ text: 'sambungkan @Validasi login ke @Dashboard', refs: [{ id: 'login', label: 'Validasi login' }, { id: 'dash', label: 'Dashboard' }] })
+    expect(d).toEqual({ text: 'connect @Login validation to @Dashboard', refs: [{ id: 'login', label: 'Login validation' }, { id: 'dash', label: 'Dashboard' }] })
     expect(encodeMentions(d.text, d.refs)).toBe(src)
   })
 })

@@ -1,6 +1,6 @@
 /**
- * Pohon file `.specsight/` dari server + cache isi kanvas untuk embed di Doc. Tidak disimpan di browser:
- * selalu dimuat dari server dan diperbarui lewat event SSE.
+ * The `.specsight/` file tree from the server + a cache of canvas contents for Doc embeds. Not stored in the browser:
+ * always loaded from the server and updated via SSE events.
  */
 import { create } from 'zustand'
 import type { FileEvent, TreeEntry } from '../../shared/fileApi'
@@ -26,13 +26,13 @@ type State = {
 
 type Listener = (e: FileEvent) => void
 const listeners = new Set<Listener>()
-/** Dengarkan event file (setelah pohon & cache diperbarui). */
+/** Listen to file events (after the tree & cache are updated). */
 export function onFileEvent(fn: Listener): () => void {
   listeners.add(fn)
   return () => { listeners.delete(fn) }
 }
 
-/** Simpan semua edit yang tertunda (Editor & Doc) — dipanggil sebelum rename/pindah/hapus lewat Explorer. */
+/** Save all pending edits (Editor & Doc) — called before rename/move/delete via the Explorer. */
 const flushers = new Set<() => Promise<void>>()
 export function registerFlush(fn: () => Promise<void>): () => void {
   flushers.add(fn)
@@ -42,7 +42,7 @@ export async function flushAll(): Promise<void> {
   await Promise.all([...flushers].map((f) => f().catch(() => undefined)))
 }
 
-/** Pemeriksa edit yang belum tersimpan (Editor & Doc) — untuk peringatan saat tab ditutup. */
+/** Unsaved-edit checks (Editor & Doc) — for the warning when the tab is closed. */
 const dirtyChecks = new Set<() => boolean>()
 export function registerDirty(fn: () => boolean): () => void {
   dirtyChecks.add(fn)
@@ -77,7 +77,7 @@ export const useFiles = create<State>()((set, get) => ({
         set((s) => ({ canvases: Object.fromEntries(Object.entries(s.canvases).filter(([p]) => !affected(p, e))) }))
         void get().refreshTree().then(() => { for (const fn of listeners) fn(e) })
       },
-      // koneksi putus (mis. server direstart): event yang terlewat direkonstruksi dari pohon lama vs baru
+      // connection lost (e.g. server restarted): missed events are reconstructed from the old vs new tree
       () => {
         const prev = get().tree
         set({ canvases: {} })
@@ -97,9 +97,9 @@ export const useFiles = create<State>()((set, get) => ({
       const { content, version } = await readFile(path)
       const p = parseCanvasText(content)
       let entry: CanvasCache
-      if (!p.ok) entry = { error: `JSON tidak valid (baris ${p.line})` }
+      if (!p.ok) entry = { error: `Invalid JSON (line ${p.line})` }
       else {
-        // node tanpa posisi ditata untuk ditampilkan saja; file ditulis baru saat kanvasnya dibuka di Editor
+        // nodes without a position are laid out for display only; the file is written only when the canvas is opened in the Editor
         const c = normalizeCanvas(p.raw, displayName(path))
         entry = { nodes: placeUnpositioned(c.nodes, c.edges, c.needsLayout), edges: c.edges, version }
       }
@@ -112,7 +112,7 @@ export const useFiles = create<State>()((set, get) => ({
   },
 }))
 
-// mode dev: modul ini bisa diganti HMR (store baru yang kosong) → muat ulang dan lepas langganan SSE lama
+// dev mode: this module can be replaced by HMR (a new empty store) → reload and drop the old SSE subscription
 if (import.meta.hot) {
   if (import.meta.hot.data.loaded) void useFiles.getState().load()
   import.meta.hot.dispose((data) => { data.loaded = true; unsubscribe?.(); unsubscribe = null })

@@ -1,18 +1,18 @@
-/** Deteksi & konversi SVG yang ditempel (markup dari Figma "Copy as SVG", situs ikon, data URL). */
+/** Detect & convert pasted SVG (markup from Figma "Copy as SVG", icon sites, data URLs). */
 
 const SVG_RE = /<svg[\s>][\s\S]*<\/svg>/i
 
-/** Ambil markup `<svg>…</svg>` dari teks/HTML clipboard; `null` jika tidak ada. */
+/** Get `<svg>…</svg>` markup from clipboard text/HTML; `null` if there is none. */
 export function extractSvgMarkup(text: string, html = ''): string | null {
   const t = text.trim().replace(/^<\?xml[^>]*\?>\s*/i, '').replace(/^<!DOCTYPE[^>]*>\s*/i, '')
   if (/^<svg[\s>]/i.test(t)) return t.match(SVG_RE)?.[0] ?? null
-  // HTML yang isinya hanya satu <svg> inline (mis. copy elemen dari browser)
+  // HTML whose content is a single inline <svg> (e.g. an element copied from the browser)
   const m = html.match(SVG_RE)
   if (m && !/<img[\s>]/i.test(html)) return m[0]
   return null
 }
 
-/** Pastikan atribut xmlns ada supaya browser mau merendernya sebagai gambar. */
+/** Make sure the xmlns attribute exists so the browser will render it as an image. */
 export function normalizeSvg(svg: string): string {
   return /<svg[^>]*\sxmlns=/i.test(svg) ? svg : svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"')
 }
@@ -22,7 +22,7 @@ export const svgMarkupToFile = (svg: string, name = 'pasted.svg') =>
 
 const DATA_URL_RE = /^data:(image\/[a-z0-9.+-]+)(;base64)?,([\s\S]+)$/i
 
-/** `data:image/...` → File; `null` jika bukan data URL gambar. */
+/** `data:image/...` → File; `null` if it is not an image data URL. */
 export function dataUrlToFile(text: string): File | null {
   const m = text.trim().match(DATA_URL_RE)
   if (!m) return null

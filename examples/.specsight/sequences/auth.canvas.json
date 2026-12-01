@@ -1,0 +1,29 @@
+{
+  "specsight": 1,
+  "name": "Auth sequences",
+  "nodes": [
+    {
+      "id": "seq_login",
+      "type": "sequence",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "source": "title: Sign in\nautonumber\nactor User\nparticipant Web as Web app\nparticipant API\ndatabase Redis as Redis (rate limit)\ndatabase DB as PostgreSQL\nUser->>Web: Enter email & password\nWeb->>API: POST /api/v1/auth/login\nAPI->>Redis: INCR attempts:{email}\nalt more than 5 attempts in 15 min\n  API-->>Web: 429 TOO_MANY_ATTEMPTS\n  Web-->>User: Show \"Try again in 10 minutes\"\nelse within the limit\n  API->>DB: find user by email\n  DB-->>API: user + password_hash\n  alt password matches\n    API->>DB: insert refresh_tokens row\n    API->>Redis: DEL attempts:{email}\n    API-->>Web: 200 accessToken + refreshToken\n    Web-->>User: Go to dashboard\n  else wrong email or password\n    API-->>Web: 401 INVALID_CREDENTIALS\n    Web-->>User: Show generic error\n  end\nend"
+      }
+    },
+    {
+      "id": "seq_refresh",
+      "type": "sequence",
+      "position": {
+        "x": 1400,
+        "y": 0
+      },
+      "data": {
+        "source": "title: Refresh an expired access token\nactor User\nparticipant Web as Web app\nparticipant API\ndatabase DB as PostgreSQL\nUser->>Web: Open a page\nWeb->>API: GET /api/v1/me (expired token)\nAPI-->>Web: 401\nWeb->>API: POST /api/v1/auth/refresh\nAPI->>DB: find refresh token, check expires_at and revoked_at\nalt valid\n  API->>DB: revoke old token, insert new one\n  API-->>Web: 200 new tokens\n  Web->>API: retry GET /api/v1/me\n  API-->>Web: 200 user\nelse expired or revoked\n  API-->>Web: 401 INVALID_REFRESH_TOKEN\n  Web-->>User: Redirect to login\nend"
+      }
+    }
+  ],
+  "edges": []
+}

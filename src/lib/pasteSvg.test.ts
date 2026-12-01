@@ -4,22 +4,22 @@ import { dataUrlToFile, extractSvgMarkup, normalizeSvg } from './pasteSvg'
 const ICON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
 
 describe('extractSvgMarkup', () => {
-  it('mengenali markup svg di teks, termasuk prolog xml/doctype', () => {
+  it('recognizes svg markup in text, including an xml/doctype prolog', () => {
     expect(extractSvgMarkup(ICON)).toBe(ICON)
     expect(extractSvgMarkup(`<?xml version="1.0"?>\n<!DOCTYPE svg>\n${ICON}\n`)).toBe(ICON)
   })
-  it('mengambil svg inline dari html clipboard', () => {
+  it('takes inline svg from clipboard html', () => {
     expect(extractSvgMarkup('', `<div>${ICON}</div>`)).toBe(ICON)
   })
-  it('mengabaikan teks biasa, kode yang menyebut <svg>, dan html dengan <img>', () => {
-    expect(extractSvgMarkup('halo dunia')).toBeNull()
+  it('ignores plain text, code that mentions <svg>, and html with <img>', () => {
+    expect(extractSvgMarkup('hello world')).toBeNull()
     expect(extractSvgMarkup(`const icon = \`${ICON}\``)).toBeNull()
     expect(extractSvgMarkup('', `<img src="a.png">${ICON}`)).toBeNull()
   })
 })
 
 describe('normalizeSvg', () => {
-  it('menambah xmlns bila belum ada', () => {
+  it('adds xmlns when missing', () => {
     expect(normalizeSvg(ICON)).toContain('xmlns="http://www.w3.org/2000/svg"')
     const withNs = '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
     expect(normalizeSvg(withNs)).toBe(withNs)
@@ -27,7 +27,7 @@ describe('normalizeSvg', () => {
 })
 
 describe('dataUrlToFile', () => {
-  it('membaca data URL base64 dan url-encoded', async () => {
+  it('reads base64 and url-encoded data URLs', async () => {
     const png = dataUrlToFile('data:image/png;base64,iVBORw0KGgo=')!
     expect(png.type).toBe('image/png')
     expect(png.name).toBe('pasted.png')
@@ -36,8 +36,8 @@ describe('dataUrlToFile', () => {
     expect(svg.type).toBe('image/svg+xml')
     expect(await svg.text()).toBe(ICON)
   })
-  it('menolak yang bukan data URL gambar', () => {
-    expect(dataUrlToFile('data:text/plain,halo')).toBeNull()
+  it('rejects anything that is not an image data URL', () => {
+    expect(dataUrlToFile('data:text/plain,hello')).toBeNull()
     expect(dataUrlToFile('https://x.com/a.png')).toBeNull()
   })
 })

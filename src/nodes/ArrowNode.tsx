@@ -7,7 +7,7 @@ import { ARROW_PAD, nodeSize } from '../lib/nodeFactory'
 import { ArrowMarker, freePositions, linePath, strokeProps } from '../lib/linePath'
 import { EdgeStyleControls, Btn } from '../components/EdgeStyleControls'
 
-/** Cari node (bukan panah) yang berada di bawah titik flow. */
+/** Find the node (not an arrow) under a flow point. */
 function nodeAt(p: { x: number; y: number }, exclude: string) {
   const nodes = useDocStore.getState().nodes
   for (let i = nodes.length - 1; i >= 0; i--) {
@@ -20,8 +20,8 @@ function nodeAt(p: { x: number; y: number }, exclude: string) {
 }
 
 /**
- * Panah bebas: garis dengan dua ujung yang bisa di-drag.
- * Jika kedua ujung dilepas di atas dua shape berbeda → berubah menjadi koneksi (edge).
+ * Free arrow: a line with two draggable ends.
+ * If both ends are dropped on two different shapes → it turns into a connection (edge).
  */
 function ArrowNodeImpl({ id, data, selected }: NodeProps<ArrowNodeT>) {
   const { screenToFlowPosition } = useReactFlow()
@@ -36,7 +36,7 @@ function ArrowNodeImpl({ id, data, selected }: NodeProps<ArrowNodeT>) {
   const w = Math.abs(x2 - x1) + ARROW_PAD * 2
   const h = Math.abs(y2 - y1) + ARROW_PAD * 2
 
-  /** Set titik ujung (koordinat flow absolut) lalu sesuaikan kotak node. */
+  /** Set the endpoints (absolute flow coordinates), then adjust the node box. */
   const setEnds = (a: { x: number; y: number }, b: { x: number; y: number }) => {
     const minX = Math.min(a.x, b.x) - ARROW_PAD, minY = Math.min(a.y, b.y) - ARROW_PAD
     const st = useDocStore.getState()
@@ -46,7 +46,7 @@ function ArrowNodeImpl({ id, data, selected }: NodeProps<ArrowNodeT>) {
           ? ({
               ...n,
               position: { x: minX, y: minY },
-              selected: true, // tetap terpilih selama ujung digeser
+              selected: true, // stays selected while an end is dragged
               width: Math.abs(a.x - b.x) + ARROW_PAD * 2,
               height: Math.abs(a.y - b.y) + ARROW_PAD * 2,
               data: { ...n.data, x1: a.x - minX, y1: a.y - minY, x2: b.x - minX, y2: b.y - minY },
@@ -118,12 +118,12 @@ function ArrowNodeImpl({ id, data, selected }: NodeProps<ArrowNodeT>) {
           onChange={change}
           onDelete={() => { const st = useDocStore.getState(); st.snapshot(); st.setGraph(st.nodes.filter((n) => n.id !== id), st.edges) }}
         >
-          <Btn title="Duplikat" onClick={() => useDocStore.getState().duplicateNode(id)}><Copy size={14} /></Btn>
+          <Btn title="Duplicate" onClick={() => useDocStore.getState().duplicateNode(id)}><Copy size={14} /></Btn>
         </EdgeStyleControls>
       </NodeToolbar>
       <svg width={w} height={h} className="overflow-visible">
         <ArrowMarker id={markerId} color={style.color} />
-        {/* area klik yang lebar mengikuti garis */}
+        {/* wide click area following the line */}
         <path d={path} fill="none" stroke="transparent" strokeWidth={16} className="arrow-hit" />
         <path d={path} fill="none" style={sp.style} className={sp.className} markerEnd={sp.markerEnd} markerStart={sp.markerStart} pointerEvents="none" />
         {selected && (

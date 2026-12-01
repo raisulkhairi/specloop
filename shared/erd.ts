@@ -1,6 +1,6 @@
 /**
- * ERD — model tabel & relasi, parser SQL (CREATE TABLE / ALTER TABLE … FOREIGN KEY), parser Mermaid
- * `erDiagram`, dan serializer SQL DDL. Murni (tanpa React) supaya dipakai UI dan export.
+ * ERD — table & relation model, SQL parser (CREATE TABLE / ALTER TABLE … FOREIGN KEY), Mermaid
+ * `erDiagram` parser, and SQL DDL serializer. Pure (no React) so it can be used by the UI and export.
  */
 export type Column = {
   id: string
@@ -9,12 +9,12 @@ export type Column = {
   pk?: boolean
   fk?: boolean
   unique?: boolean
-  /** boleh NULL (ditampilkan "?") */
+  /** may be NULL (shown as "?") */
   nullable?: boolean
   note?: string
 }
 export type TableData = { name: string; color: string; columns: Column[] }
-/** kardinalitas ujung sumber – ujung tujuan, mis. 'n-1' = banyak baris sumber → satu baris tujuan */
+/** cardinality source end – target end, e.g. 'n-1' = many source rows → one target row */
 export const CARDINALITIES = ['1-1', '1-n', 'n-1', 'n-n'] as const
 export type Cardinality = (typeof CARDINALITIES)[number]
 
@@ -27,7 +27,7 @@ export const DEFAULT_TABLE_COLOR = '#06b6d4'
 
 export const cid = () => `c${Math.random().toString(36).slice(2, 8)}`
 
-/** Ukuran node tabel: tinggi dari jumlah kolom, lebar dari teks terpanjang (atau lebar yang diberikan). */
+/** Table node size: height from the column count, width from the longest text (or the given width). */
 export function tableSize(d: Pick<TableData, 'name' | 'columns'>, width?: number) {
   const est = Math.max(d.name.length * 8.4 + 70, ...d.columns.map((c) => c.name.length * 7.2 + c.type.length * 6.7 + 96))
   return {
@@ -35,19 +35,19 @@ export function tableSize(d: Pick<TableData, 'name' | 'columns'>, width?: number
     height: TABLE.HEAD + Math.max(1, d.columns.length) * TABLE.ROW + TABLE.PAD_B,
   }
 }
-/** Pusat vertikal baris kolom (relatif terhadap atas node) — titik tempel garis relasi. */
+/** Vertical center of a column row (relative to the node top) — attachment point for relation lines. */
 export const rowCenter = (index: number) => TABLE.HEAD + index * TABLE.ROW + TABLE.ROW / 2
 
 export const isManyEnd = (card: Cardinality, end: 'source' | 'target') => card[end === 'source' ? 0 : 2] === 'n'
 export const flipCard = (card: Cardinality): Cardinality => `${card[2]}-${card[0]}` as Cardinality
 
-// ---------------------------------------------------------------- utilitas teks
+// ---------------------------------------------------------------- text utilities
 
 const unquote = (s: string) => s.trim().replace(/^[`"[]|[`"\]]$/g, '')
-/** nama tanpa skema & kutip: public."Orders" → Orders */
+/** name without schema & quotes: public."Orders" → Orders */
 const ident = (s: string) => unquote(s.trim().match(/("[^"]+"|`[^`]+`|\[[^\]]+\]|[\w$]+)\s*$/)?.[1] ?? s.trim())
 
-/** Pecah di pemisah tingkat atas (di luar kurung & kutip). */
+/** Split on top-level separators (outside parentheses & quotes). */
 function splitTop(s: string, sep: string): { text: string; offset: number }[] {
   const out: { text: string; offset: number }[] = []
   let depth = 0, q: string | null = null, start = 0
@@ -64,7 +64,7 @@ function splitTop(s: string, sep: string): { text: string; offset: number }[] {
 }
 const lineAt = (src: string, offset: number) => src.slice(0, offset).split('\n').length
 
-/** Ganti komentar SQL dengan spasi (posisi & nomor baris tetap). */
+/** Replace SQL comments with spaces (positions & line numbers are preserved). */
 function stripSqlComments(s: string): string {
   let out = '', i = 0, q: string | null = null
   while (i < s.length) {
@@ -99,7 +99,7 @@ export function parseSql(src: string): ErdParse {
     let m = text.match(new RegExp(String.raw`^create\s+(?:(?:temporary|temp|unlogged)\s+)?table\s+(?:if\s+not\s+exists\s+)?(${NAME})\s*\(([\s\S]*)\)[^)]*$`, 'i'))
     if (m) {
       const name = ident(m[1])
-      if (tables.some((t) => t.name === name)) return { ok: false, error: `Tabel "${name}" didefinisikan dua kali`, line }
+      if (tables.some((t) => t.name === name)) return { ok: false, error: `Table "${name}" is defined twice`, line }
       const table: ErdTable = { name, columns: [] }
       const pk: string[] = []
       const uniq: string[][] = []
@@ -116,7 +116,7 @@ export function parseSql(src: string): ErdParse {
           continue
         }
         if (/^(check|key|index|fulltext|spatial|exclude)\b/i.test(body)) continue
-        // kolom: nama, tipe (sampai kata kunci constraint), lalu constraint
+        // column: name, type (up to a constraint keyword), then constraints
         const tokens = def.match(/"[^"]*"|`[^`]*`|\[[^\]]*\]|'[^']*'|\([^()]*(?:\([^()]*\)[^()]*)*\)|[^\s(]+(?:\([^()]*\))?/g) ?? []
         const first = tokens[0]
         if (!first) continue
@@ -148,21 +148,21 @@ export function parseSql(src: string): ErdParse {
     }
     if (/^(create|alter|drop|insert|update|delete|comment|grant|set|begin|commit|use|create\s+index)\b/i.test(text)) {
       const kind = text.split(/\s+/).slice(0, 2).join(' ').toUpperCase()
-      if (!warnings.includes(`${kind} diabaikan`)) warnings.push(`${kind} diabaikan`)
+      if (!warnings.includes(`${kind} ignored`)) warnings.push(`${kind} ignored`)
       continue
     }
-    return { ok: false, error: `Pernyataan SQL tidak dikenali: "${text.slice(0, 50)}${text.length > 50 ? '…' : ''}"`, line }
+    return { ok: false, error: `Unrecognized SQL statement: "${text.slice(0, 50)}${text.length > 50 ? '…' : ''}"`, line }
   }
-  if (!tables.length) return { ok: false, error: 'Tidak ada CREATE TABLE', line: 1 }
+  if (!tables.length) return { ok: false, error: 'No CREATE TABLE found', line: 1 }
   for (const p of pending) {
     const child = tables.find((t) => t.name === p.table)
     const parent = tables.find((t) => t.name === p.to)
     const col = child?.columns.find((c) => c.name === p.column)
-    if (!child || !col) { warnings.push(`FOREIGN KEY ${p.table}.${p.column} dilewati (kolom tidak ada)`); continue }
+    if (!child || !col) { warnings.push(`FOREIGN KEY ${p.table}.${p.column} skipped (column does not exist)`); continue }
     col.fk = true
-    // tabel induk di luar SQL ini (mis. sudah ada di kanvas) tetap dibawa; importer yang mencocokkan
+    // a parent table outside this SQL (e.g. already on the canvas) is still kept; the importer matches it
     const toColumn = p.toColumn ?? parent?.columns.find((c) => c.pk)?.name
-    // FK yang unik (atau satu-satunya PK) → 1-1, selain itu banyak-ke-satu
+    // a unique FK (or the only PK) → 1-1, otherwise many-to-one
     const pkCols = child.columns.filter((c) => c.pk)
     const one = col.unique || (col.pk && pkCols.length === 1)
     relations.push({ from: child.name, fromColumn: col.name, to: parent?.name ?? p.to, toColumn, card: one ? '1-1' : 'n-1', ...(col.nullable ? { optional: true } : {}) })
@@ -172,7 +172,7 @@ export function parseSql(src: string): ErdParse {
 
 const qi = (name: string) => (/^[a-z_][a-z0-9_]*$/i.test(name) ? name : `"${name.replace(/"/g, '""')}"`)
 
-/** SQL DDL (PostgreSQL-ish) dari tabel & relasi. Relasi tanpa kolom ditulis sebagai komentar. */
+/** SQL DDL (PostgreSQL-ish) from tables & relations. Relations without columns are written as comments. */
 export function serializeSql(tables: ErdTable[], relations: ErdRelation[]): string {
   return tables.map((t) => {
     const pk = t.columns.filter((c) => c.pk)
@@ -187,7 +187,7 @@ export function serializeSql(tables: ErdTable[], relations: ErdRelation[]): stri
     const notes: string[] = []
     for (const r of relations.filter((r) => r.from === t.name)) {
       if (r.fromColumn && r.toColumn) lines.push(`  FOREIGN KEY (${qi(r.fromColumn)}) REFERENCES ${qi(r.to)}(${qi(r.toColumn)})`)
-      else notes.push(`-- relasi ${t.name} ${r.card.toUpperCase()} ${r.to}${r.label ? ` (${r.label})` : ''}`)
+      else notes.push(`-- relation ${t.name} ${r.card.toUpperCase()} ${r.to}${r.label ? ` (${r.label})` : ''}`)
     }
     return `${notes.length ? `${notes.join('\n')}\n` : ''}CREATE TABLE ${qi(t.name)} (\n${lines.join(',\n')}\n);`
   }).join('\n\n')
@@ -198,7 +198,7 @@ export function serializeSql(tables: ErdTable[], relations: ErdRelation[]): stri
 const ER_REL = /^("[^"]+"|[\w-]+)\s*([|}][|o]|[|}]o|o[|}]|\|\||\}\|)\s*(--|\.\.)\s*([|o][|{]|o\{|\|\{|\|\||o\|)\s*("[^"]+"|[\w-]+)\s*:\s*(.*)$/
 const ER_ENTITY = /^("[^"]+"|[\w-]+)(?:\s*\[\s*"?([^"\]]*)"?\s*\])?\s*\{\s*$/
 
-/** Mermaid `erDiagram` → tabel & relasi (relasi tingkat tabel, tanpa kolom). */
+/** Mermaid `erDiagram` → tables & relations (table-level relations, no columns). */
 export function parseMermaidEr(src: string): ErdParse {
   const lines = src.split('\n')
   const tables: ErdTable[] = []
@@ -218,14 +218,14 @@ export function parseMermaidEr(src: string): ErdParse {
     const l = lines[i].replace(/%%.*$/, '').trim()
     if (!l) continue
     if (!header) {
-      if (!/^erDiagram\b/i.test(l)) return { ok: false, error: 'Diagram harus diawali "erDiagram"', line: no }
+      if (!/^erDiagram\b/i.test(l)) return { ok: false, error: 'Diagram must start with "erDiagram"', line: no }
       header = true
       continue
     }
     if (open) {
       if (l === '}') { open = null; continue }
       const m = l.match(/^([\w()[\],.-]+(?:\[\])?)\s+([\w-]+)((?:\s+(?:PK|FK|UK)(?:\s*,\s*(?:PK|FK|UK))*)?)\s*(?:"([^"]*)")?$/i)
-      if (!m) return { ok: false, error: `Atribut tidak dikenali: "${l}" (format: tipe nama [PK|FK|UK] ["komentar"])`, line: no }
+      if (!m) return { ok: false, error: `Unrecognized attribute: "${l}" (format: type name [PK|FK|UK] ["comment"])`, line: no }
       const keys = m[3].toUpperCase()
       open.columns.push({
         id: cid(), name: m[2], type: m[1],
@@ -253,11 +253,11 @@ export function parseMermaidEr(src: string): ErdParse {
       table(m[1])
       continue
     }
-    return { ok: false, error: `Baris tidak dikenali: "${l}"`, line: no }
+    return { ok: false, error: `Unrecognized line: "${l}"`, line: no }
   }
-  if (!header) return { ok: false, error: 'Diagram kosong', line: 1 }
-  if (open) return { ok: false, error: `Entitas "${open.name}" belum ditutup dengan "}"`, line: lines.length }
-  if (!tables.length) return { ok: false, error: 'Tidak ada entitas', line: lines.length }
+  if (!header) return { ok: false, error: 'Empty diagram', line: 1 }
+  if (open) return { ok: false, error: `Entity "${open.name}" is not closed with "}"`, line: lines.length }
+  if (!tables.length) return { ok: false, error: 'No entities found', line: lines.length }
   return { ok: true, tables, relations, warnings: [] }
 }
 

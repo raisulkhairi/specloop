@@ -1,8 +1,8 @@
 /**
- * `npm run feedback -- --dir <project>/.specsight [--peek]`: apa yang dikerjakan developer di browser sejak
- * Claude terakhir membaca — komentar yang belum selesai + diff file yang berubah. Setelah dicetak, keadaan
- * sekarang dicatat sebagai "sudah dibaca" (kecuali `--peek`). `check` juga mencatatnya, supaya tulisan
- * Claude sendiri tidak muncul sebagai perubahan.
+ * `npm run feedback -- --dir <project>/.specsight [--peek]`: what the developer did in the browser since
+ * Claude last read — unresolved comments + diffs of changed files. After printing, the current state
+ * is recorded as "read" (unless `--peek`). `check` records it too, so Claude's own writes
+ * don't show up as changes.
  */
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -13,7 +13,7 @@ import { normalizeCanvas, parseCanvasText } from '../src/lib/canvasFile.ts'
 import { lineDiff, openComments, type OpenComment } from '../src/lib/feedback.ts'
 import { displayName } from '../shared/fileApi.ts'
 
-/** salinan isi file saat terakhir dibaca Claude (di folder .history yang di-gitignore & diabaikan watcher) */
+/** copy of file contents as Claude last read them (in the .history folder, gitignored & ignored by the watcher) */
 export const SEEN_FILE = `${HISTORY_DIR}/claude-seen.json`
 
 export type Change = { path: string; status: 'changed' | 'added' | 'removed'; diff: string }
@@ -70,22 +70,22 @@ export function formatFeedback(r: Feedback): string {
   const out: string[] = []
   const total = r.comments.reduce((n, c) => n + c.items.length, 0)
   if (total) {
-    out.push(`Komentar terbuka (${total}):`)
+    out.push(`Open comments (${total}):`)
     for (const c of r.comments) {
       out.push(`\n${c.path}`)
       for (const it of c.items) {
-        const on = it.target ? (it.targetLabel ? ` pada "${it.targetLabel}" (${it.target})` : ` pada ${it.target} (elemen sudah tidak ada)`) : ' (umum)'
+        const on = it.target ? (it.targetLabel ? ` on "${it.targetLabel}" (${it.target})` : ` on ${it.target} (element no longer exists)`) : ' (general)'
         out.push(`  • [${it.id}]${on}`)
         for (const m of it.thread) out.push(indent(m.text.replace(/@\[([^\]]+)\]\([^)]+\)/g, '@$1'), '      '))
       }
     }
-  } else out.push('Tidak ada komentar terbuka.')
+  } else out.push('No open comments.')
   out.push('')
-  if (r.firstRun) out.push('Perubahan: belum pernah dicatat — jalankan `check` atau `feedback` sekali, lalu perubahan berikutnya akan terlihat di sini.')
-  else if (!r.changes.length) out.push('Tidak ada file yang diubah sejak terakhir dibaca.')
+  if (r.firstRun) out.push('Changes: never recorded yet — run `check` or `feedback` once, then later changes will show up here.')
+  else if (!r.changes.length) out.push('No files changed since last read.')
   else {
-    out.push(`File yang diubah sejak terakhir dibaca (${r.changes.length}):`)
-    const label = { added: 'baru', changed: 'diubah', removed: 'dihapus' }
+    out.push(`Files changed since last read (${r.changes.length}):`)
+    const label = { added: 'new', changed: 'changed', removed: 'deleted' }
     for (const c of r.changes) {
       out.push(`\n${label[c.status]}: ${c.path}`)
       if (c.diff) out.push(indent(c.diff))

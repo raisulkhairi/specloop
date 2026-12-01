@@ -18,18 +18,18 @@ describe('embed', () => {
 
   it('lists embeddable nodes, API first, no free arrows', () => {
     const nodes = [
-      makeNode({ kind: 'shape', shape: 'process', label: 'Proses' }, { x: 0, y: 0 }, 's'),
+      makeNode({ kind: 'shape', shape: 'process', label: 'Process' }, { x: 0, y: 0 }, 's'),
       makeNode({ kind: 'arrow' }, { x: 0, y: 0 }, 'a'),
       makeNode({ kind: 'api' }, { x: 0, y: 0 }, 'api'),
     ]
     expect(embeddable(nodes).map((i) => i.node.id)).toEqual(['api', 's'])
-    expect(embeddable(nodes)[0]).toMatchObject({ label: 'Buat user baru', type: 'API contract' })
+    expect(embeddable(nodes)[0]).toMatchObject({ label: 'Create new user', type: 'API contract' })
   })
 })
 
-describe('path embed berspasi (temuan review C1)', () => {
-  it('parseEmbed membaca path sampai akhir baris', () => {
-    expect(parseEmbed('doc: flows/Editor baru.canvas.json\nnode: a')).toEqual({ doc: 'flows/Editor baru.canvas.json', node: 'a' })
-    expect(parseEmbed('doc: dokumen/rencana ü.canvas.json  ')).toEqual({ doc: 'dokumen/rencana ü.canvas.json' })
+describe('embed path with spaces (review finding C1)', () => {
+  it('parseEmbed reads the path to the end of the line', () => {
+    expect(parseEmbed('doc: flows/New editor.canvas.json\nnode: a')).toEqual({ doc: 'flows/New editor.canvas.json', node: 'a' })
+    expect(parseEmbed('doc: docs/plan ü.canvas.json  ')).toEqual({ doc: 'docs/plan ü.canvas.json' })
   })
 })

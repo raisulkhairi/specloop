@@ -1,23 +1,23 @@
 /**
- * Swimlane (pool + lajur) — geometri, operasi lajur, dan layout di dalam pool. Murni (tanpa React/store).
+ * Swimlane (pool + lanes) — geometry, lane operations, and layout inside the pool. Pure (no React/store).
  *
- * Horizontal: lajur bertumpuk ke bawah, alur kiri → kanan, judul lajur vertikal di kolom kiri.
- * Vertikal:   lajur berjajar ke kanan, alur atas → bawah, judul lajur di baris atas.
+ * Horizontal: lanes stack downward, flow left → right, vertical lane titles in the left column.
+ * Vertical:   lanes line up to the right, flow top → bottom, lane titles in the top row.
  */
 import dagre from '@dagrejs/dagre'
 import type { AppEdge, AppNode, Lane, SwimlaneNodeT } from '../types'
 import { nodeSize, POOL_TITLE_H } from './nodeFactory'
 
-export const LANE_HEAD = 44 // kolom (horizontal) / baris (vertikal) judul lajur
+export const LANE_HEAD = 44 // lane title column (horizontal) / row (vertical)
 export const LANE_MIN = 80
-const PAD = 32 // jarak isi dari tepi lajur
-const GAP = 28 // jarak antar node yang bertumpuk di lajur yang sama
+const PAD = 32 // content padding from the lane edge
+const GAP = 28 // gap between nodes stacked in the same lane
 
 export const isSwimlane = (n: AppNode): n is SwimlaneNodeT => n.type === 'swimlane'
 
 export type Band = { lane: Lane; index: number; x1: number; y1: number; x2: number; y2: number }
 
-/** Pita tiap lajur dalam koordinat kanvas. Lajur terakhir mengisi sisa ukuran pool. */
+/** Band of each lane in canvas coordinates. The last lane fills the rest of the pool. */
 export function laneBands(pool: SwimlaneNodeT): Band[] {
   const { width, height } = nodeSize(pool)
   const { x, y } = pool.position
@@ -35,7 +35,7 @@ export function laneBands(pool: SwimlaneNodeT): Band[] {
   })
 }
 
-/** Lajur pada suatu titik (null di luar pool); titik di bar judul → lajur terdekat. */
+/** Lane at a point (null outside the pool); a point on the title bar → nearest lane. */
 export function laneAt(pool: SwimlaneNodeT, p: { x: number; y: number }): Lane | null {
   const bands = laneBands(pool)
   const { width, height } = nodeSize(pool)
@@ -45,16 +45,16 @@ export function laneAt(pool: SwimlaneNodeT, p: { x: number; y: number }): Lane |
   return (bands.find((b) => (horiz ? v >= b.y1 && v <= b.y2 : v >= b.x1 && v <= b.x2)) ?? bands[0])?.lane ?? null
 }
 
-/** Semua anggota pool (gabungan anggota lajur). */
+/** All pool members (union of the lane members). */
 export const poolMembers = (pool: SwimlaneNodeT) => pool.data.lanes.flatMap((l) => l.members)
 
 const crossSize = (pool: SwimlaneNodeT) => { const s = nodeSize(pool); return pool.data.orientation === 'horizontal' ? s.height - POOL_TITLE_H : s.width }
 const setCross = (pool: SwimlaneNodeT, v: number): Partial<SwimlaneNodeT> => (pool.data.orientation === 'horizontal' ? { height: v + POOL_TITLE_H } : { width: v })
 
-/** Ukuran lajur yang efektif (lajur terakhir = sisa). */
+/** Effective lane sizes (last lane = remainder). */
 const effectiveSizes = (pool: SwimlaneNodeT) => laneBands(pool).map((b) => (pool.data.orientation === 'horizontal' ? b.y2 - b.y1 : b.x2 - b.x1))
 
-/** Ubah tebal lajur `index`; lajur sesudahnya & isinya ikut bergeser, pool memanjang/memendek. */
+/** Change the thickness of lane `index`; later lanes & their contents shift along, the pool grows/shrinks. */
 export function resizeLane(nodes: AppNode[], poolId: string, index: number, size: number): AppNode[] {
   const pool = nodes.find((n) => n.id === poolId)
   if (!pool || !isSwimlane(pool) || !pool.data.lanes[index]) return nodes
@@ -84,7 +84,7 @@ export function addLane(nodes: AppNode[], poolId: string, label: string, id: str
   })
 }
 
-/** Hapus lajur: lajur sesudahnya & isinya bergeser mengisi tempatnya; isi lajur yang dihapus dilepas dari pool. */
+/** Delete a lane: later lanes & their contents shift to fill its place; the deleted lane's contents are released from the pool. */
 export function removeLane(nodes: AppNode[], poolId: string, index: number): AppNode[] {
   const pool = nodes.find((n) => n.id === poolId)
   if (!pool || !isSwimlane(pool) || pool.data.lanes.length <= 1) return nodes
@@ -102,19 +102,19 @@ export function removeLane(nodes: AppNode[], poolId: string, index: number): App
   })
 }
 
-// ---------------------------------------------------------------- layout di dalam pool
+// ---------------------------------------------------------------- layout inside the pool
 
 export type PoolLayout = {
   width: number
   height: number
   sizes: number[]
-  /** posisi anggota relatif terhadap pojok kiri-atas pool */
+  /** member positions relative to the pool's top-left corner */
   positions: Map<string, { x: number; y: number }>
 }
 
 /**
- * Susun anggota pool: arah alur dari dagre (searah lajur), posisi melintang dikunci ke lajurnya.
- * Node di lajur yang sama yang bertabrakan di sumbu alur ditumpuk sebagai baris/kolom.
+ * Arrange pool members: flow direction from dagre (along the lanes), cross position locked to their lane.
+ * Nodes in the same lane that collide on the flow axis are stacked as rows/columns.
  */
 export function layoutPool(pool: SwimlaneNodeT, nodes: AppNode[], edges: AppEdge[], orientation = pool.data.orientation): PoolLayout {
   const horiz = orientation === 'horizontal'
@@ -131,7 +131,7 @@ export function layoutPool(pool: SwimlaneNodeT, nodes: AppNode[], edges: AppEdge
   for (const e of edges) if (laneOf.has(e.source) && laneOf.has(e.target) && e.source !== e.target) g.setEdge(e.source, e.target)
   if (ids.length) dagre.layout(g)
 
-  // sumbu alur (main) dari dagre; sumbu melintang (cross) disusun per lajur
+  // flow axis (main) from dagre; cross axis arranged per lane
   const main = new Map(ids.map((id) => { const p = g.node(id), s = size(id); return [id, horiz ? p.x - s.width / 2 : p.y - s.height / 2] }))
   const mainLen = (id: string) => (horiz ? size(id).width : size(id).height)
   const crossLen = (id: string) => (horiz ? size(id).height : size(id).width)
@@ -179,7 +179,7 @@ export function layoutPool(pool: SwimlaneNodeT, nodes: AppNode[], edges: AppEdge
     : { width: totalCross, height: Math.round(lengthMain), sizes, positions }
 }
 
-/** Terapkan layoutPool ke node (pool di posisinya sekarang). */
+/** Apply layoutPool to the nodes (pool stays at its current position). */
 export function applyPoolLayout(nodes: AppNode[], edges: AppEdge[], poolId: string, orientation?: 'horizontal' | 'vertical'): AppNode[] {
   const pool = nodes.find((n) => n.id === poolId)
   if (!pool || !isSwimlane(pool)) return nodes

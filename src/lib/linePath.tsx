@@ -3,7 +3,7 @@ import type { EdgeStyle, LineKind } from '../types'
 
 type Pt = { x: number; y: number; pos: Position }
 
-/** Path SVG untuk tipe garis, mengembalikan [path, labelX, labelY]. */
+/** SVG path for a line type; returns [path, labelX, labelY]. */
 export function linePath(line: LineKind, a: Pt, b: Pt): [string, number, number] {
   const args = { sourceX: a.x, sourceY: a.y, sourcePosition: a.pos, targetX: b.x, targetY: b.y, targetPosition: b.pos }
   if (line === 'straight') { const [p, x, y] = getStraightPath(args); return [p, x, y] }
@@ -12,14 +12,14 @@ export function linePath(line: LineKind, a: Pt, b: Pt): [string, number, number]
   return [p, x, y]
 }
 
-/** Sisi keluar untuk panah bebas berdasarkan arah dominan. */
+/** Exit sides for a free arrow based on the dominant direction. */
 export function freePositions(x1: number, y1: number, x2: number, y2: number): [Position, Position] {
   const dx = x2 - x1, dy = y2 - y1
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? [Position.Right, Position.Left] : [Position.Left, Position.Right]
   return dy >= 0 ? [Position.Bottom, Position.Top] : [Position.Top, Position.Bottom]
 }
 
-/** Atribut stroke & marker untuk gaya garis. */
+/** Stroke & marker attributes for a line style. */
 export function strokeProps(style: EdgeStyle, markerId: string) {
   return {
     style: { stroke: style.color, strokeWidth: 2, strokeDasharray: style.dashed || style.animated ? '7 5' : undefined },

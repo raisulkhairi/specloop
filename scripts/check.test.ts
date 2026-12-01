@@ -9,24 +9,24 @@ beforeEach(async () => { dir = join(await mkdtemp(join(tmpdir(), 'specsight-chec
 afterEach(async () => { await rm(join(dir, '..'), { recursive: true, force: true }) })
 
 describe('checkDir', () => {
-  it('file valid → tidak ada temuan', async () => {
+  it('valid files → no findings', async () => {
     await writeFile(join(dir, 'flows/a.canvas.json'), JSON.stringify({ nodes: [{ id: 'x', type: 'shape', data: { shape: 'process', label: 'X' } }], edges: [] }))
     await writeFile(join(dir, 'prd.md'), '# PRD\n\n```embed\ndoc: flows/a.canvas.json\nnode: x\n```\n')
     expect(await checkDir(dir)).toEqual([])
   })
-  it('JSON rusak → error dengan baris; warning normalisasi → warning', async () => {
-    await writeFile(join(dir, 'rusak.canvas.json'), '{\n  "nodes": [\n  oops\n}')
-    await writeFile(join(dir, 'aneh.canvas.json'), JSON.stringify({ nodes: [{ id: 'a', type: 'gizmo' }], edges: [] }))
+  it('broken JSON → error with line; normalization warning → warning', async () => {
+    await writeFile(join(dir, 'broken.canvas.json'), '{\n  "nodes": [\n  oops\n}')
+    await writeFile(join(dir, 'weird.canvas.json'), JSON.stringify({ nodes: [{ id: 'a', type: 'gizmo' }], edges: [] }))
     const r = await checkDir(dir)
-    expect(r).toContainEqual(expect.objectContaining({ path: 'rusak.canvas.json', level: 'error', message: expect.stringContaining('baris 3') }))
-    expect(r).toContainEqual(expect.objectContaining({ path: 'aneh.canvas.json', level: 'warning', message: expect.stringContaining('gizmo') }))
+    expect(r).toContainEqual(expect.objectContaining({ path: 'broken.canvas.json', level: 'error', message: expect.stringContaining('line 3') }))
+    expect(r).toContainEqual(expect.objectContaining({ path: 'weird.canvas.json', level: 'warning', message: expect.stringContaining('gizmo') }))
   })
-  it('embed ke file/node yang tidak ada → error; konten tak didukung → error (hilang bila Doc diedit)', async () => {
+  it('embed of a missing file/node → error; unsupported content → error (lost if the Doc is edited)', async () => {
     await writeFile(join(dir, 'flows/a.canvas.json'), JSON.stringify({ nodes: [], edges: [] }))
-    await writeFile(join(dir, 'prd.md'), '```embed\ndoc: flows/hilang.canvas.json\n```\n\n```embed\ndoc: flows/a.canvas.json\nnode: zz\n```\n\n![x](a.png)\n')
+    await writeFile(join(dir, 'prd.md'), '```embed\ndoc: flows/missing.canvas.json\n```\n\n```embed\ndoc: flows/a.canvas.json\nnode: zz\n```\n\n![x](a.png)\n')
     const r = await checkDir(dir)
     expect(r.filter((x) => x.level === 'error').map((x) => x.message)).toEqual([
-      expect.stringContaining('flows/hilang.canvas.json'), expect.stringContaining('zz'), expect.stringContaining('gambar'),
+      expect.stringContaining('flows/missing.canvas.json'), expect.stringContaining('zz'), expect.stringContaining('image'),
     ])
   })
 })

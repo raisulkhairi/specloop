@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { Btn, Sep } from './DocEditorToolbar'
 
-/** Elemen tabel (pembungkus resize bila ada) tempat kursor berada. */
+/** The table element (its resize wrapper if present) containing the cursor. */
 function tableElement(editor: Editor): HTMLElement | null {
   const { view, state } = editor
   const dom = view.domAtPos(state.selection.from).node
@@ -14,10 +14,10 @@ function tableElement(editor: Editor): HTMLElement | null {
   return (el?.closest('.tableWrapper') ?? el?.closest('table')) as HTMLElement | null
 }
 
-/** Teks kecil sebagai ikon (mis. "−Baris"). */
+/** Small text used as an icon (e.g. "−Row"). */
 const Tag = ({ children }: { children: React.ReactNode }) => <span className="text-[10.5px] font-semibold leading-none">{children}</span>
 
-/** Menu kontekstual yang muncul di atas tabel saat kursor berada di dalamnya. */
+/** Context menu shown above a table while the cursor is inside it. */
 export function TableMenu({ editor, scrollTarget }: { editor: Editor; scrollTarget?: HTMLElement | null }) {
   const st = useEditorState({
     editor,
@@ -37,25 +37,25 @@ export function TableMenu({ editor, scrollTarget }: { editor: Editor; scrollTarg
         return el ? { getBoundingClientRect: () => el.getBoundingClientRect() } : null
       }}
       options={{ placement: 'top-start', offset: 8, flip: true, shift: { padding: 8 }, scrollTarget: scrollTarget ?? undefined }}
-      role="toolbar" aria-label="Kontrol tabel"
+      role="toolbar" aria-label="Table controls"
       className="z-30 flex items-center gap-0.5 rounded-lg border border-line bg-panel p-1 shadow-xl"
     >
-      <Btn label="Tambah baris di atas" onClick={() => c().addRowBefore().run()}><BetweenHorizontalStart size={16} /></Btn>
-      <Btn label="Tambah baris di bawah" onClick={() => c().addRowAfter().run()}><BetweenHorizontalEnd size={16} /></Btn>
-      <Btn label="Hapus baris" onClick={() => c().deleteRow().run()}><Tag>−Brs</Tag></Btn>
+      <Btn label="Add row above" onClick={() => c().addRowBefore().run()}><BetweenHorizontalStart size={16} /></Btn>
+      <Btn label="Add row below" onClick={() => c().addRowAfter().run()}><BetweenHorizontalEnd size={16} /></Btn>
+      <Btn label="Delete row" onClick={() => c().deleteRow().run()}><Tag>−Row</Tag></Btn>
       <Sep />
-      <Btn label="Tambah kolom di kiri" onClick={() => c().addColumnBefore().run()}><BetweenVerticalStart size={16} /></Btn>
-      <Btn label="Tambah kolom di kanan" onClick={() => c().addColumnAfter().run()}><BetweenVerticalEnd size={16} /></Btn>
-      <Btn label="Hapus kolom" onClick={() => c().deleteColumn().run()}><Tag>−Kol</Tag></Btn>
+      <Btn label="Add column left" onClick={() => c().addColumnBefore().run()}><BetweenVerticalStart size={16} /></Btn>
+      <Btn label="Add column right" onClick={() => c().addColumnAfter().run()}><BetweenVerticalEnd size={16} /></Btn>
+      <Btn label="Delete column" onClick={() => c().deleteColumn().run()}><Tag>−Col</Tag></Btn>
       <Sep />
-      <Btn label="Gabung sel (seleksi beberapa sel dulu)" disabled={!st.merge} onClick={() => c().mergeCells().run()}><TableCellsMerge size={16} /></Btn>
-      <Btn label="Pisah sel" disabled={!st.split} onClick={() => c().splitCell().run()}><TableCellsSplit size={16} /></Btn>
+      <Btn label="Merge cells (select several cells first)" disabled={!st.merge} onClick={() => c().mergeCells().run()}><TableCellsMerge size={16} /></Btn>
+      <Btn label="Split cell" disabled={!st.split} onClick={() => c().splitCell().run()}><TableCellsSplit size={16} /></Btn>
       <Sep />
-      <Btn label="Baris judul (header) on/off" onClick={() => c().toggleHeaderRow().run()}><PanelTop size={16} /></Btn>
-      <Btn label="Kolom judul on/off" onClick={() => c().toggleHeaderColumn().run()}><PanelLeft size={16} /></Btn>
+      <Btn label="Header row on/off" onClick={() => c().toggleHeaderRow().run()}><PanelTop size={16} /></Btn>
+      <Btn label="Header column on/off" onClick={() => c().toggleHeaderColumn().run()}><PanelLeft size={16} /></Btn>
       <Sep />
       <button
-        type="button" title="Hapus tabel" aria-label="Hapus tabel"
+        type="button" title="Delete table" aria-label="Delete table"
         onMouseDown={(e) => e.preventDefault()} onClick={() => c().deleteTable().run()}
         className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-bad/15 hover:text-bad"
       ><Trash2 size={16} /></button>

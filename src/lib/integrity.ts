@@ -1,14 +1,14 @@
 /**
- * Integritas referensi antar node: setiap id yang disimpan di data node lain harus menunjuk ke node yang ada.
- * - anggota frame (`members`) & lajur swimlane (`lanes[].members`): tanpa id hilang, tanpa duplikat, tanpa diri sendiri
- * - edge: kedua ujungnya ada
- * - komentar: `target` menunjuk node yang ada
- * Murni (tanpa React/store); mengembalikan array yang SAMA bila tidak ada yang berubah supaya tidak memicu render.
+ * Referential integrity between nodes: every id stored in another node's data must point to an existing node.
+ * - frame members (`members`) & swimlane lanes (`lanes[].members`): no missing ids, no duplicates, no self-reference
+ * - edge: both ends exist
+ * - comment: `target` points to an existing node
+ * Pure (no React/store); returns the SAME array when nothing changed so it does not trigger a render.
  */
 import type { AppEdge, AppNode } from '../types'
 import { isContainer, ungroup } from './frames'
 
-/** Daftar id bersih: hanya id yang ada, unik, dan bukan container itu sendiri. `null` bila tidak berubah. */
+/** Clean id list: only ids that exist, unique, and not the container itself. `null` when unchanged. */
 function cleanIds(list: string[], ids: Set<string>, self: string): string[] | null {
   const seen = new Set<string>()
   const out = list.filter((m) => m !== self && ids.has(m) && !seen.has(m) && !!seen.add(m))
@@ -27,7 +27,7 @@ export function pruneRefs(nodes: AppNode[], edges: AppEdge[]): { nodes: AppNode[
     }
     if (n.type === 'swimlane') {
       let changed = false
-      // satu node hanya boleh berada di satu lajur pool ini (lajur pertama menang)
+      // a node may only be in one lane of this pool (the first lane wins)
       const taken = new Set<string>()
       const lanes = n.data.lanes.map((l) => {
         const kept = l.members.filter((m) => m !== n.id && ids.has(m) && !taken.has(m) && !!taken.add(m))
@@ -54,8 +54,8 @@ export function pruneRefs(nodes: AppNode[], edges: AppEdge[]): { nodes: AppNode[
 }
 
 /**
- * Hapus node beserta semua referensi ke node itu. Container (frame/swimlane) dihapus tanpa isinya:
- * anggotanya pindah ke container induk (atau jadi lepas), seperti Ctrl+Shift+G.
+ * Delete nodes along with every reference to them. Containers (frame/swimlane) are deleted without their contents:
+ * their members move to the parent container (or become free), like Ctrl+Shift+G.
  */
 export function removeNodes(nodes: AppNode[], edges: AppEdge[], removeIds: Iterable<string>): { nodes: AppNode[]; edges: AppEdge[] } {
   const drop = new Set(removeIds)

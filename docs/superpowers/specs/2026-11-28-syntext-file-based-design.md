@@ -1,106 +1,106 @@
-# Syntext berbasis file + skill `syntext`
+# File-based Syntext + `syntext` skill
 
-Tanggal: 28 Nov 2026 · Status: draf, menunggu persetujuan
+Date: 28 Nov 2026 · Status: draft, awaiting approval
 
-## Maksud dan alasan
+## Purpose and rationale
 
-Syntext dipakai developer yang membangun project dengan vibe coding. Mereka ingin melihat secara visual apakah semua yang dibuat Claude sesuai alur: flow, PRD, API contract, ERD, design system, dan sebagainya. Syntext adalah alat pribadi yang berjalan di localhost, bukan aplikasi yang di-hosting.
+Syntext is used by developers who build projects with vibe coding. They want to see visually whether everything Claude builds matches the intended flow: flows, PRDs, API contracts, ERDs, design system, and so on. Syntext is a personal tool that runs on localhost, not a hosted application.
 
-Alur yang diinginkan:
+The desired flow:
 
-1. Developer hanya menyimpan **skill `syntext`** di project-nya (`.claude/skills/syntext/`).
-2. Skill itu yang menyiapkan Syntext di device developer: clone repo, install, build, lalu menjalankan server untuk project tersebut.
-3. Developer menyuruh Claude membuat flow, PRD, design system, dan lain-lain. Claude menulisnya sebagai file di `.syntext/` di project developer, mengikuti panduan di skill.
-4. Developer membuka Syntext di browser, melihat hasilnya, dan bisa mengedit (menggeser node, menambah komentar, mengetik di Doc). Hasil edit tersimpan kembali ke file sehingga Claude bisa membacanya.
+1. The developer only keeps the **`syntext` skill** in their project (`.claude/skills/syntext/`).
+2. The skill sets up Syntext on the developer's device: clone the repo, install, build, then run the server for that project.
+3. The developer asks Claude to create flows, PRDs, a design system, and so on. Claude writes them as files in `.syntext/` in the developer's project, following the guide in the skill.
+4. The developer opens Syntext in the browser, views the result, and can edit it (move nodes, add comments, type in a Doc). Edits are saved back to the files so Claude can read them.
 
-Hambatan saat ini: semua data Syntext tersimpan di browser (localStorage dan IndexedDB). Akibatnya Claude tidak bisa menulisnya, data tidak ikut git, dan data hilang bila browser dibersihkan.
+Current obstacle: all Syntext data is stored in the browser (localStorage and IndexedDB). As a result Claude cannot write it, the data is not tracked by git, and the data is lost when the browser is cleared.
 
-## Tujuan
+## Goals
 
-- Sumber data tunggal: file di `<root project>/.syntext/`. Browser tidak lagi menyimpan dokumen di localStorage atau IndexedDB.
-- Sinkronisasi dua arah:
-  - Perubahan file oleh Claude langsung tampil di browser tanpa refresh.
-  - Edit di browser tersimpan ke file.
-- Format file mudah ditulis Claude dan mudah dibaca di diff git.
-- Skill `syntext` yang bisa:
-  - memasang dan meng-update Syntext di device,
-  - menjalankan server untuk project yang sedang dibuka,
-  - mengajari Claude format file dan cara menyusun isinya.
-- Semua fitur editor yang ada (kanvas, Doc, embed, komentar, presentasi, export) tetap berjalan.
+- Single source of truth: files in `<project root>/.syntext/`. The browser no longer stores documents in localStorage or IndexedDB.
+- Two-way sync:
+  - File changes by Claude show up in the browser immediately without a refresh.
+  - Edits in the browser are saved to files.
+- A file format that is easy for Claude to write and easy to read in a git diff.
+- A `syntext` skill that can:
+  - install and update Syntext on the device,
+  - run the server for the currently open project,
+  - teach Claude the file format and how to structure the content.
+- All existing editor features (canvas, Doc, embed, comments, presentation, export) keep working.
 
-## Non-goal
+## Non-goals
 
-- Hosting, akun, multi-user, atau kolaborasi real-time antar orang.
-- Integrasi AI di dalam Syntext. Terminal dan Syntext Agent sudah dihapus dan tidak dikembalikan. Claude bekerja dari luar, lewat file.
-- Distribusi sebagai paket npm.
-- Node type baru (misalnya swatch warna untuk design system). Design system ditulis sebagai Doc berisi tabel token dan code block.
-- Konversi Mermaid otomatis di level file. Mermaid tetap tersedia lewat paste dan Import di editor.
-- Migrasi data lama dari localStorage/IndexedDB. Data lama hanya percobaan, jadi Syntext mulai bersih (keputusan developer).
+- Hosting, accounts, multi-user, or real-time collaboration between people.
+- AI integration inside Syntext. The Terminal and Syntext Agent have been removed and are not coming back. Claude works from outside, through files.
+- Distribution as an npm package.
+- New node types (for example color swatches for a design system). A design system is written as a Doc containing token tables and code blocks.
+- Automatic Mermaid conversion at the file level. Mermaid remains available through paste and Import in the editor.
+- Migration of old data from localStorage/IndexedDB. The old data was only experimental, so Syntext starts clean (developer's decision).
 
-## Anti-goal (gagal walau secara teknis jalan)
+## Anti-goals (failure even if it technically works)
 
-- **Edit hilang diam-diam.** Edit developer di browser atau perubahan Claude di file hilang tanpa pemberitahuan.
-- **File diubah padahal tidak diedit.** Membuka sebuah file di browser menulis ulang file itu tanpa ada edit, sehingga diff git penuh noise. Format Markdown yang ditulis Claude juga tidak boleh dirapikan ulang hanya karena file dibuka. Merapikan saat developer benar-benar mengedit diperbolehkan; lihat bagian Doc.
-- **Format terlalu rumit untuk Claude.** Claude harus menebak data internal React Flow (`measured`, `internals`, posisi presisi) supaya diagramnya tampil.
-- **Project developer jadi kotor.** Syntext meninggalkan `node_modules`, build output, atau file runtime yang ikut ter-commit.
+- **Edits silently lost.** The developer's edits in the browser or Claude's changes to a file are lost without notice.
+- **Files changed without being edited.** Opening a file in the browser rewrites it without any edit, filling the git diff with noise. Markdown written by Claude must also not be reformatted just because the file was opened. Reformatting when the developer actually edits is allowed; see the Doc section.
+- **Format too complicated for Claude.** Claude has to guess React Flow internal data (`measured`, `internals`, precise positions) for the diagram to render.
+- **Developer's project gets dirty.** Syntext leaves `node_modules`, build output, or runtime files that end up committed.
 
-## Batasan
+## Constraints
 
-- Butuh Node.js dan git di device developer. Repo `raisulkhairi/specloop` harus bisa di-clone.
-- Satu server melayani satu project. Beberapa project bisa berjalan bersamaan di port yang berbeda.
-- Dikerjakan di atas kode yang ada: React + Vite + zustand di browser, Express di `server/`, logika murni di `src/lib` dan `shared/` beserta test Vitest-nya.
+- Requires Node.js and git on the developer's device. The `raisulkhairi/specloop` repo must be clonable.
+- One server serves one project. Several projects can run at the same time on different ports.
+- Built on top of the existing code: React + Vite + zustand in the browser, Express in `server/`, pure logic in `src/lib` and `shared/` along with their Vitest tests.
 
-## Pendekatan yang dipertimbangkan
+## Approaches considered
 
-1. **Server lokal sebagai pemilik file (dipilih).** Server Express membaca dan menulis `.syntext/`, memantau perubahan file, lalu memberi tahu browser lewat SSE. Browser memuat dan menyimpan file lewat API server.
-   - Kelebihan: berjalan di semua browser, ada live reload, dan hanya ada satu sumber data.
-   - Kekurangan: persistensi `useDocStore` harus diganti, dan perlu aturan konflik.
-2. **Browser membaca folder langsung (File System Access API).** Ditolak karena:
-   - hanya jalan di Chrome/Edge,
-   - harus minta izin folder setiap sesi,
-   - tidak ada event perubahan file, sehingga live reload dari Claude lambat dan rapuh.
-3. **Tetap localStorage, disinkronkan ke file.** Ditolak karena data ada di dua tempat sekaligus, rawan bentrok, dan tidak jelas mana yang benar.
+1. **Local server as file owner (chosen).** An Express server reads and writes `.syntext/`, watches for file changes, then notifies the browser over SSE. The browser loads and saves files through the server API.
+   - Pros: works in every browser, has live reload, and there is only one source of truth.
+   - Cons: `useDocStore` persistence has to be replaced, and conflict rules are needed.
+2. **Browser reads the folder directly (File System Access API).** Rejected because:
+   - it only works in Chrome/Edge,
+   - it has to ask for folder permission every session,
+   - there are no file change events, so live reload from Claude is slow and fragile.
+3. **Keep localStorage, synced to files.** Rejected because the data lives in two places at once, is prone to clashes, and it is unclear which one is correct.
 
-Developer memilih pendekatan 1.
+The developer chose approach 1.
 
-## Keputusan developer
+## Developer decisions
 
-- Pendekatan 1: server lokal sebagai pemilik file.
-- Edit Doc boleh merapikan ulang seluruh file `.md`. Konten yang tidak didukung harus diperingatkan dan dikonfirmasi dulu sebelum disimpan.
-- Claude menulis file langsung. Pengamannya adalah panduan "baca ulang sebelum edit" di skill dan cadangan `.history/` di server.
-- Data lama di browser tidak dimigrasi.
-- Bisa edit di browser, dan hasilnya tersimpan ke file.
-- Developer hanya menyimpan skill. Skill yang meng-clone dan menyiapkan Syntext di device.
-- Usulan berikut disetujui:
-  - data di `.syntext/` di project developer,
-  - clone sekali per device di `~/.syntext/app`,
-  - server dijalankan per project,
-  - skill berisi panduan isi.
-- Format Doc: **Markdown + potongan HTML**. Lihat bagian Doc di bawah.
+- Approach 1: local server as file owner.
+- Doc edits may reformat the whole `.md` file. Unsupported content must be warned about and confirmed before saving.
+- Claude writes files directly. The safeguards are the "re-read before editing" guidance in the skill and the `.history/` backups on the server.
+- Old browser data is not migrated.
+- Editing in the browser is possible, and the result is saved to files.
+- The developer only keeps the skill. The skill clones and sets up Syntext on the device.
+- The following proposals are approved:
+  - data in `.syntext/` in the developer's project,
+  - clone once per device in `~/.syntext/app`,
+  - server run per project,
+  - skill contains content guidance.
+- Doc format: **Markdown + HTML snippets**. See the Doc section below.
 
-## Desain
+## Design
 
-### 1. Struktur folder `.syntext/`
+### 1. `.syntext/` folder structure
 
 ```
-<root project>/.syntext/
-  .gitignore              # berisi: .runtime.json dan .history/
-  .runtime.json           # port & pid server yang sedang jalan (tidak di-commit)
-  .history/               # cadangan versi sebelumnya per file (tidak di-commit)
-  assets/                 # gambar: <imageId>.<ext>
-  <folder>/…              # folder Explorer = folder di disk, bisa bersarang
-    login.canvas.json     # file Editor (kanvas)
-    prd-auth.md           # file Doc
+<project root>/.syntext/
+  .gitignore              # contains: .runtime.json and .history/
+  .runtime.json           # port & pid of the running server (not committed)
+  .history/               # backups of previous versions per file (not committed)
+  assets/                 # images: <imageId>.<ext>
+  <folder>/…              # Explorer folder = folder on disk, can be nested
+    login.canvas.json     # Editor file (canvas)
+    prd-auth.md           # Doc file
 ```
 
-- Folder di Explorer sama dengan folder di disk. Root Explorer sama dengan `.syntext/`, tidak termasuk `assets/` dan `.history/`.
-- Jenis file ditentukan dari ekstensinya: `*.canvas.json` adalah kanvas, `*.md` adalah Doc. File lain diabaikan dan tidak ditampilkan.
-- Nama yang tampil di Explorer adalah nama file tanpa ekstensi. Rename di Explorer berarti rename file di disk.
-- **ID dokumen** adalah path relatif terhadap `.syntext/` dengan pemisah `/`, misalnya `flows/login.canvas.json`. ID ini dipakai di URL (`#/f/<path>`) dan di embed (`doc: flows/login.canvas.json`).
-- Nama project yang tampil di UI adalah nama folder root project developer.
-- Halaman Home (daftar project) dan konsep multi-project di store dihapus, karena satu server sama dengan satu project. Template tetap tersedia saat membuat file kanvas baru.
+- Folders in the Explorer are the same as folders on disk. The Explorer root is the same as `.syntext/`, excluding `assets/` and `.history/`.
+- The file type is determined by its extension: `*.canvas.json` is a canvas, `*.md` is a Doc. Other files are ignored and not shown.
+- The name shown in the Explorer is the file name without the extension. Renaming in the Explorer means renaming the file on disk.
+- The **document ID** is the path relative to `.syntext/` with `/` as the separator, for example `flows/login.canvas.json`. This ID is used in URLs (`#/f/<path>`) and in embeds (`doc: flows/login.canvas.json`).
+- The project name shown in the UI is the name of the developer's project root folder.
+- The Home page (project list) and the multi-project concept in the store are removed, because one server equals one project. Templates remain available when creating a new canvas file.
 
-### 2. Format file kanvas (`*.canvas.json`)
+### 2. Canvas file format (`*.canvas.json`)
 
 ```json
 {
@@ -118,28 +118,28 @@ Developer memilih pendekatan 1.
 }
 ```
 
-- **Skema mengikuti `AppNode` dan `AppEdge` yang sudah ada**, tetapi dibuat longgar untuk penulis:
-  - `position`, `width`, dan `height` boleh dikosongkan.
-  - Field `data` yang tidak diisi diberi nilai default dengan logika yang sama seperti `makeNode` (warna, ukuran shape, tinggi tabel/API/tree/sequence dari isinya).
-  - Edge tanpa `type` memakai `floating`. Gaya edge mengikuti `DEFAULT_EDGE_STYLE`.
-- **Normalisasi saat dimuat** dikerjakan oleh fungsi murni di `src/lib` yang diberi test, misalnya `normalizeCanvas(raw) → { nodes, edges, warnings, needsLayout }`.
-  - ID yang duplikat, edge ke node yang tidak ada, dan nilai yang tidak valid dibersihkan.
-  - Setiap perbaikan dicatat sebagai warning.
-- **Tata letak otomatis.** Bila ada node tanpa `position`, browser menjalankan `autoLayout` setelah node diukur. Hanya node tanpa posisi yang ditata; node yang sudah punya posisi tidak dipindah. Hasilnya lalu disimpan ke file. Ini satu-satunya penulisan otomatis tanpa edit dari developer, dan hanya terjadi sekali.
-- **Saat menyimpan, file tetap ringkas** (keputusan saya, dari pertanyaan reviewer):
-  - Field yang nilainya sama dengan default hasil normalisasi tidak ditulis. Jadi file minimal tulisan Claude tidak membengkak setelah developer menggeser satu node; yang bertambah hanya `position` dan field yang memang diubah.
-  - Tinggi node yang mengikuti isi (table, api, tree, sequence) **selalu dihitung ulang dari isinya saat dimuat** dan tidak disimpan. Lebar dan tinggi yang di-resize manual oleh developer tetap disimpan.
-  - Field sementara dibuang: `selected`, `dragging`, `measured`, `internals`, `resizing`.
-  - Posisi dibulatkan ke integer.
-  - JSON ditulis rapi dengan indentasi 2 spasi dan urutan key yang stabil, supaya diff git kecil.
-- **ID node** sebaiknya mudah dibaca (`start`, `login_api`), karena dipakai embed (`node:`) dan link elemen. Node baru yang dibuat di browser tetap memakai `uid()`.
-- Komentar, frame, swimlane, dan seluruh node type lain disimpan di file yang sama, apa adanya.
-- **Gambar:** `data.imageId` merujuk ke `assets/<imageId>.<ext>`. Upload dan paste gambar di browser menulis ke `assets/` lewat API. Export JSON tetap menyematkan gambar sebagai base64. Import JSON menulis gambarnya ke `assets/`.
+- **The schema follows the existing `AppNode` and `AppEdge`**, but is loosened for authors:
+  - `position`, `width`, and `height` may be omitted.
+  - Missing `data` fields get default values using the same logic as `makeNode` (color, shape size, table/API/tree/sequence height from their content).
+  - Edges without a `type` use `floating`. Edge style follows `DEFAULT_EDGE_STYLE`.
+- **Normalization on load** is done by a tested pure function in `src/lib`, for example `normalizeCanvas(raw) → { nodes, edges, warnings, needsLayout }`.
+  - Duplicate IDs, edges to nonexistent nodes, and invalid values are cleaned up.
+  - Every fix is recorded as a warning.
+- **Auto layout.** If any node has no `position`, the browser runs `autoLayout` after the nodes are measured. Only nodes without a position are laid out; nodes that already have a position are not moved. The result is then saved to the file. This is the only automatic write without an edit from the developer, and it happens only once.
+- **On save, the file stays compact** (my decision, from a reviewer question):
+  - Fields whose value equals the normalized default are not written. So a minimal file written by Claude does not bloat after the developer moves one node; only `position` and fields that were actually changed are added.
+  - Heights of content-sized nodes (table, api, tree, sequence) are **always recomputed from their content on load** and are not saved. Widths and heights manually resized by the developer are still saved.
+  - Transient fields are dropped: `selected`, `dragging`, `measured`, `internals`, `resizing`.
+  - Positions are rounded to integers.
+  - JSON is pretty-printed with 2-space indentation and a stable key order, to keep git diffs small.
+- **Node IDs** should be readable (`start`, `login_api`), since they are used by embeds (`node:`) and element links. New nodes created in the browser still use `uid()`.
+- Comments, frames, swimlanes, and all other node types are stored in the same file, as is.
+- **Images:** `data.imageId` refers to `assets/<imageId>.<ext>`. Uploading and pasting images in the browser writes to `assets/` through the API. JSON export still embeds images as base64. JSON import writes its images to `assets/`.
 
-### 3. Format Doc (`*.md`)
+### 3. Doc format (`*.md`)
 
-- Isinya Markdown GFM: judul, daftar, checklist, tabel, kutipan, link, dan blok kode.
-- Embed kanvas memakai blok yang sudah ada:
+- The content is GFM Markdown: headings, lists, checklists, tables, quotes, links, and code blocks.
+- Canvas embeds use the existing block:
 
   ````
   ```embed
@@ -148,96 +148,96 @@ Developer memilih pendekatan 1.
   ```
   ````
 
-- Format yang tidak ada di Markdown ditulis sebagai **potongan HTML di dalam Markdown**:
-  - warna teks dan sorotan: `<span style="color:#ef4444">…</span>`, `<mark style="background:#fde68a">…</mark>`,
-  - ukuran huruf: `<span style="font-size:18px">…</span>`,
-  - perataan paragraf atau judul: `<p align="center">…</p>`.
-  Builder memilih bentuk persisnya, asalkan bisa dibaca dua arah.
-- **Konversi dua arah.** Markdown ke HTML editor memakai `marked`, melanjutkan `src/lib/docHtml.ts`. HTML editor ke Markdown memakai library pilihan builder (misalnya `turndown` dengan aturan tambahan untuk embed, taskList, tabel, dan potongan HTML di atas). Keduanya fungsi murni yang diberi test.
-- **Aturan menyimpan** (keputusan developer):
-  - Doc hanya ditulis ke disk setelah developer benar-benar mengedit. Membuka Doc tanpa edit tidak menulis apa pun.
-  - Saat developer mengedit, seluruh file boleh diserialisasi ulang. Gaya Markdown tulisan Claude (penanda daftar, padding tabel, escaping) boleh berubah pada penyimpanan pertama.
-  - Untuk Markdown tanpa format khusus, hasil md → html → md diharapkan stabil. Test round-trip menjaga kasus umum: judul, daftar, checklist, tabel, blok kode, embed, link.
-  - **Konten yang tidak didukung tidak boleh hilang diam-diam.** Saat Doc dibuka, konversi mendeteksi konten yang tidak bisa direpresentasikan editor (misalnya HTML di luar potongan yang disepakati, footnote, gambar Markdown). Bila ada, Doc menampilkan peringatan yang menyebut bagian mana saja yang terdampak. Penyimpanan pertama harus dikonfirmasi developer; tanpa konfirmasi, file tidak ditulis. Fungsi deteksinya diberi test.
-- Fitur toolbar Doc tetap semua. Field `format: 'html'` dan konversi Markdown lama tidak dibutuhkan lagi.
+- Formatting that Markdown lacks is written as **HTML snippets inside Markdown**:
+  - text color and highlight: `<span style="color:#ef4444">…</span>`, `<mark style="background:#fde68a">…</mark>`,
+  - font size: `<span style="font-size:18px">…</span>`,
+  - paragraph or heading alignment: `<p align="center">…</p>`.
+  The builder chooses the exact form, as long as it can be read both ways.
+- **Two-way conversion.** Markdown to editor HTML uses `marked`, extending `src/lib/docHtml.ts`. Editor HTML to Markdown uses a library of the builder's choice (for example `turndown` with extra rules for embed, taskList, tables, and the HTML snippets above). Both are tested pure functions.
+- **Save rules** (developer's decision):
+  - A Doc is only written to disk after the developer actually edits it. Opening a Doc without editing writes nothing.
+  - When the developer edits, the whole file may be re-serialized. The Markdown style written by Claude (list markers, table padding, escaping) may change on the first save.
+  - For Markdown without special formatting, md → html → md is expected to be stable. Round-trip tests cover the common cases: headings, lists, checklists, tables, code blocks, embeds, links.
+  - **Unsupported content must not be silently lost.** When a Doc is opened, the conversion detects content the editor cannot represent (for example HTML outside the agreed snippets, footnotes, Markdown images). If there is any, the Doc shows a warning naming the affected parts. The first save must be confirmed by the developer; without confirmation, the file is not written. The detection function is tested.
+- All Doc toolbar features remain. The `format: 'html'` field and the old Markdown conversion are no longer needed.
 
 ### 4. Server (`server/`)
 
-- **Cara menjalankan:** `npm start -- --dir <path ke .syntext>`, atau env `SYNTEXT_DIR`.
-  - Bila `--dir` tidak diisi, dipakai `./.syntext` dari working directory.
-  - Folder dibuat bila belum ada, termasuk `.syntext/.gitignore`.
-- **Port:** default 8787. Bila sudah terpakai, dipakai port bebas berikutnya. URL yang dipakai dicetak di console dan ditulis ke `.syntext/.runtime.json` (`{ port, pid, dir }`) supaya skill bisa mendeteksi server yang sudah jalan.
-- **Akses lokal saja:** server hanya listen di `127.0.0.1` dan menolak host atau origin non-lokal. Pemeriksaan `isLocalRequest` yang dulu ada di `server/bridge.ts` bisa dipakai lagi.
-- **Keamanan path:** semua path harus berada di dalam `--dir`. Tolak `..`, path absolut, dan symlink yang keluar dari folder.
-- **API** (bentuk persisnya keputusan builder):
-  - `GET /api/tree`: daftar folder dan file beserta jenis, nama, `mtime`, dan versi (hash isi).
-  - `GET /api/file?path=`: isi file beserta versinya.
-  - `PUT /api/file?path=` dengan `baseVersion`: tulis file. Bila versi di disk sudah berbeda, server membalas `409` beserta isi terbaru.
-  - Operasi Explorer: buat folder, rename atau pindah file/folder, hapus.
-  - `GET/PUT /api/assets/<file>`: gambar.
-  - `GET /api/events` (SSE): event `changed`, `added`, `removed`, `renamed` per path, berasal dari watcher.
-  - `GET /api/info`: `{ dir, project, version }`. Dipakai skill dan UI.
-- **Watcher:** builder memilih `fs.watch` recursive atau `chokidar`.
-  - Event dari tulisan server sendiri diabaikan, dengan cara mencocokkan hash.
-  - Rentetan event digabung (debounce).
-- **Penulisan atomik:** tulis ke file sementara, lalu `rename`, supaya Claude atau browser tidak pernah membaca file setengah jadi.
-- **Cadangan versi (`.history/`)** (keputusan developer): sebelum sebuah file berubah, server menyimpan isi sebelumnya ke `.syntext/.history/<path>/<timestamp>`. Ini berlaku untuk penulisan dari browser maupun perubahan dari luar yang terdeteksi watcher. Untuk perubahan dari luar, server memakai isi terakhir yang ia ketahui di cache. Tujuannya agar edit developer yang tertimpa Claude masih bisa dipulihkan. Server menyimpan maksimal 20 versi terakhir per file (keputusan saya). Pemulihan cukup manual (developer atau Claude menyalin dari `.history/`); UI pemulihan tidak diwajibkan.
-- **Produksi:** server menyajikan `dist/`. Saat pengembangan Syntext sendiri, `npm run dev` menjalankan Vite (proxy `/api` ke server) dan server dengan `--dir` ke folder contoh di dalam repo, misalnya `examples/.syntext`.
+- **How to run:** `npm start -- --dir <path to .syntext>`, or the `SYNTEXT_DIR` env var.
+  - If `--dir` is not given, `./.syntext` in the working directory is used.
+  - The folder is created if it does not exist, including `.syntext/.gitignore`.
+- **Port:** default 8787. If it is already in use, the next free port is used. The URL in use is printed to the console and written to `.syntext/.runtime.json` (`{ port, pid, dir }`) so the skill can detect an already running server.
+- **Local access only:** the server only listens on `127.0.0.1` and rejects non-local hosts or origins. The `isLocalRequest` check that used to live in `server/bridge.ts` can be reused.
+- **Path safety:** every path must be inside `--dir`. Reject `..`, absolute paths, and symlinks that escape the folder.
+- **API** (the exact shape is the builder's decision):
+  - `GET /api/tree`: list of folders and files with type, name, `mtime`, and version (content hash).
+  - `GET /api/file?path=`: file content with its version.
+  - `PUT /api/file?path=` with `baseVersion`: write a file. If the version on disk already differs, the server responds `409` with the latest content.
+  - Explorer operations: create folder, rename or move file/folder, delete.
+  - `GET/PUT /api/assets/<file>`: images.
+  - `GET /api/events` (SSE): `changed`, `added`, `removed`, `renamed` events per path, coming from the watcher.
+  - `GET /api/info`: `{ dir, project, version }`. Used by the skill and the UI.
+- **Watcher:** the builder chooses recursive `fs.watch` or `chokidar`.
+  - Events from the server's own writes are ignored, by matching hashes.
+  - Bursts of events are coalesced (debounce).
+- **Atomic writes:** write to a temporary file, then `rename`, so Claude or the browser never reads a half-written file.
+- **Version backups (`.history/`)** (developer's decision): before a file changes, the server saves its previous content to `.syntext/.history/<path>/<timestamp>`. This applies to writes from the browser as well as external changes detected by the watcher. For external changes, the server uses the last content it knows from its cache. The goal is that developer edits overwritten by Claude can still be recovered. The server keeps at most the last 20 versions per file (my decision). Recovery is manual (the developer or Claude copies from `.history/`); a recovery UI is not required.
+- **Production:** the server serves `dist/`. When developing Syntext itself, `npm run dev` runs Vite (proxying `/api` to the server) and the server with `--dir` pointing at an example folder inside the repo, for example `examples/.syntext`.
 
 ### 5. Browser
 
-- **Store baru.** `useDocStore` tidak lagi memakai `persist` ke localStorage. Isi pohon dan dokumen datang dari API.
-  - State per dokumen yang terbuka: isi, `baseVersion`, dan penanda `dirty`.
-  - Undo/redo dan clipboard tetap disimpan di memori.
-- **Gambar.** `imageStore` (IndexedDB) diganti dengan API assets.
-- **Menyimpan.** Autosave dengan debounce (sekarang 400 ms) memanggil `PUT` dengan `baseVersion`.
-- **Perubahan dari luar** (event SSE untuk file yang sedang terbuka):
-  - Bila tidak ada edit yang belum tersimpan: muat ulang isi file. Selection dan viewport dipertahankan sebisanya, dan undo stack di-reset.
-  - Bila ada edit yang belum tersimpan, atau `PUT` dibalas `409`: **versi di disk menang**. Browser memuat versi disk dan menampilkan toast bahwa file diubah dari luar dan edit terakhir tidak tersimpan. Sebelum dibuang, edit lokal disalin ke clipboard sebagai JSON atau Markdown supaya tidak hilang tanpa jejak. (Keputusan saya; lihat bagian Keputusan builder.)
-- **Explorer** menampilkan pohon dari `/api/tree` dan ikut ter-update dari SSE. File yang ditambahkan Claude langsung muncul.
-- **File tidak valid.** File yang gagal di-parse (JSON rusak) tidak ditimpa. Editor menampilkan pesan error beserta lokasinya, dan file baru bisa diedit setelah diperbaiki. Warning dari normalisasi ditampilkan sebagai toast atau panel kecil.
-- **Embed dan link** (keputusan saya, dari pertanyaan reviewer):
-  - Embed (`doc:`) memakai path file.
-  - Link elemen menjadi **relatif**: `#/f/<path>?node=<id>`. Yang disalin ke clipboard tetap URL lengkap supaya bisa dibuka di browser, tetapi yang disimpan di komentar dan Doc adalah bentuk relatif atau token `@[Label](id)` yang sudah ada. Port dan origin bisa berubah setiap kali server dijalankan, jadi origin tidak boleh tersimpan.
-  - Link lama berformat `#/p/<project>/<file>?node=` tetap dikenali saat ditempel. Origin-nya diabaikan, lalu dicocokkan ke file di project ini bila ada.
-  - Saat file di-rename atau dipindah lewat Explorer, server memperbarui semua referensi ke path lama dalam operasi yang sama: `doc:` dan link elemen di semua `*.md`, serta link elemen di dalam komentar di semua `*.canvas.json`. Bila file di-rename di luar Syntext (oleh Claude atau git), referensi tidak diperbarui otomatis; embed yang rusak ditandai seperti sekarang.
-- **Data lama.** Isi localStorage dan IndexedDB dari versi sebelumnya diabaikan dan tidak dimigrasi (keputusan developer).
+- **New store.** `useDocStore` no longer uses `persist` to localStorage. The tree and document contents come from the API.
+  - State per open document: content, `baseVersion`, and a `dirty` flag.
+  - Undo/redo and clipboard stay in memory.
+- **Images.** `imageStore` (IndexedDB) is replaced by the assets API.
+- **Saving.** Debounced autosave (currently 400 ms) calls `PUT` with `baseVersion`.
+- **External changes** (SSE events for the currently open file):
+  - If there are no unsaved edits: reload the file content. Selection and viewport are preserved as far as possible, and the undo stack is reset.
+  - If there are unsaved edits, or `PUT` is answered with `409`: **the version on disk wins**. The browser loads the disk version and shows a toast saying the file was changed externally and the latest edits were not saved. Before being discarded, the local edits are copied to the clipboard as JSON or Markdown so they are not lost without a trace. (My decision; see the Builder decisions section.)
+- **Explorer** shows the tree from `/api/tree` and updates from SSE. Files added by Claude appear immediately.
+- **Invalid files.** Files that fail to parse (broken JSON) are not overwritten. The editor shows an error message with its location, and the file can only be edited after it is fixed. Normalization warnings are shown as a toast or a small panel.
+- **Embeds and links** (my decision, from a reviewer question):
+  - Embeds (`doc:`) use the file path.
+  - Element links become **relative**: `#/f/<path>?node=<id>`. What is copied to the clipboard is still the full URL so it can be opened in the browser, but what is stored in comments and Docs is the relative form or the existing `@[Label](id)` token. The port and origin can change every time the server runs, so the origin must not be stored.
+  - Old links in the `#/p/<project>/<file>?node=` format are still recognized when pasted. Their origin is ignored, then they are matched to a file in this project if one exists.
+  - When a file is renamed or moved through the Explorer, the server updates all references to the old path in the same operation: `doc:` and element links in all `*.md` files, and element links inside comments in all `*.canvas.json` files. If a file is renamed outside Syntext (by Claude or git), references are not updated automatically; broken embeds are flagged as they are now.
+- **Old data.** localStorage and IndexedDB contents from previous versions are ignored and not migrated (developer's decision).
 
-### 6. Skill `syntext`
+### 6. `syntext` skill
 
-- **Sumber skill** ada di repo ini: `skill/syntext/SKILL.md` beserta file referensi. Developer menyalinnya ke `<project>/.claude/skills/syntext/`. README menjelaskan caranya, misalnya dengan satu perintah `curl` atau `git` yang menyalin folder skill dari GitHub.
-- **Pemicu skill:** developer meminta flow, flowchart, alur, sequence, ERD, API contract, PRD, spesifikasi, design system, atau "tampilkan di Syntext".
-- **Isi SKILL.md (ringkas) dan file referensi:**
+- **Skill source** lives in this repo: `skill/syntext/SKILL.md` along with reference files. The developer copies it to `<project>/.claude/skills/syntext/`. The README explains how, for example with a single `curl` or `git` command that copies the skill folder from GitHub.
+- **Skill triggers:** the developer asks for a flow, flowchart, process flow, sequence, ERD, API contract, PRD, spec, design system, or "show it in Syntext".
+- **SKILL.md contents (brief) and reference files:**
   1. **Setup.**
-     - Bila `~/.syntext/app` belum ada: `git clone`, lalu `npm ci` dan `npm run build`.
-     - Bila sudah ada: `git pull`, lalu install dan build ulang hanya bila ada perubahan.
-     - Periksa dulu bahwa Node dan git tersedia.
-  2. **Jalankan.**
-     - Bila `.syntext/.runtime.json` menunjuk server yang masih hidup (`/api/info` cocok dengan dir project), pakai server itu.
-     - Bila tidak, jalankan `npm start -- --dir <root>/.syntext` di background dan beri tahu developer URL-nya.
-  3. **Menulis isi.** Skema `*.canvas.json` per node type, dengan contoh minimal untuk shape, edge, sequence (sumber Mermaid di `data`), table/ERD, api, tree, swimlane, frame, code, sticky, comment. Ditambah format Doc dan embed.
-  4. **Resep.** Flow fitur, PRD (bagian, plus embed flow dan API contract), design system (Doc dengan tabel token warna, tipografi, spacing, dan komponen), ERD dari skema, API contract dari route di kode.
-  5. **Aturan aman saat mengedit** (keputusan developer): baca ulang file tepat sebelum mengedit dan jangan memakai isi dari bacaan lama, karena developer mungkin baru saja mengedit di browser. Bila edit developer tertimpa, versi sebelumnya bisa diambil dari `.syntext/.history/`.
-  6. **Verifikasi.**
-     - Setelah menulis, cek file valid lewat `GET /api/file`, atau dengan perintah cek dari server (misalnya `npm run check -- --dir …`) yang menjalankan `normalizeCanvas` dan melaporkan warning.
-     - Lalu minta developer melihatnya di browser.
-- **Panduan konten** dipindahkan dari prompt agent lama (`server/prompt.ts` di commit `f7e5350`): bentuk flowchart dasar, warna bermakna, kapan memakai sequence/swimlane/ERD/frame, dan label yang singkat. Semuanya disesuaikan untuk menulis file, bukan memanggil tool.
+     - If `~/.syntext/app` does not exist: `git clone`, then `npm ci` and `npm run build`.
+     - If it already exists: `git pull`, then reinstall and rebuild only if something changed.
+     - First check that Node and git are available.
+  2. **Run.**
+     - If `.syntext/.runtime.json` points to a server that is still alive (`/api/info` matches the project dir), use that server.
+     - Otherwise, run `npm start -- --dir <root>/.syntext` in the background and tell the developer its URL.
+  3. **Writing content.** The `*.canvas.json` schema per node type, with minimal examples for shape, edge, sequence (Mermaid source in `data`), table/ERD, api, tree, swimlane, frame, code, sticky, comment. Plus the Doc and embed format.
+  4. **Recipes.** Feature flow, PRD (sections, plus embedded flow and API contract), design system (a Doc with token tables for color, typography, spacing, and components), ERD from a schema, API contract from routes in the code.
+  5. **Safe editing rules** (developer's decision): re-read the file right before editing and do not use content from an earlier read, since the developer may have just edited it in the browser. If a developer edit gets overwritten, the previous version can be retrieved from `.syntext/.history/`.
+  6. **Verification.**
+     - After writing, check that the file is valid via `GET /api/file`, or with a check command from the server (for example `npm run check -- --dir …`) that runs `normalizeCanvas` and reports warnings.
+     - Then ask the developer to look at it in the browser.
+- **Content guidance** is moved over from the old agent prompt (`server/prompt.ts` in commit `f7e5350`): basic flowchart shapes, meaningful colors, when to use sequence/swimlane/ERD/frame, and short labels. All of it adapted for writing files instead of calling tools.
 
-## Yang diserahkan ke builder
+## Left to the builder
 
-- Library watcher, konversi HTML ↔ Markdown, dan bentuk persis endpoint API.
-- Bentuk persis potongan HTML untuk warna, ukuran, dan perataan di `.md`, asalkan round-trip-nya diuji.
-- Cara menata kode store baru: memecah `useDocStore` atau membuat store file terpisah.
-- Detail UI untuk error file, warning normalisasi, dan toast konflik.
-- Perintah cek file untuk skill.
+- The watcher library, HTML ↔ Markdown conversion, and the exact shape of the API endpoints.
+- The exact form of the HTML snippets for color, size, and alignment in `.md`, as long as the round-trip is tested.
+- How to organize the new store code: split `useDocStore` or create a separate file store.
+- UI details for file errors, normalization warnings, and conflict toasts.
+- The file check command for the skill.
 
-## Keputusan builder (perlu dicek developer)
+## Builder decisions (for the developer to review)
 
-- **Konflik di browser:** versi di disk menang. Edit lokal yang tertimpa disalin ke clipboard dan diberi tahu lewat toast.
-- **File kanvas ringkas:** default tidak disimpan, dan tinggi node yang mengikuti isi dihitung ulang saat dimuat.
-- **Link elemen relatif,** dan diperbarui saat rename lewat Explorer (di `.md` dan di komentar kanvas).
-- **`.history/`:** maksimal 20 versi per file, dipulihkan secara manual.
-- **Home dan multi-project:** dihapus, karena satu server sama dengan satu project.
-- **Lokasi clone dan file runtime:** clone di `~/.syntext/app`, file runtime di `.syntext/.runtime.json` (di-gitignore oleh `.syntext/.gitignore`).
-- **Port:** 8787, atau port bebas berikutnya.
-- **Lokasi sumber skill:** `skill/syntext/` di repo ini, disalin manual ke project developer.
+- **Conflicts in the browser:** the version on disk wins. Overwritten local edits are copied to the clipboard and announced with a toast.
+- **Compact canvas files:** defaults are not saved, and heights of content-sized nodes are recomputed on load.
+- **Relative element links,** updated on rename through the Explorer (in `.md` and in canvas comments).
+- **`.history/`:** at most 20 versions per file, recovered manually.
+- **Home and multi-project:** removed, because one server equals one project.
+- **Clone and runtime file locations:** clone in `~/.syntext/app`, runtime file in `.syntext/.runtime.json` (gitignored by `.syntext/.gitignore`).
+- **Port:** 8787, or the next free port.
+- **Skill source location:** `skill/syntext/` in this repo, copied manually to the developer's project.

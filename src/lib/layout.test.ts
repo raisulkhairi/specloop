@@ -8,11 +8,11 @@ const edge = (s: string, t: string): AppEdge => ({ id: `${s}-${t}`, source: s, t
 const right = (n: AppNode) => n.position.x + nodeSize(n).width
 
 describe('placeUnpositioned', () => {
-  it('tanpa id → array yang sama', () => {
+  it('no ids → the same array', () => {
     const nodes = [shape('a')]
     expect(placeUnpositioned(nodes, [], [])).toBe(nodes)
   })
-  it('node yang sudah berposisi tidak berubah; node baru di kanan bounding box-nya', () => {
+  it('already-positioned nodes are unchanged; new nodes go right of their bounding box', () => {
     const nodes = [shape('a', 100, 50), shape('b', 400, 300), shape('c'), shape('d')]
     const out = placeUnpositioned(nodes, [edge('a', 'b'), edge('c', 'd')], ['c', 'd'])
     expect(out.find((n) => n.id === 'a')!.position).toEqual({ x: 100, y: 50 })
@@ -21,7 +21,7 @@ describe('placeUnpositioned', () => {
     for (const id of ['c', 'd']) expect(out.find((n) => n.id === id)!.position.x).toBeGreaterThan(maxX)
     expect(Math.min(...['c', 'd'].map((id) => out.find((n) => n.id === id)!.position.y))).toBe(50)
   })
-  it('semua node baru → tersusun mulai sekitar (0,0), tidak bertumpuk', () => {
+  it('all nodes new → arranged starting around (0,0), not overlapping', () => {
     const nodes = [shape('a'), shape('b'), shape('c')]
     const out = placeUnpositioned(nodes, [edge('a', 'b'), edge('b', 'c')], ['a', 'b', 'c'])
     const xs = out.map((n) => n.position.x), ys = out.map((n) => n.position.y)
@@ -29,7 +29,7 @@ describe('placeUnpositioned', () => {
     expect(Math.min(...ys)).toBe(0)
     expect(new Set(out.map((n) => `${n.position.x},${n.position.y}`)).size).toBe(3)
   })
-  it('komentar baru yang menempel ke node berposisi diletakkan di sampingnya', () => {
+  it('a new comment attached to a positioned node is placed beside it', () => {
     const a = shape('a', 500, 500)
     const c = makeNode({ kind: 'comment', target: 'a', text: 'x' }, { x: 0, y: 0 }, 'c')
     const out = placeUnpositioned([a, c], [], ['c'])
@@ -38,11 +38,11 @@ describe('placeUnpositioned', () => {
   })
 })
 
-describe('placeUnpositioned — diagram besar', () => {
-  it('45 node bercabang tidak saling tumpang tindih', () => {
+describe('placeUnpositioned — large diagram', () => {
+  it('45 branching nodes do not overlap each other', () => {
     const ids = Array.from({ length: 45 }, (_, i) => `n${i}`)
     const nodes = ids.map((id) => shape(id))
-    // pohon bercabang 3 + beberapa edge balik
+    // 3-way branching tree + a few back edges
     const edges = ids.slice(1).map((id, i) => edge(ids[Math.floor(i / 3)], id)).concat([edge('n40', 'n2'), edge('n30', 'n1')])
     const out = placeUnpositioned(nodes, edges, ids)
     const boxes = out.map((n) => ({ ...n.position, ...nodeSize(n) }))

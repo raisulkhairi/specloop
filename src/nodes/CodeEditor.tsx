@@ -20,7 +20,7 @@ export default function CodeEditor({ value, language, onChange }: Props) {
     <CodeMirror
       value={value}
       theme={tokyoNight}
-      // baris lebih panjang dari lebar code block turun ke bawah (tanpa scroll horizontal)
+      // lines longer than the code block width wrap down (no horizontal scrolling)
       extensions={ext ? [ext.ext, EditorView.lineWrapping] : [EditorView.lineWrapping]}
       basicSetup={BASIC}
       onChange={onChange}

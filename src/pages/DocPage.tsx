@@ -9,7 +9,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { CharacterCount, Placeholder } from '@tiptap/extensions'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { toastOffline, useDocStore } from '../store/useDocStore'
+import { keepUnsaved, toastOffline, useDocStore } from '../store/useDocStore'
 import { onFileEvent, registerDirty, registerFlush, useFiles } from '../store/useFiles'
 import { reportConflict, useConflict } from '../store/useConflict'
 import { Logo } from '../components/Logo'
@@ -36,11 +36,11 @@ const EXTENSIONS = [
   TaskList,
   TaskItem.configure({ nested: true }),
   CharacterCount,
-  Placeholder.configure({ placeholder: 'Mulai menulis…' }),
+  Placeholder.configure({ placeholder: 'Start writing…' }),
   CanvasEmbed,
 ]
 
-/** Semua embed kanvas di dokumen editor (untuk menghitung / memeriksa tautan rusak). */
+/** All canvas embeds in the editor document (to count them / check for broken links). */
 function embedRefs(node: PMNode): EmbedRef[] {
   const out: EmbedRef[] = []
   node.descendants((n) => {
@@ -53,7 +53,7 @@ function embedRefs(node: PMNode): EmbedRef[] {
 type Loaded = { html: string; md: string; version: string; unsupported: Unsupported[] }
 type SaveState = 'saved' | 'saving' | 'dirty' | 'blocked'
 
-/** Doc = file Markdown di `.specsight/`. Dimuat dulu, lalu editor dibuat dengan isi awalnya. */
+/** Doc = a Markdown file in `.specsight/`. Loaded first, then the editor is created with its initial content. */
 export function DocPage({ path }: { path: string }) {
   const [file, setFile] = useState<Loaded | 'missing' | null>(null)
   useEffect(() => {
@@ -70,10 +70,10 @@ export function DocPage({ path }: { path: string }) {
 }
 
 function Missing({ path }: { path: string }) {
-  return <div className="grid h-full place-items-center p-6 text-center"><div><p className="text-lg font-semibold text-ink/80">File tidak ditemukan</p><p className="mt-1 text-sm text-muted">{path} sudah dihapus atau dipindah dari luar Specsight.</p></div></div>
+  return <div className="grid h-full place-items-center p-6 text-center"><div><p className="text-lg font-semibold text-ink/80">File not found</p><p className="mt-1 text-sm text-muted">{path} was deleted or moved outside Specsight.</p></div></div>
 }
 
-/** Editor dokumen tulisan (rich text). Disimpan sebagai Markdown hanya setelah benar-benar diedit. */
+/** Rich-text document editor. Saved as Markdown only after it is actually edited. */
 function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
   const tree = useFiles((s) => s.tree)
   const canvases = useFiles((s) => s.canvases)
@@ -82,17 +82,17 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
   const [unsupported, setUnsupported] = useState(initial.unsupported)
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [missing, setMissing] = useState(false)
-  // state penyimpanan di ref: dipakai di callback async tanpa menunggu render
-  const sync = useRef({ base: initial.version as string | null, baseline: null as string | null, edits: new EditTracker(), confirmed: false, blocked: false, chain: Promise.resolve() })
+  // save state lives in a ref: used in async callbacks without waiting for a render
+  const sync = useRef({ base: initial.version as string | null, baseline: null as string | null, edits: new EditTracker(), confirmed: false, blocked: false, closed: false, chain: Promise.resolve() })
 
   const editor = useEditor({
     extensions: EXTENSIONS,
     content: initial.html,
-    // fokus ke isi dokumen, kecuali user sedang mengetik di input lain (mis. ganti nama di Explorer)
+    // focus the document body, unless the user is typing in another input (e.g. renaming in the Explorer)
     autofocus: document.activeElement instanceof HTMLInputElement ? false : 'start',
     editorProps: {
-      attributes: { class: 'doc-editor md', 'aria-label': 'Isi dokumen' },
-      // tempel dari Google Docs/Word: buang warna hitam/putih, latar, font & ukuran pt bawaan (Ctrl+Shift+V = tanpa format, bawaan ProseMirror)
+      attributes: { class: 'doc-editor md', 'aria-label': 'Document content' },
+      // paste from Google Docs/Word: drop default black/white colors, backgrounds, fonts & pt sizes (Ctrl+Shift+V = paste without formatting, ProseMirror default)
       transformPastedHTML: cleanPastedHtml,
     },
   })
@@ -104,10 +104,10 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
   })
 
   const currentMd = useCallback(() => (editor ? htmlToMarkdown(editor.isEmpty ? '' : editor.getHTML()) : ''), [editor])
-  // baseline: isi awal menurut editor; hanya perbedaan dari baseline yang dianggap edit
+  // baseline: the initial content as the editor sees it; only differences from the baseline count as edits
   useEffect(() => { if (editor && sync.current.baseline === null) sync.current.baseline = currentMd() }, [editor, currentMd])
 
-  /** Ganti isi editor dengan versi disk (tanpa menandai sebagai edit). */
+  /** Replace the editor content with the disk version (without marking it as an edit). */
   const reload = useCallback(async () => {
     const s = sync.current
     let file: { content: string; version: string }
@@ -124,49 +124,59 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
     s.baseline = currentMd()
   }, [editor, path, currentMd])
 
-  // versi disk menang; edit developer disimpan di banner bentrok supaya bisa dipakai lagi
-  const discardLocal = useCallback(() => reportConflict({ path, kind: 'doc', mine: currentMd() }), [path, currentMd])
+  // the disk version wins; the developer's edits are kept in the conflict banner so they can be reused
+  const discardLocal = useCallback((mine?: string) => reportConflict({ path, kind: 'doc', mine: mine ?? currentMd() }), [path, currentMd])
 
   const unsupportedRef = useRef(unsupported)
   useEffect(() => { unsupportedRef.current = unsupported }, [unsupported])
 
-  const saveNow = useCallback(async (ask = false) => {
+  /** `md`: content taken when the Doc closes (the editor may be gone by the time this save runs) */
+  const saveNow = useCallback(async (ask = false, md?: string) => {
     const s = sync.current
     if (!s.edits.dirty || (s.blocked && !ask)) return
     const mark = s.edits.beginSave()
-    const text = docWriteText(currentMd(), s.baseline ?? '')
+    const text = docWriteText(md ?? currentMd(), s.baseline ?? '')
     if (text === null) { s.edits.saved(mark); setSaveState(s.edits.dirty ? 'dirty' : 'saved'); return }
     if (unsupportedRef.current.length && !s.confirmed) {
       const ok = await confirmDialog({
-        title: 'Simpan dan hapus konten tak didukung?',
-        message: `Doc ini berisi ${unsupportedRef.current.length} bagian yang tidak bisa ditampilkan editor. Bagian itu akan hilang dari file bila disimpan.`,
-        confirmLabel: 'Simpan', danger: true,
+        title: 'Save and remove unsupported content?',
+        message: `This Doc contains ${unsupportedRef.current.length} part(s) the editor cannot display. They will be lost from the file if you save.`,
+        confirmLabel: 'Save', danger: true,
       })
       if (!ok) { s.blocked = true; setSaveState('blocked'); return }
       s.confirmed = true; s.blocked = false
     }
     setSaveState('saving')
     let r: Awaited<ReturnType<typeof writeFile>>
-    try { r = await writeFile(path, text, s.base) } catch (err) { toastOffline(err); setSaveState('dirty'); return }
-    // ketikan yang masuk selama PUT berjalan tetap belum tersimpan → disimpan oleh debounce berikutnya
+    try { r = await writeFile(path, text, s.base) } catch (err) {
+      // closed while the server is unreachable: the editor is gone, keep the edits in the conflict banner
+      if (s.closed) await keepUnsaved(path, 'doc', text)
+      else { toastOffline(err); setSaveState('dirty') }
+      return
+    }
+    // keystrokes that arrive while the PUT is in flight stay unsaved → saved by the next debounce
     if (r.ok) { s.base = r.version; s.baseline = text.trimEnd(); s.edits.saved(mark); setSaveState(s.edits.dirty ? 'dirty' : 'saved'); setUnsupported([]); return }
+    // after the Doc closed, the editor is gone: keep the edits that were being saved, nothing to reload
+    if (s.closed) { await discardLocal(text); return }
     await discardLocal()
     await reload()
   }, [path, currentMd, discardLocal, reload])
 
-  /** simpan berurutan (baseVersion bergantung pada penyimpanan sebelumnya) */
-  const save = useCallback((ask = false) => {
+  /** save sequentially (baseVersion depends on the previous save) */
+  const save = useCallback((ask = false, md?: string) => {
     const s = sync.current
-    s.chain = s.chain.then(() => saveNow(ask), () => saveNow(ask))
+    s.chain = s.chain.then(() => saveNow(ask, md), () => saveNow(ask, md))
     return s.chain
   }, [saveNow])
 
-  // edit pengguna → tandai dan simpan (debounce); simpan juga saat Doc ditutup
+  useEffect(() => () => { sync.current.closed = true }, [])
+
+  // user edit → mark and save (debounced); also save when the Doc is closed
   useEffect(() => {
     if (!editor) return
     const timer: { id?: ReturnType<typeof setTimeout> } = {}
     const onUpdate = ({ transaction }: { transaction: import('@tiptap/pm/state').Transaction }) => {
-      // Tiptap juga mengirim update tanpa perubahan isi (mis. saat Doc baru dibuka) → bukan edit
+      // Tiptap also sends updates without content changes (e.g. when a Doc was just opened) → not an edit
       if (!transaction.docChanged) return
       sync.current.edits.edit()
       if (!sync.current.blocked) setSaveState('dirty')
@@ -176,10 +186,13 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
     editor.on('update', onUpdate)
     const unregister = registerFlush(() => { clearTimeout(timer.id); return save() })
     const unregisterDirty = registerDirty(() => sync.current.edits.dirty)
-    return () => { editor.off('update', onUpdate); unregister(); unregisterDirty(); clearTimeout(timer.id); void save() }
-  }, [editor, save])
+    return () => {
+      editor.off('update', onUpdate); unregister(); unregisterDirty(); clearTimeout(timer.id)
+      void save(false, sync.current.edits.dirty ? currentMd() : undefined)
+    }
+  }, [editor, save, currentMd])
 
-  // perubahan file dari luar (Claude, editor lain)
+  // file changes from outside (Claude, other editors)
   useEffect(() => onFileEvent((e) => {
     const diskVersion = externalVersion(e, path, useFiles.getState().tree)
     if (diskVersion === undefined) return
@@ -192,7 +205,7 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
     })()
   }), [path, discardLocal, reload])
 
-  // "Pakai edit saya" dari banner bentrok → isi file sudah diganti, muat ulang ke editor
+  // "Use my edits" from the conflict banner → the file content was replaced, reload it into the editor
   useEffect(() => useConflict.subscribe((s, prev) => {
     if (s.restored && s.restored !== prev.restored && s.restored.path === path) void reload()
   }), [path, reload])
@@ -230,7 +243,7 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
             onChange={(e) => setTitle(e.target.value)}
             onBlur={commitName}
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setTitle(name); e.currentTarget.blur() } }}
-            aria-label="Nama file"
+            aria-label="File name"
             className="w-[min(420px,50vw)] truncate rounded bg-transparent text-[15px] font-semibold outline-none focus:bg-card"
           />
         </div>
@@ -242,16 +255,16 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
         <div className="flex items-start gap-2.5 border-b border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-[13px] text-amber-100" role="alert">
           <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-300" />
           <div className="min-w-0 flex-1">
-            <p>{saveState === 'blocked' ? 'Perubahan tidak disimpan. ' : ''}Doc ini berisi konten yang tidak didukung editor dan akan hilang bila disimpan:</p>
+            <p>{saveState === 'blocked' ? 'Changes not saved. ' : ''}This Doc contains content the editor does not support, and it will be lost if you save:</p>
             <ul className="mt-1 list-disc pl-5 font-mono text-[12px] text-amber-100/80">
-              {unsupported.map((u, i) => <li key={i} className="truncate">baris {u.line}: {u.kind} — {u.snippet}</li>)}
+              {unsupported.map((u, i) => <li key={i} className="truncate">line {u.line}: {u.kind} — {u.snippet}</li>)}
             </ul>
           </div>
-          {saveState === 'blocked' && <button onClick={() => void save(true)} className="shrink-0 rounded-lg border border-amber-300/40 px-2.5 py-1 hover:bg-amber-400/10">Simpan sekarang</button>}
+          {saveState === 'blocked' && <button onClick={() => void save(true)} className="shrink-0 rounded-lg border border-amber-300/40 px-2.5 py-1 hover:bg-amber-400/10">Save now</button>}
         </div>
       )}
 
-      {/* klik area kosong di sekitar halaman → kursor ke akhir dokumen */}
+      {/* click on the empty area around the page → cursor to the end of the document */}
       <div ref={setScroller} className="scroll-thin min-h-0 flex-1 overflow-y-auto bg-bg px-4" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); editor?.commands.focus('end') } }}>
         <div className="mx-auto my-8 max-w-[820px] rounded-xl border border-line bg-surface px-8 py-10 leading-relaxed shadow-lg sm:px-14" style={{ fontSize: DEFAULT_FONT_SIZE }}>
           <EditorContent editor={editor} />
@@ -259,8 +272,8 @@ function DocEditor({ path, initial }: { path: string; initial: Loaded }) {
         </div>
       </div>
       <footer className="flex h-7 shrink-0 items-center border-t border-line bg-panel px-4 font-mono text-[11px] text-dim">
-        {info?.words ?? 0} kata{embeds.length > 0 && <> · {embeds.length} embed{broken > 0 && <span className="text-bad"> ({broken} rusak)</span>}</>}
-        {' · '}{saveState === 'saved' ? 'tersimpan ke file' : saveState === 'saving' ? 'menyimpan…' : saveState === 'blocked' ? <span className="text-amber-300">tidak tersimpan</span> : 'belum tersimpan'}
+        {info?.words ?? 0} words{embeds.length > 0 && <> · {embeds.length} embed{broken > 0 && <span className="text-bad"> ({broken} broken)</span>}</>}
+        {' · '}{saveState === 'saved' ? 'saved to file' : saveState === 'saving' ? 'saving…' : saveState === 'blocked' ? <span className="text-amber-300">not saved</span> : 'unsaved'}
       </footer>
       {picker && <EmbedPicker onPick={insertEmbed} onClose={() => { setPicker(false); editor?.commands.focus() }} />}
     </div>

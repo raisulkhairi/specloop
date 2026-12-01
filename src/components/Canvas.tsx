@@ -39,18 +39,18 @@ const edgeTypes: EdgeTypes = { floating: FloatingEdge }
 const defaultEdgeOptions = { type: 'floating', markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18, color: '#8b93a7' } }
 
 export const DND_MIME = 'application/x-specsight'
-/** Shortcut align gaya Figma: Alt+A/H/D, Alt+W/V/S, Alt+Shift+H/V. */
+/** Figma-style align shortcuts: Alt+A/H/D, Alt+W/V/S, Alt+Shift+H/V. */
 const ARRANGE_KEYS: Record<string, ArrangeOp> = { KeyA: 'left', KeyH: 'hcenter', KeyD: 'right', KeyW: 'top', KeyV: 'vcenter', KeyS: 'bottom' }
 const ARRANGE_KEYS_SHIFT: Record<string, ArrangeOp> = { KeyH: 'distribute-h', KeyV: 'distribute-v' }
 
-/** Gambar dari clipboard: `files`, plus `items` (Chromium/Wayland kadang hanya mengisi `items`). */
+/** Images from the clipboard: `files`, plus `items` (Chromium/Wayland sometimes only fills `items`). */
 function clipboardImages(cd: DataTransfer): File[] {
   const files = imageFiles(cd.files)
   if (files.length) return files
   return imageFiles([...cd.items].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter((f): f is File => !!f))
 }
 
-/** Sidik jari paste gambar terakhir: deteksi clipboard yang belum diperbarui (paste kedua yang sama tetap lolos). */
+/** Fingerprint of the last pasted image: detects a clipboard that has not been updated (a second identical paste still goes through). */
 let lastPasteHash = ''
 async function isRepeatPaste(files: File[]): Promise<boolean> {
   const digest = await crypto.subtle.digest('SHA-1', await new Blob(files).arrayBuffer())
@@ -70,7 +70,7 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
   const onEdgesChange = useDocStore((s) => s.onEdgesChange)
   const onConnect = useDocStore((s) => s.onConnect)
   const { screenToFlowPosition, fitView } = useReactFlow()
-  // dibuka dari embed di Doc → pilih elemennya & arahkan kamera ke sana
+  // opened from an embed in a Doc → select the element & move the camera to it
   const focusId = useFocusRequest((s) => s.nodeId)
   const initialized = useNodesInitialized()
   useEffect(() => {
@@ -79,13 +79,13 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
     const st = useDocStore.getState()
     if (!st.nodes.some((n) => n.id === focusId)) return
     useDocStore.setState({ nodes: st.nodes.map((n) => ({ ...n, selected: n.id === focusId }) as AppNode) })
-    // tunggu fitView awal kanvas selesai
+    // wait for the canvas's initial fitView to finish
     const t = setTimeout(() => fitView({ nodes: [{ id: focusId }], padding: 0.35, maxZoom: 1, duration: 400 }), 60)
     return () => clearTimeout(t)
   }, [focusId, initialized, fitView])
-  const pointer = useRef<{ x: number; y: number } | null>(null) // posisi kursor terakhir di kanvas (layar)
+  const pointer = useRef<{ x: number; y: number } | null>(null) // last cursor position on the canvas (screen)
   const importMermaidText = useMermaidImport()
-  // frame dirender lebih dulu dan zIndex rendah → selalu di belakang isinya, juga saat terpilih
+  // frames render first with a low zIndex → always behind their contents, even when selected
   const presenting = usePresentation((s) => s.active)
   const presSteps = usePresentation((s) => s.steps)
   const nodeState = usePresentation((s) => s.nodeState)
@@ -93,15 +93,15 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
   const ordered = useMemo(() => {
     const inSteps = new Set(presSteps.map((s) => s.nodeId))
     return frameFirst(nodes).map((n) => {
-      // React Flow menaikkan zIndex node terpilih +1000 (elevateNodesOnSelect); tanpa kompensasi, container
-      // terpilih naik ke 0 dan menutupi semua panah di dalamnya sehingga panah tidak bisa diklik
+      // React Flow raises the zIndex of selected nodes by +1000 (elevateNodesOnSelect); without compensation a selected
+      // container rises to 0 and covers every arrow inside it, so the arrows cannot be clicked
       const base = isContainer(n) ? { ...n, zIndex: n.selected ? -2000 : -1000 }
-        // komentar: pin di atas semua elemen supaya kartu thread-nya mengambang; ukuran mengikuti pin
-        // (komentar lama tersimpan dengan width 300 → dibuang)
+        // comment: pin above all elements so its thread card floats; size follows the pin
+        // (old comments were saved with width 300 → dropped)
         : n.type === 'comment' ? { ...n, width: undefined, height: undefined, zIndex: 1000 }
         : n
       if (!presenting) return base
-      // current / past / future untuk node yang termasuk alur; frame & node lain (code, catatan) sebagai konteks
+      // current / past / future for nodes in the flow; frames & other nodes (code, notes) as context
       const cls = nodeState.get(n.id) ?? (isContainer(n) && !inSteps.has(n.id) ? 'frame' : inSteps.has(n.id) ? 'future' : 'context')
       return { ...base, className: `pres-${cls}` }
     })
@@ -110,7 +110,7 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
     () => (presenting ? edges.map((e) => ({ ...e, className: `pres-${edgeState.get(e.id) ?? 'future'}` })) : edges),
     [edges, presenting, edgeState],
   )
-  /** posisi awal frame yang di-drag & anggotanya (anggota ikut bergeser sejauh frame-nya) */
+  /** start position of dragged frames & their members (members move as far as their frame) */
   const groupDrag = useRef<{ frames: Map<string, { x: number; y: number }>; members: Map<string, { x: number; y: number; frame: string }> } | null>(null)
 
   const onDragStart = useCallback((dragged: AppNode[]) => {
@@ -140,7 +140,7 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
       return { ...n, position: { x: m.x + p.x - s0.x, y: m.y + p.y - s0.y } } as AppNode
     }), st.edges)
   }, [])
-  // drop: node yang mendarat di dalam frame jadi anggotanya, yang keluar dilepas
+  // drop: nodes landing inside a frame become its members, those moved out are released
   const onDragStop = useCallback((dragged: AppNode[]) => {
     groupDrag.current = null
     const st = useDocStore.getState()
@@ -148,14 +148,14 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
     if (next !== st.nodes) st.setGraph(next, st.edges)
   }, [])
 
-  /** Titik tempel: kursor terakhir di kanvas, atau tengah viewport. */
+  /** Paste point: last cursor position on the canvas, or the viewport center. */
   const pastePoint = useCallback(() => {
     if (pointer.current) return screenToFlowPosition(pointer.current)
     const el = document.querySelector('.react-flow')?.getBoundingClientRect()
     return el ? screenToFlowPosition({ x: el.x + el.width / 2, y: el.y + el.height / 2 }) : { x: 0, y: 0 }
   }, [screenToFlowPosition])
 
-  // Paste: gambar dari clipboard → node gambar; URL gambar → diunduh; penanda internal → paste node
+  // Paste: image from the clipboard → image node; image URL → downloaded; internal marker → paste nodes
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
       if (isTyping(e.target) || !e.clipboardData || usePresentation.getState().active) return
@@ -164,17 +164,17 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
       if (files.length) {
         e.preventDefault()
         if (await isRepeatPaste(files)) {
-          toast('Gambar ini sama persis dengan yang baru saja ditempel — clipboard belum berubah. Jika baru Copy as PNG di Figma, tunggu notifikasi "Copied" lalu paste lagi. (Paste sekali lagi untuk tetap menempel.)', 'info')
+          toast('This image is identical to the one just pasted — the clipboard has not changed yet. If you just used Copy as PNG in Figma, wait for the "Copied" notification and paste again. (Paste once more to paste it anyway.)', 'info')
           return
         }
         await addImagesToCanvas(files, pastePoint())
         return
       }
-      // ada data gambar tapi tidak terbaca → jangan sampai jatuh ke clipboard internal (gambar lama)
+      // there is image data but it is unreadable → do not fall through to the internal clipboard (old image)
       const hasImage = [...cd.types].some((t) => t === 'Files' || t.startsWith('image/'))
       const text = e.clipboardData.getData('text/plain').trim()
       if (text.startsWith(CLIPBOARD_MARKER)) { e.preventDefault(); useDocStore.getState().paste(); return }
-      // markup <svg> (Figma "Copy as SVG", situs ikon) atau data URL gambar → gambar
+      // <svg> markup (Figma "Copy as SVG", icon sites) or an image data URL → image
       const svg = extractSvgMarkup(text, e.clipboardData.getData('text/html'))
       const dataFile = svg ? svgMarkupToFile(svg) : dataUrlToFile(text)
       if (dataFile) {
@@ -182,14 +182,14 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
         await addImagesToCanvas([dataFile], pastePoint())
         return
       }
-      // teks Mermaid (flowchart/graph/sequenceDiagram/erDiagram) atau SQL CREATE TABLE → diagram di posisi kursor
+      // Mermaid text (flowchart/graph/sequenceDiagram/erDiagram) or SQL CREATE TABLE → diagram at the cursor position
       if (detectMermaid(text) || looksLikeSql(text)) {
         e.preventDefault()
         const err = importMermaidText(text, pastePoint())
-        if (err) toast(`Tidak bisa diimpor — ${err}`, 'error')
+        if (err) toast(`Could not import — ${err}`, 'error')
         return
       }
-      // keluaran perintah `tree` → elemen struktur folder
+      // output of the `tree` command → folder structure element
       if (looksLikeTree(text)) {
         e.preventDefault()
         const n = makeNode({ kind: 'tree', source: text }, pastePoint())
@@ -201,12 +201,12 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
       if (src) {
         e.preventDefault()
         try { await addImagesToCanvas([await fetchImageUrl(src)], pastePoint()) }
-        catch { toast('Tidak bisa mengambil gambar dari URL itu (diblokir CORS). Salin gambarnya langsung, bukan alamatnya.', 'error') }
+        catch { toast('Could not fetch the image from that URL (blocked by CORS). Copy the image itself, not its address.', 'error') }
         return
       }
-      if (hasImage) { e.preventDefault(); toast('Gambar di clipboard tidak bisa dibaca browser. Coba copy ulang dari sumbernya.', 'error'); return }
-      // clipboard sistem kosong (penanda gagal ditulis) → tempel node yang disalin di aplikasi (jika ada).
-      // Teks biasa dari luar TIDAK memicu ini, supaya paste dari aplikasi lain tidak menempel node lama.
+      if (hasImage) { e.preventDefault(); toast('The browser cannot read the image on the clipboard. Try copying it again from the source.', 'error'); return }
+      // system clipboard is empty (the marker failed to write) → paste the nodes copied in the app (if any).
+      // Plain text from outside does NOT trigger this, so pasting from another app does not paste old nodes.
       if (!text && !cd.types.length && useDocStore.getState().clipboard) { e.preventDefault(); useDocStore.getState().paste() }
     }
     window.addEventListener('paste', onPaste)
@@ -234,13 +234,13 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
     [screenToFlowPosition],
   )
 
-  // Shortcut keyboard: undo/redo, copy/paste, duplicate, select all
+  // Keyboard shortcuts: undo/redo, copy/paste, duplicate, select all
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || usePresentation.getState().active) return
       const st = useDocStore.getState()
       const mod = e.ctrlKey || e.metaKey
-      // Alt+huruf (pakai e.code supaya tetap jalan di Mac yang mengubah e.key saat Option ditekan)
+      // Alt+letter (uses e.code so it still works on Mac, which changes e.key while Option is held)
       if (e.altKey && !mod) {
         const op: ArrangeOp | undefined = (e.shiftKey ? ARRANGE_KEYS_SHIFT : ARRANGE_KEYS)[e.code]
         if (op && st.nodes.filter((n) => n.selected).length > 1) { e.preventDefault(); st.arrangeSelected(op) }
@@ -274,7 +274,7 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
-      // double-click pada panah → tambah / ubah label-nya
+      // double-click on an arrow → add / edit its label
       onEdgeDoubleClick={presenting ? undefined : (e, edge) => { e.stopPropagation(); useEdgeLabelEdit.setState({ id: edge.id }) }}
       onNodeDragStart={(_, __, ns) => onDragStart(ns)}
       onNodeDrag={(_, __, ns) => onDrag(ns)}

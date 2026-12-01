@@ -1,7 +1,7 @@
 /**
- * Frame/grup & container — logika murni (tanpa React/store) supaya mudah diuji.
- * Container = frame (anggota di `data.members`) atau swimlane/pool (anggota per lajur di `data.lanes[].members`).
- * Keanggotaan bersifat eksplisit (anggota langsung; container boleh bersarang).
+ * Frames/groups & containers — pure logic (no React/store) so it is easy to test.
+ * Container = frame (members in `data.members`) or swimlane/pool (members per lane in `data.lanes[].members`).
+ * Membership is explicit (direct members; containers may be nested).
  */
 import type { AppNode, FrameNodeT, SwimlaneNodeT } from '../types'
 import { makeNode, nodeSize } from './nodeFactory'
@@ -19,7 +19,7 @@ const inside = (p: { x: number; y: number }, r: Rect) => p.x >= r.x && p.x <= r.
 const center = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 const area = (r: Rect) => r.w * r.h
 
-/** id anak → id container induk langsung (hanya node yang masih ada). */
+/** child id → id of the direct parent container (only nodes that still exist). */
 export function parentMap(nodes: AppNode[]): Map<string, string> {
   const ids = new Set(nodes.map((n) => n.id))
   const out = new Map<string, string>()
@@ -27,7 +27,7 @@ export function parentMap(nodes: AppNode[]): Map<string, string> {
   return out
 }
 
-/** Semua keturunan container (anggota, anggota dari container anggota, …). Aman terhadap siklus. */
+/** All descendants of a container (members, members of member containers, …). Safe against cycles. */
 export function descendants(frameId: string, nodes: AppNode[]): Set<string> {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const out = new Set<string>()
@@ -40,7 +40,7 @@ export function descendants(frameId: string, nodes: AppNode[]): Set<string> {
   return out
 }
 
-/** Container terkecil yang memuat titik tengah node (tidak termasuk dirinya & keturunannya). */
+/** Smallest container containing the node's center (excluding itself & its descendants). */
 export function frameAt(nodes: AppNode[], node: AppNode): FrameNodeT | SwimlaneNodeT | null {
   const c = center(rectOf(node))
   const own = isContainer(node) ? descendants(node.id, nodes) : new Set<string>()
@@ -55,11 +55,11 @@ export function frameAt(nodes: AppNode[], node: AppNode): FrameNodeT | SwimlaneN
   return best
 }
 
-/** Lajur tempat node berada di dalam pool (null bila bukan anggota). */
+/** Lane the node belongs to within the pool (null if not a member). */
 const laneOfMember = (pool: SwimlaneNodeT, id: string) => pool.data.lanes.find((l) => l.members.includes(id))?.id ?? null
 
 export type Target = { container: string | null; lane: string | null }
-/** Pindahkan id ke container/lajur tujuan (hapus dari tempat lama). */
+/** Move ids to the target container/lane (removing them from the old one). */
 export function applyTargets(nodes: AppNode[], targets: Map<string, Target>): AppNode[] {
   if (!targets.size) return nodes
   return nodes.map((n) => {
@@ -81,14 +81,14 @@ export function applyTargets(nodes: AppNode[], targets: Map<string, Target>): Ap
   })
 }
 
-/** Tujuan untuk satu node menurut posisinya: container terkecil + lajur (bila pool). */
+/** Target for one node based on its position: smallest container + lane (if a pool). */
 function targetFor(nodes: AppNode[], n: AppNode): Target {
   const f = frameAt(nodes, n)
   if (!f) return { container: null, lane: null }
   return { container: f.id, lane: isSwimlane(f) ? laneAt(f, center(rectOf(n)))?.id ?? null : null }
 }
 
-/** Setelah node di-drop: pindahkan keanggotaannya ke container/lajur tempat ia mendarat (atau lepas). */
+/** After nodes are dropped: move their membership to the container/lane they landed in (or detach). */
 export function reassignDropped(nodes: AppNode[], droppedIds: Iterable<string>): AppNode[] {
   const dropped = new Set(droppedIds)
   const parents = parentMap(nodes)
@@ -96,7 +96,7 @@ export function reassignDropped(nodes: AppNode[], droppedIds: Iterable<string>):
   const targets = new Map<string, Target>()
   for (const n of nodes) {
     if (!dropped.has(n.id) || n.type === 'arrow') continue
-    // anggota dari container yang ikut di-drag bersama tetap di container itu
+    // members of a container dragged along with it stay in that container
     const p = parents.get(n.id)
     if (p && dropped.has(p)) continue
     const t = targetFor(nodes, n)
@@ -107,7 +107,7 @@ export function reassignDropped(nodes: AppNode[], droppedIds: Iterable<string>):
   return applyTargets(nodes, targets)
 }
 
-/** Kotak pembungkus beberapa node + padding frame. */
+/** Bounding box of several nodes + frame padding. */
 export function frameBoundsFor(nodes: AppNode[]): Rect {
   const rs = nodes.map(rectOf)
   const x1 = Math.min(...rs.map((r) => r.x)), y1 = Math.min(...rs.map((r) => r.y))
@@ -123,8 +123,8 @@ function ancestors(id: string, parents: Map<string, string>): Set<string> {
 }
 
 /**
- * Bungkus node dengan frame baru. Anggota = node yang dipilih minus yang induknya juga dipilih.
- * Jika semua anggota berasal dari container yang sama, frame baru menjadi anggota container itu.
+ * Wrap nodes in a new frame. Members = selected nodes minus those whose parent is also selected.
+ * If all members come from the same container, the new frame becomes a member of that container.
  */
 export function groupNodes(nodes: AppNode[], ids: string[], opts: { title?: string; color?: string; id?: string } = {}): { nodes: AppNode[]; frame: FrameNodeT } | null {
   const want = new Set(ids)
@@ -139,12 +139,12 @@ export function groupNodes(nodes: AppNode[], ids: string[], opts: { title?: stri
   const targets = new Map<string, Target>(top.map((n) => [n.id, { container: frame.id, lane: null }]))
   const hostNode = host ? nodes.find((n) => n.id === host) : undefined
   if (hostNode) targets.set(frame.id, { container: host, lane: isSwimlane(hostNode) ? laneAt(hostNode, center(rectOf(frame)))?.id ?? null : null })
-  // frame baru belum ada di array saat target diterapkan ke container lain → tambahkan lalu terapkan
+  // the new frame is not in the array yet when targets are applied to other containers → add it, then apply
   const next = applyTargets([frame, ...nodes], targets).map((n) => (n.id === frame.id ? frame : n))
   return { nodes: next, frame }
 }
 
-/** Hapus frame tanpa menghapus isinya; anggota naik ke container induknya (lajur menurut posisi bila pool). */
+/** Delete frames without deleting their contents; members move up to the parent container (lane by position if a pool). */
 export function ungroup(nodes: AppNode[], frameIds: string[]): AppNode[] {
   const drop = new Set(frameIds)
   const parents = parentMap(nodes)
@@ -161,19 +161,19 @@ export function ungroup(nodes: AppNode[], frameIds: string[]): AppNode[] {
       targets.set(m, { container: host ?? null, lane: h && isSwimlane(h) ? laneAt(h, center(rectOf(byId.get(m)!)))?.id ?? null : null })
     }
   }
-  // frame yang dihapus juga keluar dari daftar anggota induknya
+  // deleted frames are also removed from their parent's member list
   for (const id of drop) targets.set(id, { container: null, lane: null })
   return applyTargets(nodes.filter((n) => !drop.has(n.id)), targets)
 }
 
-/** Urutan render: container dulu (besar → kecil) supaya berada di belakang isinya. */
+/** Render order: containers first (large → small) so they sit behind their contents. */
 export function frameFirst(nodes: AppNode[]): AppNode[] {
   const frames = nodes.filter(isContainer)
   if (!frames.length) return nodes
   return [...frames.sort((a, b) => area(rectOf(b)) - area(rectOf(a))), ...nodes.filter((n) => !isContainer(n))]
 }
 
-/** Ganti id anggota setelah copy/paste; anggota yang tidak ikut disalin dibuang. */
+/** Remap member ids after copy/paste; members that were not copied are dropped. */
 export function remapMembers(nodes: AppNode[], map: Map<string, string>): AppNode[] {
   const remap = (ms: string[]) => ms.filter((m) => map.has(m)).map((m) => map.get(m)!)
   return nodes.map((n) =>

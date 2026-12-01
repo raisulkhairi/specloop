@@ -1,27 +1,27 @@
 /**
- * Elemen "Komentar": thread catatan di kanvas, opsional menempel ke satu node.
- * Fungsi murni (tanpa React/store) supaya bisa diuji dan dipakai bersama node dan layout.
+ * "Comment" element: a note thread on the canvas, optionally attached to one node.
+ * Pure functions (no React/store) so they can be tested and shared by the node and layout.
  */
 import type { AppNode, CommentData, CommentMsg } from '../types'
 import { uid } from './id'
 import { nodeSize } from './nodeFactory'
 
-/** jarak komentar dari node yang dikomentari */
+/** distance of a comment from the commented node */
 export const COMMENT_GAP = 40
-/** jarak maksimum pin komentar dari tepi node yang dikomentari (pin tidak bisa lebih jauh dari ini) */
+/** max distance of the comment pin from the commented node's edge (the pin can't go farther than this) */
 export const COMMENT_MAX_GAP = 64
-/** ukuran pin komentar sebelum diukur React Flow */
+/** comment pin size before React Flow measures it */
 const PIN = 36
 
 export const commentMsg = (text: string, at = Date.now()): CommentMsg => ({ id: uid('m'), text: text.trim(), at })
 
 export function addReply(d: CommentData, text: string, at = Date.now()): CommentData {
   if (!text.trim()) return d
-  // balasan baru membuka kembali komentar yang sudah selesai
+  // a new reply reopens a resolved comment
   return { ...d, resolved: false, thread: [...d.thread, commentMsg(text, at)] }
 }
 
-/** Ubah teks pesan. Teks kosong / tidak berubah → data apa adanya. */
+/** Change a message's text. Empty / unchanged text → data as is. */
 export function editMessage(d: CommentData, msgId: string, text: string, at = Date.now()): CommentData {
   const t = text.trim()
   const m = d.thread.find((x) => x.id === msgId)
@@ -29,7 +29,7 @@ export function editMessage(d: CommentData, msgId: string, text: string, at = Da
   return { ...d, thread: d.thread.map((x) => (x.id === msgId ? { ...x, text: t, editedAt: at } : x)) }
 }
 
-/** Hapus pesan. `null` = thread jadi kosong → komentarnya sebaiknya dihapus. */
+/** Delete a message. `null` = thread became empty → the comment should be deleted. */
 export function removeMessage(d: CommentData, msgId: string): CommentData | null {
   const m = d.thread.find((x) => x.id === msgId)
   if (!m) return d
@@ -37,7 +37,7 @@ export function removeMessage(d: CommentData, msgId: string): CommentData | null
   return thread.length ? { ...d, thread } : null
 }
 
-/** Posisi komentar di kanan node target; ditumpuk ke bawah bila target sudah punya komentar lain. */
+/** Comment position to the right of the target node; stacked downward when the target already has other comments. */
 export function besideTarget(target: AppNode, nodes: AppNode[], self?: string): { x: number; y: number } {
   const s = nodeSize(target)
   const x = target.position.x + s.width + COMMENT_GAP
@@ -52,7 +52,7 @@ export function besideTarget(target: AppNode, nodes: AppNode[], self?: string): 
   return { x, y }
 }
 
-/** Posisi pin dibatasi supaya tidak lebih dari COMMENT_MAX_GAP dari tepi target (pin boleh menempel / di atas target). */
+/** Pin position is clamped to at most COMMENT_MAX_GAP from the target's edge (the pin may touch / overlap the target). */
 export function clampNearTarget(pin: { x: number; y: number; w: number; h: number }, t: { x: number; y: number; w: number; h: number }): { x: number; y: number } {
   const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b)
   return {
@@ -62,10 +62,10 @@ export function clampNearTarget(pin: { x: number; y: number; w: number; h: numbe
 }
 
 /**
- * Komentar menempel ke node targetnya:
- * 1. target berpindah (komentarnya sendiri tidak) → komentar ikut bergeser sejauh yang sama
- * 2. lalu posisi komentar dibatasi agar tetap dekat target (clampNearTarget)
- * `prev` = node sebelum perubahan. Mengembalikan array yang SAMA bila tidak ada yang berubah.
+ * A comment sticks to its target node:
+ * 1. target moves (the comment itself doesn't) → the comment shifts by the same amount
+ * 2. then the comment position is clamped to stay near the target (clampNearTarget)
+ * `prev` = nodes before the change. Returns the SAME array when nothing changed.
  */
 export function followTargets(prev: AppNode[], next: AppNode[]): AppNode[] {
   if (!next.some((n) => n.type === 'comment' && n.data.target)) return next
@@ -92,22 +92,22 @@ export function followTargets(prev: AppNode[], next: AppNode[]): AppNode[] {
   return changed ? out : next
 }
 
-/** Teks waktu singkat: "baru saja", "5 mnt", "14.05", atau "9 Nov". */
+/** Short time text: "just now", "5 min", "14.05", or "9 Nov". */
 export function timeLabel(at: number, now = Date.now()): string {
   const s = Math.round((now - at) / 1000)
-  if (s < 45) return 'baru saja'
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} mnt`
+  if (s < 45) return 'just now'
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min`
   const d = new Date(at), n = new Date(now)
   if (d.toDateString() === n.toDateString()) return `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
-/** Garis penunjuk: titik terdekat di tepi masing-masing kotak (komentar → target), koordinat relatif komentar. */
+/** Pointer line: nearest point on each box's edge (comment → target), coordinates relative to the comment. */
 export function pointerLine(
   c: { x: number; y: number; w: number; h: number },
   t: { x: number; y: number; w: number; h: number },
 ): { x1: number; y1: number; x2: number; y2: number } | null {
-  // bertumpuk → tidak perlu garis
+  // overlapping → no line needed
   if (c.x < t.x + t.w && c.x + c.w > t.x && c.y < t.y + t.h && c.y + c.h > t.y) return null
   const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b)
   const tc = { x: t.x + t.w / 2, y: t.y + t.h / 2 }, cc = { x: c.x + c.w / 2, y: c.y + c.h / 2 }

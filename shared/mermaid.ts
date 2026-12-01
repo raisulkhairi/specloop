@@ -1,18 +1,18 @@
 /**
- * Parser Mermaid `flowchart` / `graph` → node shape + edge Specsight. Data murni tanpa React,
- * dipakai paste di kanvas dan dialog Import.
+ * Parser for Mermaid `flowchart` / `graph` → Specsight shape nodes + edges. Pure data without React,
+ * used by paste on the canvas and the Import dialog.
  */
 import type { ShapeKind } from './shapeKinds.ts'
 
 export type MermaidKind = 'flowchart' | 'sequence' | 'er'
 export type FlowNode = { id: string; shape: ShapeKind; label: string; color?: string }
 export type FlowEdge = { source: string; target: string; label?: string; dashed: boolean; arrow: 'end' | 'both' | 'none'; thick: boolean }
-/** subgraph → grup: `members` = id node & id grup anak langsung. Edge boleh menunjuk id grup. */
+/** subgraph → group: `members` = ids of direct child nodes & groups. An edge may point at a group id. */
 export type FlowGroup = { id: string; title: string; members: string[]; color?: string }
 export type Flowchart = { direction: 'TB' | 'LR'; title: string; nodes: FlowNode[]; edges: FlowEdge[]; groups: FlowGroup[]; warnings: string[] }
 export type FlowParse = { ok: true; chart: Flowchart } | { ok: false; error: string; line: number }
 
-/** Jenis diagram Mermaid dari baris pertama yang bermakna (lewati komentar & front matter). */
+/** Mermaid diagram type from the first meaningful line (skips comments & front matter). */
 export function detectMermaid(text: string): MermaidKind | null {
   const lines = stripFence(text).split('\n')
   let i = 0
@@ -28,15 +28,15 @@ export function detectMermaid(text: string): MermaidKind | null {
   return null
 }
 
-/** Buang pagar markdown ```mermaid … ``` bila teks disalin dari README. */
+/** Strip the markdown fence ```mermaid … ``` when the text was copied from a README. */
 export function stripFence(text: string): string {
   const m = text.trim().match(/^```(?:mermaid)?\s*\n([\s\S]*?)\n?```$/i)
   return m ? m[1] : text
 }
 
-// ---------------------------------------------------------------- bentuk node
+// ---------------------------------------------------------------- node shapes
 
-/** Kurung pembuka → [penutup, shape]. Urutan: yang terpanjang dulu. */
+/** Opening bracket → [closers, shape]. Order: longest first. */
 const BRACKETS: [string, string[], ShapeKind][] = [
   ['(((', [')))'], 'connector'],
   ['((', ['))'], 'connector'],
@@ -52,7 +52,7 @@ const BRACKETS: [string, string[], ShapeKind][] = [
   ['>', [']'], 'display'],
 ]
 
-/** Nama shape sintaks baru `A@{ shape: … }` → shape Specsight. */
+/** Shape names from the new `A@{ shape: … }` syntax → Specsight shape. */
 const AT_SHAPES: Record<string, ShapeKind> = {}
 const alias = (shape: ShapeKind, names: string) => names.split(' ').forEach((n) => (AT_SHAPES[n] = shape))
 alias('process', 'rect proc process rectangle rounded event notch-rect card notched-rectangle div-rect div-proc divided-rectangle divided-process lin-rect lin-proc lined-rectangle lined-process win-pane internal-storage window-pane bolt com-link lightning-bolt')
@@ -82,7 +82,7 @@ const cleanLabel = (s: string) =>
     .trim()
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
-/** Warna dari deklarasi style Mermaid ("fill:#f9f,stroke:#333") — stroke diutamakan, abaikan hitam/putih/abu. */
+/** Color from a Mermaid style declaration ("fill:#f9f,stroke:#333") — stroke takes precedence; black/white/gray are ignored. */
 function styleColor(css: string): string | undefined {
   const get = (k: string) => css.match(new RegExp(`(?:^|[,;\\s])${k}\\s*:\\s*(#[0-9a-fA-F]{3,6})\\b`))?.[1]
   const neutral = (c: string) => { const h = c.length === 4 ? c.replace(/#(.)(.)(.)/, '#$1$1$2$2$3$3') : c; const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return Math.max(r, g, b) - Math.min(r, g, b) < 24 }
@@ -90,12 +90,12 @@ function styleColor(css: string): string | undefined {
   return undefined
 }
 
-// ---------------------------------------------------------------- scanner satu pernyataan
+// ---------------------------------------------------------------- single-statement scanner
 
 const ID_RE = /[\p{L}\p{N}_]+(?:[.-][\p{L}\p{N}_]+)*/uy
-/** Link dengan teks di tengah: A -- teks --> B, A -. teks .-> B, A == teks ==> B */
+/** Link with text in the middle: A -- text --> B, A -. text .-> B, A == text ==> B */
 const LINK_TEXT_RE = /\s*(<)?(--|==|-\.)\s+(.+?)\s+(-{2,}|={2,}|\.+-)(>|x|o)?(?=\s|[\p{L}\p{N}_"])/uy
-/** Link biasa: -->, ---, -.->, -.-, ==>, <-->, --x, --o, ~~~ */
+/** Plain link: -->, ---, -.->, -.-, ==>, <-->, --x, --o, ~~~ */
 const LINK_RE = /\s*(<|x|o)?(-{2,}|={2,}|-\.+-|~~~)(>|x|o)?(?=\s|[\p{L}\p{N}_|"])/uy
 const PIPE_RE = /\s*\|([^|]*)\|/y
 
@@ -117,14 +117,14 @@ class Scanner {
     const ref: NodeRef = { id: m[0] }
     if (this.s.startsWith('@{', this.pos)) {
       const end = this.s.indexOf('}', this.pos)
-      if (end < 0) throw new Error(`"@{" untuk ${ref.id} tidak ditutup`)
+      if (end < 0) throw new Error(`"@{" for ${ref.id} is not closed`)
       const body = this.s.slice(this.pos + 2, end)
       this.pos = end + 1
       const shape = body.match(/shape\s*:\s*["']?([\w-]+)/)?.[1]
       const label = body.match(/label\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? body.match(/label\s*:\s*([^,}]+)/)?.[1]
       if (shape) {
         ref.shape = AT_SHAPES[shape.toLowerCase()]
-        if (!ref.shape) { ref.shape = 'process'; ref.warn = `shape "${shape}" tidak dikenal → process` }
+        if (!ref.shape) { ref.shape = 'process'; ref.warn = `unknown shape "${shape}" → process` }
       }
       if (label !== undefined) ref.label = cleanLabel(label)
     } else {
@@ -134,15 +134,15 @@ class Scanner {
         let label: string
         if (this.s[p] === '"') {
           const q = this.s.indexOf('"', p + 1)
-          if (q < 0) throw new Error(`Tanda kutip label ${ref.id} tidak ditutup`)
+          if (q < 0) throw new Error(`Label quote for ${ref.id} is not closed`)
           label = this.s.slice(p + 1, q)
           p = q + 1
         } else label = ''
         const hits = closers.map((c) => ({ c, at: this.s.indexOf(c, p) })).filter((h) => h.at >= 0).sort((a, b) => a.at - b.at)
-        if (!hits.length) throw new Error(`Bentuk ${ref.id}${open}… tidak ditutup dengan ${closers[0]}`)
+        if (!hits.length) throw new Error(`Shape ${ref.id}${open}… is not closed with ${closers[0]}`)
         if (!label) label = this.s.slice(p, hits[0].at)
         this.pos = hits[0].at + hits[0].c.length
-        // [/ … \] dan [\ … /] = trapezoid
+        // [/ … \] and [\ … /] = trapezoid
         ref.shape = (open === '[/' && hits[0].c === '\\]') || (open === '[\\' && hits[0].c === '/]') ? 'manual_op' : shape
         ref.label = cleanLabel(label)
         break
@@ -162,7 +162,7 @@ class Scanner {
       if (this.s[this.pos] !== '&') { this.pos = save; break }
       this.pos++
       const n = this.node()
-      if (!n) throw new Error('Node setelah "&" tidak ditemukan')
+      if (!n) throw new Error('No node found after "&"')
       out.push(n)
     }
     return out
@@ -187,7 +187,7 @@ class Scanner {
   }
 }
 
-/** Pecah baris menjadi pernyataan di `;` yang tidak berada di dalam kutip/kurung. */
+/** Split a line into statements at `;` that are not inside quotes/brackets. */
 function statements(line: string): string[] {
   const out: string[] = []
   let cur = '', depth = 0, quote = false
@@ -205,8 +205,8 @@ function statements(line: string): string[] {
 // ---------------------------------------------------------------- parse
 
 /**
- * Header subgraph: `id`, `id [Judul]`, `id["Judul"]`, `"Judul"`, atau `Judul dengan spasi`.
- * Tanpa id eksplisit → id dibuat dari urutan (sg1, sg2, …).
+ * Subgraph header: `id`, `id [Title]`, `id["Title"]`, `"Title"`, or `Title with spaces`.
+ * Without an explicit id → the id is generated from the order (sg1, sg2, …).
  */
 function parseSubgraphHeader(rest: string, n: number): { id: string; title: string } {
   const s = rest.trim()
@@ -214,7 +214,7 @@ function parseSubgraphHeader(rest: string, n: number): { id: string; title: stri
   if (m) return { id: m[1], title: cleanLabel(m[2]) || m[1] }
   if ((m = s.match(/^"(.*)"$/))) return { id: `sg${n}`, title: cleanLabel(m[1]) }
   if (/^[^\s"]+$/.test(s)) return { id: s, title: s }
-  return { id: `sg${n}`, title: cleanLabel(s) || `Grup ${n}` }
+  return { id: `sg${n}`, title: cleanLabel(s) || `Group ${n}` }
 }
 
 export function parseMermaidFlowchart(src: string): FlowParse {
@@ -226,9 +226,9 @@ export function parseMermaidFlowchart(src: string): FlowParse {
   const nodeClass = new Map<string, string>()
   const nodeStyle = new Map<string, string>()
   const groups = new Map<string, FlowGroup>()
-  const open: FlowGroup[] = [] // subgraph yang sedang terbuka (paling dalam di akhir)
-  const memberOf = new Map<string, string>() // node → grup pertama yang menyebutnya
-  const parentOf = new Map<string, string>() // grup → grup induk
+  const open: FlowGroup[] = [] // currently open subgraphs (innermost last)
+  const memberOf = new Map<string, string>() // node → first group that mentions it
+  const parentOf = new Map<string, string>() // group → parent group
   let direction: Flowchart['direction'] = 'TB'
   let title = ''
   let header = false
@@ -249,7 +249,7 @@ export function parseMermaidFlowchart(src: string): FlowParse {
     const prev = nodes.get(ref.id)
     if (prev) { if (ref.shape) prev.shape = ref.shape; if (ref.label !== undefined) prev.label = ref.label }
     if (!prev) nodes.set(ref.id, { id: ref.id, shape: ref.shape ?? 'process', label: ref.label ?? ref.id })
-    // node yang disebut di dalam subgraph menjadi anggota subgraph pertama yang menyebutnya (seperti Mermaid)
+    // a node mentioned inside a subgraph becomes a member of the first subgraph that mentions it (like Mermaid)
     const g = open.at(-1)
     if (g && !memberOf.has(ref.id) && !groups.has(ref.id)) { memberOf.set(ref.id, g.id); g.members.push(ref.id) }
   }
@@ -259,17 +259,17 @@ export function parseMermaidFlowchart(src: string): FlowParse {
     for (const st of statements(lines[i].replace(/%%.*$/, ''))) {
       let m: RegExpMatchArray | null
       if (!header) {
-        if (!(m = st.match(/^(flowchart|graph)\b\s*(\w+)?/i))) return { ok: false, error: 'Diagram harus diawali "flowchart TD" atau "graph LR"', line: no }
+        if (!(m = st.match(/^(flowchart|graph)\b\s*(\w+)?/i))) return { ok: false, error: 'Diagram must start with "flowchart TD" or "graph LR"', line: no }
         const d = (m[2] ?? 'TB').toUpperCase()
-        if (!['TB', 'TD', 'BT', 'LR', 'RL'].includes(d)) return { ok: false, error: `Arah "${m[2]}" tidak dikenal (TB, TD, BT, LR, RL)`, line: no }
+        if (!['TB', 'TD', 'BT', 'LR', 'RL'].includes(d)) return { ok: false, error: `Unknown direction "${m[2]}" (TB, TD, BT, LR, RL)`, line: no }
         direction = d === 'LR' || d === 'RL' ? 'LR' : 'TB'
-        if (d === 'BT' || d === 'RL') warnings.push(`Arah ${d} diganti ${direction} (urutan terbalik tidak didukung)`)
+        if (d === 'BT' || d === 'RL') warnings.push(`Direction ${d} replaced with ${direction} (reversed order is not supported)`)
         header = true
         continue
       }
       if ((m = st.match(/^subgraph\b\s*(.*)$/i))) {
         const h = parseSubgraphHeader(m[1], groups.size + 1)
-        if (groups.has(h.id)) return { ok: false, error: `Subgraph "${h.id}" sudah ada`, line: no }
+        if (groups.has(h.id)) return { ok: false, error: `Subgraph "${h.id}" already exists`, line: no }
         const g: FlowGroup = { ...h, members: [] }
         const parent = open.at(-1)
         if (parent) { parent.members.push(g.id); parentOf.set(g.id, parent.id) }
@@ -278,7 +278,7 @@ export function parseMermaidFlowchart(src: string): FlowParse {
         continue
       }
       if (/^end$/i.test(st)) {
-        if (!open.pop()) return { ok: false, error: '"end" tanpa "subgraph"', line: no }
+        if (!open.pop()) return { ok: false, error: '"end" without "subgraph"', line: no }
         continue
       }
       if ((m = st.match(/^classDef\s+([\w-]+(?:\s*,\s*[\w-]+)*)\s+(.+)$/i))) {
@@ -288,20 +288,20 @@ export function parseMermaidFlowchart(src: string): FlowParse {
       }
       if ((m = st.match(/^class\s+(.+?)\s+([\w-]+)$/i))) { for (const id of m[1].split(/\s*,\s*/)) nodeClass.set(id, m[2]); continue }
       if ((m = st.match(/^style\s+([^\s]+)\s+(.+)$/i))) { nodeStyle.set(m[1], m[2]); continue }
-      // pernyataan yang tidak berpengaruh pada bentuk (pola ketat supaya node bernama "direction"/"click" tetap terbaca)
+      // statements that do not affect the shapes (strict pattern so nodes named "direction"/"click" are still read)
       if (/^(direction\s+(TB|TD|BT|LR|RL)$|linkStyle\s|click\s|accTitle\s*:|accDescr\s*[:{])/i.test(st)) continue
 
-      // pernyataan node/edge: grup (link grup)*
+      // node/edge statement: group (link group)*
       const sc = new Scanner(st)
       try {
         let left = sc.group()
-        if (!left) return { ok: false, error: `Pernyataan tidak dikenali: "${st}"`, line: no }
+        if (!left) return { ok: false, error: `Unrecognized statement: "${st}"`, line: no }
         left.forEach(touch)
         while (!sc.done()) {
           const link = sc.link()
-          if (!link) return { ok: false, error: `Panah tidak dikenali di "${st.slice(sc.pos).trim()}"`, line: no }
+          if (!link) return { ok: false, error: `Unrecognized arrow at "${st.slice(sc.pos).trim()}"`, line: no }
           const right = sc.group()
-          if (!right) return { ok: false, error: `Node tujuan setelah panah tidak ditemukan: "${st}"`, line: no }
+          if (!right) return { ok: false, error: `No target node found after the arrow: "${st}"`, line: no }
           right.forEach(touch)
           if (!link.invisible)
             for (const a of left) for (const b of right)
@@ -313,12 +313,12 @@ export function parseMermaidFlowchart(src: string): FlowParse {
       }
     }
   }
-  if (!header) return { ok: false, error: 'Diagram kosong', line: 1 }
-  if (open.length) return { ok: false, error: `Subgraph "${open.at(-1)!.id}" belum ditutup dengan "end"`, line: lines.length }
+  if (!header) return { ok: false, error: 'Empty diagram', line: 1 }
+  if (open.length) return { ok: false, error: `Subgraph "${open.at(-1)!.id}" is not closed with "end"`, line: lines.length }
 
-  // id subgraph yang dipakai sebagai ujung panah menunjuk grupnya, bukan node baru
+  // a subgraph id used as an arrow endpoint points at its group, not a new node
   for (const g of groups.keys()) nodes.delete(g)
-  // grup hanya boleh jadi anggota induk aslinya (bukan grup tempat id-nya kebetulan disebut di panah)
+  // a group may only be a member of its real parent (not a group where its id happens to be mentioned in an arrow)
   for (const x of groups.values()) x.members = [...new Set(x.members.filter((m) => !groups.has(m) || parentOf.get(m) === x.id))]
   for (const g of groups.values()) {
     const c = nodeStyle.has(g.id) ? styleColor(nodeStyle.get(g.id)!) : undefined
@@ -328,8 +328,8 @@ export function parseMermaidFlowchart(src: string): FlowParse {
     const c = (nodeStyle.has(n.id) ? styleColor(nodeStyle.get(n.id)!) : undefined) ?? classColor.get(nodeClass.get(n.id) ?? '')
     if (c) n.color = c
   }
-  if (!nodes.size) return { ok: false, error: 'Tidak ada node', line: lines.length }
+  if (!nodes.size) return { ok: false, error: 'No nodes', line: lines.length }
   return { ok: true, chart: { direction, title, nodes: [...nodes.values()], edges, groups: [...groups.values()], warnings } }
 }
 
-export const MERMAID_FLOWCHART_HINT = `Mermaid flowchart syntax: first line "flowchart TD" (or LR). Nodes: id[Process] id([Start/End]) id{Decision?} id[/Input or output/] id[(Database)] id[[Subroutine]] id{{Preparation}} id((Connector)) id>Display]; v11 form id@{ shape: doc, label: "Report" } (doc, docs, delay, sl-rect, cyl, diam, hex, lean-r, trap-t, curv-trap, flip-tri, text …). Edges: A --> B, A -->|Ya| B, A -- Ya --> B, A -.-> B (dashed), A ==> B, A --- B (no arrowhead), A <--> B, chains A --> B --> C and A & B --> C. Labels with special characters go in quotes: A["Total (Rp)"]. Optional: classDef ok stroke:#10b981 + A:::ok or class A,B ok; style A stroke:#ef4444. subgraph id [Title] … end groups nodes into a frame (can nest); an edge may point at a subgraph id.`
+export const MERMAID_FLOWCHART_HINT = `Mermaid flowchart syntax: first line "flowchart TD" (or LR). Nodes: id[Process] id([Start/End]) id{Decision?} id[/Input or output/] id[(Database)] id[[Subroutine]] id{{Preparation}} id((Connector)) id>Display]; v11 form id@{ shape: doc, label: "Report" } (doc, docs, delay, sl-rect, cyl, diam, hex, lean-r, trap-t, curv-trap, flip-tri, text …). Edges: A --> B, A -->|Yes| B, A -- Yes --> B, A -.-> B (dashed), A ==> B, A --- B (no arrowhead), A <--> B, chains A --> B --> C and A & B --> C. Labels with special characters go in quotes: A["Total (Rp)"]. Optional: classDef ok stroke:#10b981 + A:::ok or class A,B ok; style A stroke:#ef4444. subgraph id [Title] … end groups nodes into a frame (can nest); an edge may point at a subgraph id.`

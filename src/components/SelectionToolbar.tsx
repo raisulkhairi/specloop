@@ -9,21 +9,21 @@ import { arrangeTargets, minFor, type ArrangeOp } from '../lib/align'
 import { isFrame } from '../lib/frames'
 
 const ALIGN: { op: ArrangeOp; title: string; icon: React.ReactNode }[] = [
-  { op: 'left', title: 'Rata kiri (Alt+A)', icon: <AlignStartVertical size={15} /> },
-  { op: 'hcenter', title: 'Rata tengah horizontal (Alt+H)', icon: <AlignCenterVertical size={15} /> },
-  { op: 'right', title: 'Rata kanan (Alt+D)', icon: <AlignEndVertical size={15} /> },
-  { op: 'top', title: 'Rata atas (Alt+W)', icon: <AlignStartHorizontal size={15} /> },
-  { op: 'vcenter', title: 'Rata tengah vertikal (Alt+V)', icon: <AlignCenterHorizontal size={15} /> },
-  { op: 'bottom', title: 'Rata bawah (Alt+S)', icon: <AlignEndHorizontal size={15} /> },
+  { op: 'left', title: 'Align left (Alt+A)', icon: <AlignStartVertical size={15} /> },
+  { op: 'hcenter', title: 'Align horizontal centers (Alt+H)', icon: <AlignCenterVertical size={15} /> },
+  { op: 'right', title: 'Align right (Alt+D)', icon: <AlignEndVertical size={15} /> },
+  { op: 'top', title: 'Align top (Alt+W)', icon: <AlignStartHorizontal size={15} /> },
+  { op: 'vcenter', title: 'Align vertical centers (Alt+V)', icon: <AlignCenterHorizontal size={15} /> },
+  { op: 'bottom', title: 'Align bottom (Alt+S)', icon: <AlignEndHorizontal size={15} /> },
 ]
 const DISTRIBUTE: { op: ArrangeOp; title: string; icon: React.ReactNode }[] = [
-  { op: 'distribute-h', title: 'Jarak horizontal sama (Alt+Shift+H) — min. 3 node', icon: <AlignHorizontalDistributeCenter size={15} /> },
-  { op: 'distribute-v', title: 'Jarak vertikal sama (Alt+Shift+V) — min. 3 node', icon: <AlignVerticalDistributeCenter size={15} /> },
+  { op: 'distribute-h', title: 'Distribute horizontally (Alt+Shift+H) — min. 3 nodes', icon: <AlignHorizontalDistributeCenter size={15} /> },
+  { op: 'distribute-v', title: 'Distribute vertically (Alt+Shift+V) — min. 3 nodes', icon: <AlignVerticalDistributeCenter size={15} /> },
 ]
 
-/** Toolbar saat ≥ 2 node dipilih: align, distribute, grup/lepas grup, duplikat, hapus. */
+/** Toolbar when ≥ 2 nodes are selected: align, distribute, group/ungroup, duplicate, delete. */
 export function SelectionToolbar() {
-  // string supaya hanya re-render bila seleksi berubah, bukan tiap node digeser
+  // a string so it only re-renders when the selection changes, not on every node move
   const key = useDocStore((s) => s.nodes.filter((n) => n.selected).map((n) => n.id).join(','))
   const count = useDocStore((s) => arrangeTargets(s.nodes, s.nodes.filter((n) => n.selected).map((n) => n.id)).length)
   const frames = useDocStore((s) => s.nodes.filter((n) => n.selected && isFrame(n)).map((n) => n.id).join(','))
@@ -34,7 +34,7 @@ export function SelectionToolbar() {
   return (
     <NodeToolbar nodeId={ids} isVisible position={Position.Top} offset={14}>
       <div className="nodrag nopan flex items-center gap-0.5 rounded-xl border border-line bg-card/95 px-1.5 py-1 shadow-2xl shadow-black/50 backdrop-blur">
-        <span className="px-1.5 font-mono text-[10.5px] text-dim">{ids.length} dipilih</span>
+        <span className="px-1.5 font-mono text-[10.5px] text-dim">{ids.length} selected</span>
         <Sep />
         {ALIGN.map((a, i) => (
           <span key={a.op} className="contents">
@@ -45,12 +45,12 @@ export function SelectionToolbar() {
         <Sep />
         {DISTRIBUTE.map((a) => <Btn key={a.op} title={a.title} disabled={count < minFor(a.op)} onClick={() => st().arrangeSelected(a.op)}>{a.icon}</Btn>)}
         <Sep />
-        <Btn title="Bungkus dalam frame (Ctrl+G)" onClick={() => st().groupSelected()}><span className="flex items-center gap-1 px-0.5 text-xs"><Group size={15} />Grup</span></Btn>
-        {frames && <Btn title="Lepas grup (Ctrl+Shift+G) — isi tetap ada" onClick={() => st().ungroupFrames(frames.split(','))}><Ungroup size={15} /></Btn>}
+        <Btn title="Wrap in a frame (Ctrl+G)" onClick={() => st().groupSelected()}><span className="flex items-center gap-1 px-0.5 text-xs"><Group size={15} />Group</span></Btn>
+        {frames && <Btn title="Ungroup (Ctrl+Shift+G) — contents are kept" onClick={() => st().ungroupFrames(frames.split(','))}><Ungroup size={15} /></Btn>}
         <Sep />
-        <Btn title="Salin link semua elemen terpilih — tempel di komentar" onClick={() => copyElementLinks(ids)}><Link2 size={15} /></Btn>
-        <Btn title="Duplikat (Ctrl+D)" onClick={() => { st().copySelected(); st().paste() }}><Copy size={15} /></Btn>
-        <Btn title="Hapus (Delete)" danger onClick={() => st().deleteSelected()}><Trash2 size={15} /></Btn>
+        <Btn title="Copy links to all selected elements — paste them in a comment" onClick={() => copyElementLinks(ids)}><Link2 size={15} /></Btn>
+        <Btn title="Duplicate (Ctrl+D)" onClick={() => { st().copySelected(); st().paste() }}><Copy size={15} /></Btn>
+        <Btn title="Delete (Delete)" danger onClick={() => st().deleteSelected()}><Trash2 size={15} /></Btn>
       </div>
     </NodeToolbar>
   )

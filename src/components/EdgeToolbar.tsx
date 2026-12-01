@@ -11,8 +11,8 @@ import { COLORS } from '../types'
 import { useEdgeRoute } from './EdgeRoutes'
 
 /**
- * Toolbar gaya untuk edge yang dipilih. Dirender di koordinat layar (di atas semua node,
- * ukurannya tidak ikut zoom) dan dibatasi agar selalu terlihat di dalam kanvas.
+ * Style toolbar for the selected edge. Rendered in screen coordinates (above all nodes,
+ * its size does not follow the zoom) and clamped so it always stays visible inside the canvas.
  */
 export function EdgeToolbar() {
   const edge = useDocStore((s) => {
@@ -60,7 +60,7 @@ function Toolbar({ edge }: { edge: AppEdge }) {
       ) : (
         <EdgeStyleControls style={style} onChange={change} onDelete={remove}>
           {edge.data?.waypoints?.length ? (
-            <Btn title="Kembalikan rute otomatis (garis yang digeser manual)" onClick={() => {
+            <Btn title="Restore automatic routing (line was adjusted manually)" onClick={() => {
               const st = useDocStore.getState()
               st.snapshot()
               st.setGraph(st.nodes, st.edges.map((e) => {
@@ -79,7 +79,7 @@ function Toolbar({ edge }: { edge: AppEdge }) {
 const CARD_LABEL: Record<Cardinality, string> = { '1-1': '1 : 1', '1-n': '1 : N', 'n-1': 'N : 1', 'n-n': 'N : N' }
 const REL_COLORS = ['#7c8aa5', ...COLORS.filter((c) => c !== '#64748b')]
 
-/** Kontrol relasi ERD: kardinalitas, opsional, balik arah, warna. */
+/** ERD relation controls: cardinality, optional, reverse direction, color. */
 function RelationControls({ edge, onChange, onDelete }: { edge: AppEdge; onChange: (p: Record<string, unknown>) => void; onDelete: () => void }) {
   const d = edge.data!
   const flip = () => {
@@ -92,24 +92,24 @@ function RelationControls({ edge, onChange, onDelete }: { edge: AppEdge; onChang
   }
   return (
     <div className="nodrag nopan flex items-center gap-1 rounded-xl border border-line bg-card/95 px-2 py-1.5 shadow-2xl shadow-black/50 backdrop-blur" onPointerDown={(e) => e.stopPropagation()}>
-      <span className="mr-0.5 font-mono text-[10.5px] text-dim">Relasi</span>
+      <span className="mr-0.5 font-mono text-[10.5px] text-dim">Relation</span>
       <div className="flex rounded-lg bg-bg/60 p-0.5">
         {CARDINALITIES.map((c) => (
-          <Btn key={c} title={`Kardinalitas ${CARD_LABEL[c]} (asal : tujuan)`} active={d.relation === c} onClick={() => onChange({ relation: c })}>
+          <Btn key={c} title={`Cardinality ${CARD_LABEL[c]} (source : target)`} active={d.relation === c} onClick={() => onChange({ relation: c })}>
             <span className="px-0.5 font-mono text-[10.5px]">{CARD_LABEL[c]}</span>
           </Btn>
         ))}
       </div>
-      <Btn title="Opsional (boleh tidak punya pasangan) — ditandai lingkaran" active={!!d.optional} onClick={() => onChange({ optional: !d.optional })}>
+      <Btn title="Optional (may have no counterpart) — marked with a circle" active={!!d.optional} onClick={() => onChange({ optional: !d.optional })}>
         <span className="px-0.5 font-mono text-[10.5px]">0..</span>
       </Btn>
-      <Btn title="Balik arah relasi" onClick={flip}><ArrowLeftRight size={14} /></Btn>
+      <Btn title="Reverse relation direction" onClick={flip}><ArrowLeftRight size={14} /></Btn>
       <div className="mx-0.5 h-5 w-px bg-line" />
       {REL_COLORS.map((c) => (
         <button key={c} title={c} onClick={() => onChange({ color: c })} className={`h-4 w-4 rounded-full border-2 transition hover:scale-110 ${c === (d.color ?? REL_COLORS[0]) ? 'border-white' : 'border-transparent'}`} style={{ background: c }} />
       ))}
       <div className="mx-0.5 h-5 w-px bg-line" />
-      <Btn title="Hapus relasi" onClick={onDelete} danger><Trash2 size={14} /></Btn>
+      <Btn title="Delete relation" onClick={onDelete} danger><Trash2 size={14} /></Btn>
     </div>
   )
 }
