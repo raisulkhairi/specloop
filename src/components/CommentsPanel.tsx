@@ -56,7 +56,12 @@ export function CommentsPanel({ onOpen }: { onOpen: (path: string) => void }) {
                   <span className="min-w-0 flex-1">
                     {it.targetLabel && <span className="block truncate text-[11.5px] text-muted">on {it.targetLabel}</span>}
                     <span className="line-clamp-2 text-[12.5px] text-ink/90">{plain(it.thread[0].text)}</span>
-                    {it.thread.length > 1 && <span className="text-[11px] text-dim">{it.thread.length - 1} {it.thread.length === 2 ? 'reply' : 'replies'}</span>}
+                    {it.thread.length > 1 && (
+                      <span className="text-[11px] text-dim">
+                        {it.thread.length - 1} {it.thread.length === 2 ? 'reply' : 'replies'}
+                        {it.thread[it.thread.length - 1].author === 'claude' && <span className="text-violet-soft"> · Claude replied</span>}
+                      </span>
+                    )}
                   </span>
                 </button>
               ))}

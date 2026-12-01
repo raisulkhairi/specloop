@@ -1,10 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useInternalNode, useReactFlow, type NodeProps } from '@xyflow/react'
-import { Check, CornerDownLeft, MapPin, MessageSquare, Pencil, RotateCcw, Trash2, User, X } from 'lucide-react'
+import { Check, CornerDownLeft, MapPin, MessageSquare, Pencil, RotateCcw, Sparkles, Trash2, User, X } from 'lucide-react'
 import type { CommentMsg, CommentNodeT } from '../types'
 import { useDocStore } from '../store/useDocStore'
 import { FloatingToolbar, IconBtn } from '../components/FloatingToolbar'
-import { addReply, editMessage, pointerLine, removeMessage, timeLabel } from '../lib/comments'
+import { addReply, editMessage, isClaudeMsg, pointerLine, removeMessage, timeLabel } from '../lib/comments'
 import { nodeLabel } from '../lib/presentation'
 import { useWheelScroll } from './useWheelScroll'
 import { useElementRefs } from '../components/useElementRefs'
@@ -161,15 +161,22 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
                 {data.thread.length === 0 && <div className="text-[12px] text-dim">No messages yet. Write a comment below.</div>}
                 {data.thread.map((m) => (
                   <div key={m.id} className={`group/msg -mx-1.5 flex gap-2 rounded-lg px-1.5 transition-colors ${editingMsg === m.id ? 'bg-violet/15 ring-1 ring-violet/40' : ''}`}>
-                    <Avatar size={24} />
+                    <Avatar size={24} claude={isClaudeMsg(m)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-[12px] font-semibold text-ink">You</span>
+                        {isClaudeMsg(m) ? (
+                          <>
+                            <span className="text-[12px] font-semibold text-violet-soft">Claude</span>
+                            <span className="self-center rounded bg-violet/20 px-1 font-mono text-[9.5px] font-semibold leading-[15px] text-violet-soft" title="Written by AI">AI</span>
+                          </>
+                        ) : (
+                          <span className="text-[12px] font-semibold text-ink">You</span>
+                        )}
                         <span className="font-mono text-[10px] text-dim">{timeLabel(m.at)}</span>
                         {m.editedAt && <span className="font-mono text-[10px] text-dim" title={`Edited ${timeLabel(m.editedAt)}`}>(edited)</span>}
                         {editingMsg !== m.id && (
                           <span className="ml-auto flex gap-0.5 opacity-0 transition group-hover/msg:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-                            <button title="Edit message" aria-label="Edit message" onClick={() => startEdit(m)} className="nodrag rounded p-1 text-dim hover:bg-card-hi hover:text-ink"><Pencil size={11} /></button>
+                            {!isClaudeMsg(m) && <button title="Edit message" aria-label="Edit message" onClick={() => startEdit(m)} className="nodrag rounded p-1 text-dim hover:bg-card-hi hover:text-ink"><Pencil size={11} /></button>}
                             <button title="Delete message" aria-label="Delete message" onClick={() => deleteMsg(m.id)} className="nodrag rounded p-1 text-dim hover:bg-bad/15 hover:text-bad"><Trash2 size={11} /></button>
                           </span>
                         )}
@@ -230,10 +237,14 @@ function CommentNodeImpl({ id, data, selected }: NodeProps<CommentNodeT>) {
   )
 }
 
-function Avatar({ size }: { size: number }) {
+function Avatar({ size, claude = false }: { size: number; claude?: boolean }) {
   return (
-    <div className="grid shrink-0 place-items-center rounded-full bg-card-hi text-ink/80" style={{ width: size, height: size }}>
-      <User size={Math.round(size / 2)} />
+    <div
+      className={`grid shrink-0 place-items-center rounded-full ${claude ? 'bg-violet text-white' : 'bg-card-hi text-ink/80'}`}
+      style={{ width: size, height: size }}
+      title={claude ? 'Claude' : 'You'}
+    >
+      {claude ? <Sparkles size={Math.round(size / 2)} /> : <User size={Math.round(size / 2)} />}
     </div>
   )
 }

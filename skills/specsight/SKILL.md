@@ -58,7 +58,7 @@ The output contains:
 
 Then:
 - do what the comments ask, and re-read a file before changing it;
-- once a comment is handled, add a reply to `data.thread` (`{ "id": "m<n>", "text": "…", "at": <epoch ms> }`) and set `"resolved": true`, so it drops off the open list;
+- once a comment is handled, add a reply to `data.thread` (`{ "id": "m<n>", "text": "…", "at": <epoch ms>, "author": "claude" }`) and set `"resolved": true`, so it drops off the open list. Always set `"author": "claude"` on your own replies: the browser then shows them as **Claude** (with an AI badge) instead of **You**, and `feedback` labels them `Claude:` instead of `Developer:`;
 - `git diff .specsight/` is still useful for seeing all changes since the last commit.
 
 ## Other commands
